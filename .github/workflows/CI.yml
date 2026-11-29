@@ -94,9 +94,10 @@ jobs:
         platform:
           - runner: macos-latest
             target: x86_64
-          # see https://github.com/actions/runner-images/issues/13518"
-            # - runner: macos-14
-            # target: aarch64
+          # macos-14 was retired (https://github.com/actions/runner-images/issues/13518);
+          # macos-latest is an arm64 runner, so aarch64 builds natively there.
+          - runner: macos-latest
+            target: aarch64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
