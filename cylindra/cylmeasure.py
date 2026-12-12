@@ -247,8 +247,8 @@ def calc_is_on_surface(
         np.linalg.norm(mole.z, axis=1) * np.linalg.norm(vec_to_mole, axis=1)
     )
     angle = np.rad2deg(np.arccos(np.clip(cos_angle, -1.0, 1.0)))
-    is_dist_ok = (dist_min < dist) & (dist < dist_max)
-    is_angle_ok = (angle_range[0] < angle) & (angle < angle_range[1])
+    is_dist_ok = (dist_min <= dist) & (dist <= dist_max)
+    is_angle_ok = (angle_range[0] <= angle) & (angle <= angle_range[1])
     return pl.DataFrame(
         {
             "is_dist_ok": is_dist_ok,
