@@ -242,6 +242,7 @@ def test_picking_splines(ui: CylindraMainWidget, tmpdir):
     assert ui._reserved_layers.work.data.shape[0] == 2
     _work_layer_cut(ui._reserved_layers.work)
     assert ui._reserved_layers.work.data.shape[0] == 1
+    assert len(ui._reserved_layers.work.selected_data) == 0
     _work_layer_paste(ui._reserved_layers.work)
     assert ui._reserved_layers.work.data.shape[0] == 2
 
