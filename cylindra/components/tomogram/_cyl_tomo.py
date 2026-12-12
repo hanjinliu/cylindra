@@ -34,6 +34,7 @@ from cylindra.utils import (
     crop_tomograms,
     rotated_auto_zncc,
     roundint,
+    roundint_odd,
     set_gpu,
 )
 
@@ -1462,7 +1463,11 @@ class CylTomogram(Tomogram):
         else:
             centers = spl.map(anc)
         center_px = self.nm2pixel(centers, binsize=binsize)
-        size_px = (width_px,) + (roundint((width_px + depth_px) / 1.414),) * 2
+        # Sizes must be odd so that the subtomogram centers are exactly at the
+        # (integer) anchor positions. Even sizes shift each center by +/-0.5 pixel.
+        size_px = (roundint_odd(width_px),) + (
+            roundint_odd((width_px + depth_px) / 1.414),
+        ) * 2
         input_img = self._get_multiscale_or_original(binsize)
 
         subtomograms = crop_tomograms(input_img, center_px, size_px)

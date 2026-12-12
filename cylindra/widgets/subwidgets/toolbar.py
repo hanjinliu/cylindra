@@ -75,7 +75,13 @@ class CylindraToolbar(ChildWidget):
         def _get_picker(self) -> AutoCorrelationPicker:
             """Make a picker with current parameters."""
             cfg = self._get_main().default_config
-            return AutoCorrelationPicker(self.interval, self.max_angle, self.angle_step, self.max_shifts, cfg)  # fmt: skip
+            return AutoCorrelationPicker(
+                interval=self.interval,
+                angle_step=self.angle_step,
+                max_angle=self.max_angle,
+                max_shifts=self.max_shifts,
+                config=cfg,
+            )
 
     sep1 = Separator
 
