@@ -334,6 +334,9 @@ class CylindraMainWidget(MagicTemplate):
         self.LocalProperties._props_changed.connect(
             lambda: self._update_local_properties_in_widget(replot=True)
         )
+        self.LocalProperties._pos_line_moved.connect(
+            self.SplineControl._move_to_nearest_anchor
+        )
 
         # load all the workflows
         cfg = _config.get_config()

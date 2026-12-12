@@ -14,6 +14,7 @@ from magicclass import (
 from magicclass.ext.pyqtgraph import QtMultiPlotCanvas
 from magicclass.types import Path
 from psygnal import Signal
+from qtpy.QtCore import Qt
 
 from cylindra.const import FileFilter, Ori
 from cylindra.const import PropertyNames as H
@@ -22,6 +23,8 @@ from cylindra.widgets._widget_ext import CheckBoxes
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
+    import pyqtgraph as pg
+
     from cylindra.components import CylSpline
 
 _Logger = logging.getLogger("cylindra")
@@ -62,6 +65,7 @@ class LocalPropertiesWidget(ChildWidget):
     """
 
     _props_changed = Signal(list[str])
+    _pos_line_moved = Signal(float)  # the current position line moved by user
 
     @magicclass(
         widget_type="groupbox",
@@ -88,6 +92,7 @@ class LocalPropertiesWidget(ChildWidget):
         # Initialize multi-plot canvas
         self.plot.min_height = 300
         self._props_to_plot = list[str]()
+        self._updating_pos_line = False
         self._set_properties_to_plot([H.spacing, H.twist, H.rise])
         self._init_text()
 
@@ -119,6 +124,7 @@ class LocalPropertiesWidget(ChildWidget):
         # update all the lines
         for prop, _plot in zip(props, self.plot, strict=True):
             info = _PLOT_DEFAULTS.get(prop, ("unknown", "lightgray"))
+            _disable_auto_si_prefix(_plot)
             _plot.ylabel = info[0]
             _plot.legend.visible = False
             _plot.border = [1, 1, 1, 0.2]
@@ -140,16 +146,34 @@ class LocalPropertiesWidget(ChildWidget):
             if (_interv := spl.props.get_loc(prop, None)) is not None:
                 color = _PLOT_DEFAULTS[prop][1]
                 _plot.add_curve(x, _interv, color=color, antialias=True)
-            _plot.add_infline(**kw)
+            line = _plot.add_infline(**kw)
+            self._setup_pos_line(line.native)
         if len(self.plot) > 0:
             self.plot[0].xlim = (x[0] - 2, x[-1] + 2)
         self._plot_spline_position(x[0])
 
+    def _setup_pos_line(self, line: "pg.InfiniteLine"):
+        """Make the current position line draggable."""
+        line.setMovable(True)
+        line.setCursor(Qt.CursorShape.SizeHorCursor)
+        line.setHoverPen(color=(255, 0, 0, 180), width=2)
+        line.sigPositionChanged.connect(self._on_pos_line_moved)
+
+    def _on_pos_line_moved(self, line: "pg.InfiniteLine"):
+        # sigPositionChanged is used instead of sigDragged, because the right-click
+        # cancellation of dragging only emits sigPositionChanged.
+        if not self._updating_pos_line:
+            self._pos_line_moved.emit(float(line.value()))
+
     def _plot_spline_position(self, x: float):
         """update current position indicator (the red vertical line)"""
-        for _plot in self.plot:
-            if len(_plot.layers) > 0:
-                _plot.layers[-1].pos = [x, 0]
+        self._updating_pos_line = True
+        try:
+            for _plot in self.plot:
+                if len(_plot.layers) > 0:
+                    _plot.layers[-1].pos = [x, 0]
+        finally:
+            self._updating_pos_line = False
         if len(self.plot) > 0:
             first_plot = self.plot[0]
             xmin, xmax = first_plot.xlim
@@ -251,6 +275,16 @@ class GlobalPropertiesWidget(MagicTemplate):
             self.params.params2.orientation_.txt = " -- "
         else:
             self.params.params2.orientation_.txt = spl.orientation
+
+
+def _disable_auto_si_prefix(plot) -> None:
+    """Disable the auto SI prefix scaling of y-axis, such as "(x1000)"."""
+    axis = plot.pgitem.getAxis("left")
+    # NOTE: `enableAutoSIPrefix(False)` computes the scale from the current range and
+    # keeps it after disabled. It must be called only once while the label is hidden
+    # (when the axis is just created), so that the scale is fixed to 1.
+    if axis.autoSIPrefix:
+        axis.enableAutoSIPrefix(False)
 
 
 def _fmt_prop(spl: "CylSpline", name: str) -> str:
