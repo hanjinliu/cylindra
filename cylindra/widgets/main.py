@@ -3924,6 +3924,60 @@ class CylindraMainWidget(MagicTemplate):
             cmap = label_colormap(label_max, seed=0.9414, background_value=-1)
             layer.set_colormap("cluster_labels", (0, label_max - 1), cmap)
 
+    @set_design(text="assign spline ID", location=_sw.MoleculesMenu.Clustering)
+    def assign_spline_id(
+        self,
+        layers: MoleculesLayersType = None,
+        dist_range: tuple[float, float] = (0, 5),
+        angle_range: tuple[float, float] = (0, 180),
+    ):
+        """Assign spline ID to molecules.
+
+        This method will add a new column "spline-id" to the molecules. Spline ID will
+        be determined based on the proximity and orientation of the molecules relative
+        to the splines.
+
+        Molecules that were not assigned to any spline will have a spline ID of -1.
+        Molecules that are ambiguously assigned to multiple splines will have a spline
+        ID of -2.
+
+        Parameters
+        ----------
+        {layers}
+        dist_range : tuple of float, default (0, 5)
+            The acceptable distance range from the spline cylinder surface (in nm).
+        angle_range : tuple of float, default (0, 180)
+            The acceptable angle range between the molecule z-axis and the vector from
+            the spline to the molecule.
+        """
+        layers = assert_list_of_layers(layers, self.parent_viewer)
+        new_columns: list[pl.Series] = []
+        ID_UNASSIGNED = -1
+        ID_AMBIGUOUS = -2
+        _table = []
+        for layer in layers:
+            mole = layer.molecules
+            mole_spl_id = np.full(mole.count(), ID_UNASSIGNED)
+            is_ambiguous = np.zeros(mole.count(), dtype=bool)
+            for ith, spl in enumerate(self.splines):
+                df = cylmeasure.calc_is_on_surface(mole, spl, dist_range, angle_range)
+                is_bound = df["is_on_surface"].to_numpy()
+                if np.any(mole_spl_id[is_bound] >= 0):
+                    is_ambiguous[is_bound & (mole_spl_id[is_bound] >= 0)] = True
+                mole_spl_id[is_bound] = ith
+            mole_spl_id[is_ambiguous] = ID_AMBIGUOUS
+            new_columns.append(pl.Series(Mole.spline_id, mole_spl_id))
+            num_ambiguous = np.sum(is_ambiguous)
+            num_unassigned = np.sum(mole_spl_id == ID_UNASSIGNED)
+            _table.append((layer.name, num_unassigned, num_ambiguous))
+        for col, layer in zip(new_columns, layers, strict=False):
+            layer.molecules = layer.molecules.with_features(col)
+
+        _Logger.print_table(
+            pl.DataFrame(_table, schema=["Layer", "Unassigned", "Ambiguous"]),
+            index=False,
+        )
+
     @set_design(text=capitalize, location=_sw.MoleculesMenu.Clustering)
     def split_clusters(
         self,

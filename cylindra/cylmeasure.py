@@ -230,6 +230,34 @@ def calc_localvec_lat(
     return _concat_groups(subsets).features.select("vecr", "vecy", "veca")
 
 
+def calc_is_on_surface(
+    mole: Molecules,
+    spl: CylSpline,
+    dist_range: tuple[float, float],
+    angle_range: tuple[float, float] = (0, 180),
+) -> pl.DataFrame:
+    mtx = spl.distance_matrix(mole.pos)
+    dist_min, dist_max = spl.radius - dist_range[0], spl.radius + dist_range[1]
+    j_min = mtx.matrix.argmin(axis=0)
+    dist = mtx.matrix[j_min, np.arange(mtx.matrix.shape[1])]
+    zyx_on_spl = mtx.spl_points[j_min]
+    vec_to_mole = mole.pos - zyx_on_spl
+    dot_score = _dot(mole.z, vec_to_mole)
+    cos_angle = dot_score / (
+        np.linalg.norm(mole.z, axis=1) * np.linalg.norm(vec_to_mole, axis=1)
+    )
+    angle = np.rad2deg(np.arccos(np.clip(cos_angle, -1.0, 1.0)))
+    is_dist_ok = (dist_min < dist) & (dist < dist_max)
+    is_angle_ok = (angle_range[0] < angle) & (angle < angle_range[1])
+    return pl.DataFrame(
+        {
+            "is_dist_ok": is_dist_ok,
+            "is_angle_ok": is_angle_ok,
+            "is_on_surface": is_dist_ok & is_angle_ok,
+        }
+    )
+
+
 class CylinderSurface:
     """Class to define the surface of a spline cylinder."""
 

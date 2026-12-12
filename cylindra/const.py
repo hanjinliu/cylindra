@@ -146,6 +146,7 @@ class MoleculesHeader(SimpleNamespace):
     curve_index = "curve-index"  # curve index (1 is the inside of curve)
     inter_pf_angle = "inter-pf-angle"  # inter-protofilament angle
     elev_angle = "elevation-angle"  # elevation angle between molecules
+    spline_id = "spline-id"  # ID of the spline the molecule is associated with
     position = "position-nm"  # position of the molecule along the spline
     id = "molecules-id"
     image = "image-id"
