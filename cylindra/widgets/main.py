@@ -1196,6 +1196,7 @@ class CylindraMainWidget(MagicTemplate):
                 opacity=0.5 if overlay else 1.0,
                 colormap=colormap,
                 blending="additive" if overlay else "translucent_no_depth",
+                projection_mode="none",
             )
             self._reserved_layers.to_be_removed.add(layer_proj)
 
@@ -4394,6 +4395,7 @@ class CylindraMainWidget(MagicTemplate):
 
         # update viewer dimensions
         viewer.dims.axis_labels = ("z", "y", "x")
+        self._set_default_dims_margin()
         change_viewer_focus(viewer, np.asarray(imgb.shape) / 2, imgb.scale.x)
 
         if fp := tomo._orig_or_read_path():
@@ -4441,6 +4443,23 @@ class CylindraMainWidget(MagicTemplate):
             )
 
         self.events.tomogram_initialized.emit()
+
+    def _set_default_dims_margin(self):
+        """Set the default slice thickness (dims margins) of the viewer.
+
+        Points layers with "rescale_spherical" projection mode (molecules, splines
+        etc.) are only rendered if they are inside the thick slice. Margins are set
+        to cover the default marker sizes. Image and labels layers are not affected
+        because their projection mode is "none".
+        """
+        viewer = self.parent_viewer
+        size_max = max(
+            _config.get_config().point_size * 1.2,
+            self._reserved_layers.prof._size_spline,
+        )
+        margin = (size_max / 2,) * viewer.dims.ndim
+        viewer.dims.margin_left = margin
+        viewer.dims.margin_right = margin
 
     def _update_reference_image(
         self,

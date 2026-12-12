@@ -8,5 +8,12 @@ try:
 
     install_custom_layers()
     del install_custom_layers
-except ImportError:
-    pass
+except ImportError as e:  # pragma: no cover
+    import warnings
+
+    warnings.warn(
+        f"Failed to install custom layer controls of cylindra: {e}. This is "
+        "probably due to the incompatible napari version.",
+        RuntimeWarning,
+        stacklevel=2,
+    )

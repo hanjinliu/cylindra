@@ -8,10 +8,9 @@ from typing import TYPE_CHECKING, Any, Callable, NamedTuple, TypedDict
 import numpy as np
 import polars as pl
 from acryo import Molecules
-from napari.layers import Points, Surface, Vectors
+from napari.layers import Layer, Points, Surface, Vectors
 from napari.utils import Colormap
 from napari.utils.events import Event
-from napari.utils.status_messages import generate_layer_coords_status
 
 from cylindra._config import get_config
 from cylindra.components.interaction import InterMoleculeNet
@@ -60,19 +59,22 @@ class _FeatureBoundLayer:
         view_direction: np.ndarray | None = None,
         dims_displayed: list[int] | None = None,
         world: bool = False,
-    ) -> dict:
-        if position is not None:
-            value = self.get_value(
-                position,
-                view_direction=view_direction,
-                dims_displayed=dims_displayed,
-                world=world,
-            )
-        else:
-            value = None
+        value: Any | None = None,
+    ) -> dict[str, str]:
+        # NOTE: `Points.get_status` is skipped because it appends all the features
+        # without filtering/truncation. The base implementation provides
+        # "coordinates", "coords" and "value" keys required by napari.
+        status = Layer.get_status(
+            self,
+            position,
+            view_direction=view_direction,
+            dims_displayed=dims_displayed,
+            world=world,
+            value=value,
+        )
 
-        source_info = self._get_source_info()
-        source_info["coordinates"] = generate_layer_coords_status(position, value)
+        if position is None:
+            return status
 
         # if this points layer has properties
         properties = self._get_properties(
@@ -90,9 +92,11 @@ class _FeatureBoundLayer:
                 if nchars > 80:
                     msgs.append("...")
                     break
-            source_info["coordinates"] += "; " + ", ".join(msgs)
+            props_str = ", ".join(msgs)
+            status["coordinates"] += "; " + props_str
+            status["value"] += "; " + props_str
 
-        return source_info
+        return status
 
     def _get_properties(
         self,
@@ -123,7 +127,8 @@ class _FeatureBoundLayer:
             if isinstance(val, np.floating) and not np.isnan(val):
                 if abs(val) > 1e4:
                     out.append(f"{k}: {val:.3e}")
-                out.append(f"{k}: {val:.3f}")
+                else:
+                    out.append(f"{k}: {val:.3f}")
             else:
                 out.append(f"{k}: {val}")
 
@@ -174,6 +179,7 @@ class MoleculesLayer(_FeatureBoundLayer, Points, _SourceBoundLayer):
         if not isinstance(data, Molecules):
             raise TypeError("data must be a Molecules object")
         kwargs.setdefault("units", ["nm"] * 3)
+        kwargs.setdefault("projection_mode", "rescale_spherical")
         self._molecules = data
         self._colormap_info: ColormapInfo | str = "lime"
         self._point_size = float(kwargs.get("size", get_config().point_size))
@@ -205,7 +211,6 @@ class MoleculesLayer(_FeatureBoundLayer, Points, _SourceBoundLayer):
         kw = {
             "size": app_cfg.point_size,
             "face_color": app_cfg.molecules_color,
-            "out_of_slice_display": True,
         }
         kw.update(**kwargs)
         layer = MoleculesLayer(mol, name=name, metadata=metadata.copy(), **kw)
@@ -512,7 +517,7 @@ class InteractionVector(Vectors):
     def __init__(self, net: InterMoleculeNet, **kwargs):
         vectors = np.stack([net.origin, net.target - net.origin], axis=1)
         kwargs.setdefault("vector_style", "arrow")
-        kwargs.setdefault("out_of_slice_display", True)
+        kwargs.setdefault("projection_mode", "fade")
         kwargs.setdefault("edge_width", 0.7)
         kwargs.setdefault("edge_color", "darkgreen")
         kwargs.setdefault("units", ["nm"] * 3)

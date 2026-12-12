@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 from napari._qt.layer_controls.qt_layer_controls_base import QtLayerControls
 from napari._qt.layer_controls.qt_surface_controls import QtSurfaceControls
 from napari._qt.layer_controls.widgets import (
-    QtOutSliceCheckBoxControl,
     QtProjectionModeControl,
     QtTextVisibilityControl,
 )
@@ -63,8 +62,6 @@ class QtSplineLayerControl(_PointLayerControl):
         self._add_widget_controls(self._projection_mode_control)
         self._text_visibility_control = QtTextVisibilityControl(self, layer)
         self._add_widget_controls(self._text_visibility_control)
-        self._out_slice_checkbox_control = QtOutSliceCheckBoxControl(self, layer)
-        self._add_widget_controls(self._out_slice_checkbox_control)
         self._spline_control = QtSplineLayerSubControl(self, layer)
         self._add_widget_controls(self._spline_control)
 
@@ -88,8 +85,6 @@ class QtMoleculesControls(_PointLayerControl):
         self._add_widget_controls(self._border_color_control)
         self._text_visibility_control = QtTextVisibilityControl(self, layer)
         self._add_widget_controls(self._text_visibility_control)
-        self._out_slice_checkbox_control = QtOutSliceCheckBoxControl(self, layer)
-        self._add_widget_controls(self._out_slice_checkbox_control)
         self._point_state_control = QtPointStateControl(self, layer)
         self._add_widget_controls(self._point_state_control)
         self._has_features_control = QtHasFeaturesControls(self, layer)
@@ -126,8 +121,6 @@ class QtInteractionControls(QtLayerControls):
         self._add_widget_controls(self._vector_style_combobox_control)
         self._edge_color_feature_control = QtEdgeColorFeatureControl(self, layer)
         self._add_widget_controls(self._edge_color_feature_control)
-        self._out_slice_checkbox_control = QtOutSliceCheckBoxControl(self, layer)
-        self._add_widget_controls(self._out_slice_checkbox_control)
 
         self._has_features_control = QtHasFeaturesControls(self, layer)
         self._add_widget_controls(self._has_features_control)
