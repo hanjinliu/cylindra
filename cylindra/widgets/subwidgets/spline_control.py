@@ -23,6 +23,8 @@ from cylindra.utils import Projections, map_coordinates_task
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
+    from magicgui.widgets import Slider
+
     from cylindra.components import CylSpline
 
 _Logger = getLogger("cylindra")
@@ -180,22 +182,24 @@ class SplineControl(ChildWidget):
         """Change camera focus to the position of current spline fragment."""
         parent = self._get_main()
         if parent.parent_viewer is None:
-            return None
+            return
         highlight = parent._reserved_layers.highlight
         if not self.footer.highlight_subvolume:
             if highlight in parent.parent_viewer.layers:
                 parent.parent_viewer.layers.remove(highlight)
-            return None
+            return
 
         tomo = parent.tomogram
-        if len(tomo.splines) == 0:
-            return None
+        if tomo.splines.count() == 0:
+            return
         if highlight not in parent.parent_viewer.layers:
             parent.parent_viewer.add_layer(highlight)
 
         spl = tomo.splines[self.num]
         anc = spl.anchors[self.pos]
-        highlight.data = spl.map(anc)
+        pos = spl.map(anc)
+        # vec = spl.map(anc, der=1)
+        highlight.data = pos
         scale = parent._reserved_layers.scale
         highlight.size = tomo.splines[self.num].config.fit_width / scale * 2
 
@@ -211,19 +215,20 @@ class SplineControl(ChildWidget):
             return
         main = self._get_main()
         tomo = main.tomogram
-        if num >= len(tomo.splines):
+        if num >= tomo.splines.count():
             return
         spl = tomo.splines[num]
-        if len(spl.props.loc) == 0:
+        if spl.props.loc.height == 0:
             main.LocalProperties._init_text()
             main.LocalProperties._init_plot()
-        if len(spl.props.loc) > 0:
-            self["pos"].max = len(spl.props.loc) - 1
+        pos_slider: Slider = self["pos"]
+        if spl.props.loc.height > 0:
+            pos_slider.max = max(spl.props.loc.height - 1, 0)
         elif spl.has_anchors:
-            self["pos"].max = spl.anchors.size - 1
+            pos_slider.max = max(spl.anchors.size - 1, 0)
         else:
             self.pos = 0
-            self["pos"].max = 0
+            pos_slider.max = 0
         if spl.has_anchors:
             self._load_projection(spl)
             self._update_canvas(num=num)
@@ -289,14 +294,6 @@ class SplineControl(ChildWidget):
         proj = self._projections[pos].compute()
         self._update_projections(proj)
 
-        # Update text overlay
-        if spl.has_anchors and pos < len(spl.anchors):
-            len_nm = f"{spl.length(0, spl.anchors[pos]):.2f}"
-        else:
-            len_nm = "NA"
-
-        self._update_text_overlay(f"{num}-{pos} ({len_nm} nm)")
-
         if spl.props.has_loc(H.radius):
             radii = spl.props.get_loc(H.radius)
             if len(radii) != self["pos"].max + 1:
@@ -342,6 +339,21 @@ class SplineControl(ChildWidget):
         else:
             parent.LocalProperties._init_plot()
 
+    def _move_to_nearest_anchor(self, x: float):
+        """Move to the anchor nearest to the given length (nm) along the spline."""
+        main = self._get_main()
+        tomo = main.tomogram
+        if (num := self.num) is None or num >= tomo.splines.count():
+            return
+        spl = tomo.splines[num]
+        if not spl.has_anchors:
+            return
+        xs = spl.anchors * spl.length()
+        pos = min(int(np.argmin(np.abs(xs - x))), self["pos"].max)
+        self.pos = pos
+        # snap the line to the anchor even if `pos` did not change
+        main.LocalProperties._plot_spline_position(xs[pos])
+
     def _init_widget(self):
         self.pos = 0
         self["pos"].max = 0
@@ -364,10 +376,6 @@ class SplineControl(ChildWidget):
             self.canvas[2].image = proj.zx_ave
         else:
             del self.canvas[2].image
-
-    def _update_text_overlay(self, txt: str):
-        self.canvas[0].text_overlay.text = txt
-        self.canvas[0].text_overlay.color = "lime"
 
     def _add_curve(self, i: int, data: list[tuple[Any, Any]]):
         self.canvas[i].layers.clear()
