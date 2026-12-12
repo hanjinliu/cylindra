@@ -26,7 +26,14 @@ from scipy.spatial.transform import Rotation
 from cylindra._dask import compute, delayed
 from cylindra.const import Mode, nm
 from cylindra.const import PropertyNames as H
-from cylindra.utils import angle_corr, map_coordinates_task, rotated_auto_zncc, roundint
+from cylindra.utils import (
+    angle_corr,
+    layer_line_power,
+    map_coordinates_task,
+    rotated_auto_zncc,
+    rotated_auto_zncc_with_corr,
+    roundint,
+)
 
 if TYPE_CHECKING:
     import polars as pl
@@ -227,10 +234,13 @@ def prep_loader_for_refine(
     ancs: NDArray[np.float32],
     binsize: int,
     twists: NDArray[np.float32] | None = None,
+    depth: nm | None = None,
 ) -> SubtomogramLoader:
     input_img = self._get_multiscale_or_original(binsize)
 
-    depth_px = self.nm2pixel(spl.config.fit_depth, binsize=binsize)
+    if depth is None:
+        depth = spl.config.fit_depth
+    depth_px = self.nm2pixel(depth, binsize=binsize)
     width_px = self.nm2pixel(spl.config.fit_width, binsize=binsize)
 
     if twists is None:
@@ -339,6 +349,180 @@ def multi_rotated_auto_zncc(
 ) -> NDArray[np.float32]:
     tasks = [_lazy_rotated_auto_zncc(subimg, degrees, max_shift_px) for subimg in imgs]
     return np.stack(compute(*tasks), axis=0)
+
+
+def cross_section_coverage(
+    tilt_model: TiltSeriesModel,
+    directions: NDArray[np.float32],
+    size: int = 33,
+) -> NDArray[np.float32]:
+    """Fraction of the Fourier directions sampled in the cross sections.
+
+    Parameters
+    ----------
+    tilt_model : TiltSeriesModel
+        Tilt model of the tomogram.
+    directions : (N, 3) array
+        Directions (zyx) normal to the cross sections, such as the derivatives of the
+        spline.
+
+    Returns
+    -------
+    (N,) array
+        For a single-axis tilt series with tilt range of +/-60 degrees, this is 2/3 for
+        a cylinder parallel to the tilt axis and 0 for a perpendicular one.
+    """
+    freq = np.fft.fftfreq(size)
+    r = np.hypot(freq[:, np.newaxis], freq[np.newaxis, :])
+    annulus = (r > 0.05) & (r < 0.45)
+    out = np.zeros(len(directions), dtype=np.float32)
+    for i, vec in enumerate(np.asarray(directions, dtype=np.float64)):
+        rot, _ = Rotation.align_vectors([vec], [[0.0, 1.0, 0.0]])
+        mask = tilt_model.create_mask(rot, (size, 1, size))[:, 0, :]
+        out[i] = np.asarray(mask, dtype=np.float32)[annulus].mean()
+    return out
+
+
+# Cross sections that sample less than this fraction of the Fourier directions (about
+# +/-14 degrees out of 180 degrees) are considered to have no z information. For a
+# single-axis tilt series of +/-60 degrees, this is the case for cylinders tilted by
+# more than ~81 degrees from the tilt axis. The projection-based refinement is not
+# reliable along z for such cylinders.
+LAYER_LINE_MAX_COVERAGE = 0.16
+
+# The layer-line based center is used only if the ZNCC between the layer-line power
+# map and its rotated copy is larger than this value. Below this value, the layer line
+# is buried in noise and the estimated center is not reliable (calibrated using
+# simulated tomograms).
+LAYER_LINE_MIN_CORR = 0.65
+
+
+def z_blind_anchors(
+    tilt_model: TiltSeriesModel, directions: NDArray[np.float32]
+) -> NDArray[np.bool_]:
+    """True for the anchors whose cross sections have no z information."""
+    return cross_section_coverage(tilt_model, directions) < LAYER_LINE_MAX_COVERAGE
+
+
+@delayed
+def _lazy_layer_line_power(vol, scale, spacing_range):
+    return layer_line_power(vol - vol.mean(), scale, spacing_range)[0]
+
+
+def layer_line_power_maps(
+    vols: NDArray[np.float32],
+    scale: nm,
+    spacing_range: tuple[nm, nm],
+) -> ip.ImgArray:
+    """Layer-line power maps (pzx) of subtomograms (pzyx, cylinders along y)."""
+    tasks = [_lazy_layer_line_power(vol, scale, spacing_range) for vol in vols]
+    out = ip.asarray(np.stack(compute(*tasks), axis=0), axes="pzx")
+    return out.set_scale(z=scale, x=scale, unit="nm")
+
+
+@delayed
+def _lazy_rotated_auto_zncc_with_corr(img, degrees, max_shifts):
+    return rotated_auto_zncc_with_corr(img, degrees, max_shifts=max_shifts)
+
+
+def multi_rotated_auto_zncc_with_corr(
+    imgs: ip.ImgArray, degrees: NDArray[np.float32], max_shift_px: float
+) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+    """Center offsets (N, 2) and the maximum ZNCC (N,) of the images."""
+    tasks = [
+        _lazy_rotated_auto_zncc_with_corr(img, degrees, max_shift_px) for img in imgs
+    ]
+    out = compute(*tasks)
+    shifts = np.stack([o[0] for o in out], axis=0).astype(np.float32)
+    corrs = np.array([o[1] for o in out], dtype=np.float32)
+    return shifts, corrs
+
+
+def merge_layer_line_shifts(
+    shifts: NDArray[np.float32],
+    shifts_ll: NDArray[np.float32],
+    corrs: NDArray[np.float32],
+) -> NDArray[np.float32]:
+    """Merge the (z, x) shifts of z-blind anchors.
+
+    The layer-line based shifts are used if they are reliable. Otherwise, the original
+    shifts are kept, as they still have some information along z for cylinders that
+    are not exactly perpendicular to the tilt axis.
+    """
+    out = np.array(shifts, dtype=np.float32)
+    ok = corrs >= LAYER_LINE_MIN_CORR
+    out[ok] = shifts_ll[ok]
+    return out
+
+
+# Length (nm) of the subtomograms used for the layer-line power in refinement. Longer
+# subtomograms give sharper layer lines.
+LAYER_LINE_DEPTH = 64.0
+
+# Same as LAYER_LINE_MIN_CORR but for refinement. The subtomograms are sampled in a
+# different way so the correlation is systematically lower.
+LAYER_LINE_MIN_CORR_REFINE = 0.6
+
+
+def x_taper(nx: int, scale: nm, width: nm, sigma: nm = 2.0) -> NDArray[np.float32]:
+    """Sigmoid taper along x, same as the mask used in fitting."""
+    xr = (np.arange(nx) - (nx - 1) / 2) * scale
+    return (1 / (1 + np.exp((np.abs(xr) - width / 2) / sigma))).astype(np.float32)
+
+
+def refine_shifts_by_layer_line(
+    self: CylTomogram,
+    spl: CylSpline,
+    ancs: NDArray[np.float32],
+    twists: NDArray[np.float32],
+    binsize: int,
+    degrees: NDArray[np.float32],
+    max_shift_px: float,
+) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
+    """Refine the (z, x) shifts of z-blind anchors using the layer-line power maps.
+
+    This function follows ``CylTomogram.refine`` but the projections are replaced by
+    the layer-line power maps. The missing wedge is not masked because the layer line
+    is outside the missing wedge.
+
+    Returns
+    -------
+    (N, 2) array and (N,) array
+        The new shifts and whether the layer-line was reliable at each anchor. The
+        shifts of unreliable anchors are zero, because the projection-based shifts are
+        not reliable either.
+    """
+    depth = max(spl.config.fit_depth, LAYER_LINE_DEPTH)
+    loader = prep_loader_for_refine(self, spl, ancs, binsize, twists, depth=depth)
+    scale = self.scale * binsize
+    vols = loader.asnumpy()
+    vols = vols * x_taper(vols.shape[-1], scale, spl.config.fit_width)
+    powers = layer_line_power_maps(vols, scale, spl.config.spacing_range.aslist())[
+        ip.slicer.x[::-1]
+    ]
+    # NOTE: The shift of auto-correlation is twice the offset. A margin of 1 pixel is
+    # added because the sub-pixel shift is not accurate at the boundary of max_shifts.
+    shifts_loc, corrs = multi_rotated_auto_zncc_with_corr(
+        powers, degrees, max_shift_px * 2 + 1
+    )
+    ok = corrs >= LAYER_LINE_MIN_CORR_REFINE
+    out = np.zeros((len(ancs), 2), dtype=np.float32)
+    if not ok.any():
+        return out, ok
+
+    # make the template from the reliable maps
+    tasks = [
+        delayed_translate(powers[_j], shifts_loc[_j]) for _j in np.where(ok)[0].tolist()
+    ]
+    template = np.stack(compute(*tasks), axis="p").mean(axis="p")
+    shift = rotated_auto_zncc(template, degrees=degrees, max_shifts=max_shift_px * 2)
+    template = template.affine(translation=shift, mode=Mode.constant, cval=0.0)
+    tasks = [
+        delayed_zncc_maximum(powers[_j], template, max_shift_px + 1, twists[_j])
+        for _j in np.where(ok)[0].tolist()
+    ]
+    out[ok] = np.clip(np.stack(compute(*tasks), axis=0), -max_shift_px, max_shift_px)
+    return out, ok
 
 
 def normalize_chunk_length(img, chunk_length: nm | None) -> nm:

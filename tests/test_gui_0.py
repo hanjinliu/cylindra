@@ -1708,6 +1708,17 @@ def test_spline_fitter(ui: CylindraMainWidget):
     ui.spline_fitter.auto_center()
     ui.spline_fitter.auto_center_all()
 
+    # layer-line projection
+    shape_proj = ui.spline_fitter.subtomograms.shape
+    shifts = ui.spline_fitter.shifts[0].copy()
+    ui.spline_fitter.layer_line.value = True
+    assert ui.spline_fitter.subtomograms.shape == shape_proj
+    np.testing.assert_allclose(ui.spline_fitter.shifts[0], shifts)
+    ui.spline_fitter._next_pos()
+    ui.spline_fitter._next_num()
+    ui.spline_fitter.auto_center()
+    ui.spline_fitter.layer_line.value = False
+
 
 def test_function_menu(make_napari_viewer, tmpdir):
     from cylindra.widgets.subwidgets import Volume

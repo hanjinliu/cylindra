@@ -87,6 +87,7 @@ to pass nearby the estimated centers as much as possible, while avoiding the out
        exclude the outer components. However, if the initial spline is far from the
        actual center line, you should not mask the image.
     7. "max shift" is the maximum shift of the sampling points to the estimated center.
+    8. "use layer line for z-blind parts" is described [below](#filaments-perpendicular-to-the-tilt-axis).
 
 !!! note
 
@@ -121,6 +122,21 @@ to update the spline positions.
     4. "correlation allowed" is the top correlation coefficients allowed to make the
        average. Setting to <1 will exclude the badly aligned sub-volumes.
     5. Available bin sizes are listed up in the "bin size" combo box.
+    6. "use layer line for z-blind parts" is described [below](#filaments-perpendicular-to-the-tilt-axis).
+
+### Filaments perpendicular to the tilt axis
+
+If a filament is nearly perpendicular to the tilt axis (more than ~81&deg; for a
+&pm;60&deg; tilt series), its projection along the spline has almost no information
+along the z axis because of the missing wedge. Both the rough fitting and the
+refinement are unreliable along the z axis in this case.
+
+If "use layer line for z-blind parts" is checked, the power of the axial layer line
+(the spacing range in the [spline config](spline/config.md)) is used instead of the
+projection for such parts of the splines. The layer line is outside the missing wedge,
+so the cylinder wall appears as a ring. If the layer line is too noisy at a sampling
+point, the projection is used as usual in rough fitting, and the point is not moved in
+refinement.
 
 ## Fit Manually
 
@@ -136,6 +152,10 @@ In this window, you can left-click in the projection to select the center of the
 structure. You can move along the spline by changing the "Position" box (++up++,
 ++down++), or go to other splines by changing the "Spline No." box (++left++,
 ++right++).
+
+If the filament is nearly perpendicular to the tilt axis, the projection is elongated
+along the z axis. In this case, switch on "Layer-line projection" to show the power of
+the axial layer line, where the cylinder wall appears as a ring.
 
 ## The Spline Object
 

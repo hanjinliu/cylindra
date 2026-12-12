@@ -17,7 +17,7 @@ from scipy import ndimage as ndi
 from scipy import spatial
 
 from cylindra._dask import Delayed, compute, delayed
-from cylindra.const import Mode
+from cylindra.const import Mode, nm
 
 
 def roundint(a: float) -> int:
@@ -169,6 +169,63 @@ def crop_tomograms(
         return ip.asarray(np.stack(regs, axis=0), axes="pzyx", dtype=np.float32)
     else:
         return ip.asarray(np.stack(compute(*regs), axis=0), dtype=np.float32)
+
+
+def layer_line_power(
+    img: NDArray[np.float32],
+    scale: nm,
+    spacing_range: tuple[nm, nm],
+    sigma: nm = 1.0,
+) -> tuple[NDArray[np.float32], float]:
+    """Power of the axial layer line at each position of the cross section.
+
+    The y-projection of a subtomogram is the central section at ky=0, which has no
+    z information if the cylinder is (nearly) perpendicular to the tilt axis. The
+    axial layer line (ky = 1/spacing) is outside the missing wedge in that case, so its
+    power as a function of (z, x) is a ring-shaped cross section of the cylinder wall
+    with z information.
+
+    Parameters
+    ----------
+    img : (Z, Y, X) array
+        Subtomogram. The cylinder must be parallel to the y axis.
+    scale : nm
+        Pixel size.
+    spacing_range : (nm, nm)
+        Range of the axial spacing of the lattice.
+    sigma : nm, default 1.0
+        Sigma of the Gaussian filter applied to the power map.
+
+    Returns
+    -------
+    (Z, X) array and float
+        The power map and the ratio of the power in the layer line band to that of the
+        neighboring frequencies (~1 if the layer line is buried in noise).
+    """
+    ny = img.shape[1]
+    window = np.hanning(ny).astype(np.float32)[np.newaxis, :, np.newaxis]
+    power = np.abs(np.fft.rfft(img * window, axis=1)) ** 2  # (Z, KY, X)
+    nk = power.shape[1]
+    length = ny * scale
+    # one extra bin on each side because the window broadens the peak
+    k0 = max(int(np.floor(length / spacing_range[1])) - 1, 1)
+    k1 = min(int(np.ceil(length / spacing_range[0])) + 1, nk - 1)
+    out = power[:, k0 : k1 + 1].sum(axis=1)
+    # background: the same number of bins on both sides, one bin apart
+    nband = k1 - k0 + 1
+    bg_bins = [
+        k
+        for k in [*range(k0 - 1 - nband, k0 - 1), *range(k1 + 2, k1 + 2 + nband)]
+        if 1 <= k < nk
+    ]
+    per_bin = power.mean(axis=(0, 2))
+    if bg_bins:
+        ratio = float(per_bin[k0 : k1 + 1].mean() / per_bin[bg_bins].mean())
+    else:  # pragma: no cover
+        ratio = np.inf
+    if sigma > 0:
+        out = ndi.gaussian_filter(out, sigma / scale)
+    return out.astype(np.float32), ratio
 
 
 def centroid(arr: NDArray[np.floating], xmin: int, xmax: int) -> float:

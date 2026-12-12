@@ -15,9 +15,16 @@ from magicclass import (
 from magicclass.ext.pyqtgraph import QtImageCanvas, mouse_event
 from magicclass.undo import undo_callback
 from magicclass.utils import thread_worker
+from magicclass.widgets import ToggleSwitch
 
 from cylindra.const import Mode, nm
-from cylindra.utils import centroid, map_coordinates, rotated_auto_zncc, roundint
+from cylindra.utils import (
+    centroid,
+    layer_line_power,
+    map_coordinates,
+    rotated_auto_zncc,
+    roundint,
+)
 from cylindra.widget_utils import capitalize
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
@@ -38,6 +45,11 @@ class SplineFitter(ChildWidget):
         Maximum allowed error (nm) for spline fitting.
     auto_contrast : bool
         Automatically adjust contrast limits.
+    layer_line : bool
+        Show the power of the axial layer line (of the spacing range in the spline
+        config) instead of the projection along the spline. The cylinder wall appears
+        as a ring. Useful if the cylinder is nearly perpendicular to the tilt axis,
+        where the projection has no information along the z axis.
     delay : int
         Delay time (msec) of auto centering between positions. Useful for visually
         checking the results.
@@ -46,6 +58,7 @@ class SplineFitter(ChildWidget):
     def __init__(self) -> None:
         self._max_interval: nm = 50.0
         self.subtomograms: ip.ImgArray | None = None  # 2D projections
+        self._subtomograms_3d: ip.ImgArray | None = None  # sampled volumes
 
     def __post_init__(self):
         self.shifts: list[np.ndarray] = None
@@ -86,6 +99,7 @@ class SplineFitter(ChildWidget):
         pos = abstractapi()
         err_max = abstractapi()
         auto_contrast = abstractapi()
+        layer_line = abstractapi()
         resample_volumes = abstractapi()
         auto_center = abstractapi()
         auto_center_all = abstractapi()
@@ -122,6 +136,7 @@ class SplineFitter(ChildWidget):
     pos = field(int, label="Position", location=RightPanel, record=False).with_options(max=0)  # fmt: skip
     err_max = field(0.5, label="Max error", location=RightPanel, record=False).with_options(step=0.05)  # fmt: skip
     auto_contrast = field(False, location=RightPanel, record=False)
+    layer_line = field(ToggleSwitch, label="Layer-line projection", location=RightPanel, record=False)  # fmt: skip
     delay = field(100, location=RightPanel, record=False).with_options(min=0, max=2000)  # fmt: skip
 
     @auto_contrast.connect
@@ -129,6 +144,33 @@ class SplineFitter(ChildWidget):
         self.canvas.lock_contrast_limits = not checked
         if checked and (cur_img := self.canvas.image) is not None:
             self.canvas.contrast_limits = cur_img.min(), cur_img.max()
+
+    @layer_line.connect
+    def _layer_line_changed(self):
+        if self._subtomograms_3d is None:
+            return
+        # keep the current shifts; only the displayed images are updated
+        self.subtomograms = self._project(self._subtomograms_3d)
+        self._position_changed()
+        if (cur_img := self.canvas.image) is not None:
+            self.canvas.contrast_limits = cur_img.min(), cur_img.max()
+
+    def _project(self, subtomo: ip.ImgArray) -> ip.ImgArray:
+        """Convert the sampled volumes (pzyx) into the 2D images (pzx)."""
+        if self.layer_line.value:
+            spl = self._get_main().tomogram.splines[self.num.value]
+            spacing_range = spl.config.spacing_range.aslist()
+            scale = subtomo.scale.y
+            imgs = [
+                layer_line_power(vol - vol.mean(), scale, spacing_range)[0]
+                for vol in np.asarray(subtomo)
+            ]
+            out = ip.asarray(np.stack(imgs, axis=0), axes="pzx").set_scale(
+                z=subtomo.scale.z, x=subtomo.scale.x, unit="nm"
+            )
+        else:
+            out = subtomo.mean(axis="y")
+        return out[_FILP_X]
 
     def _get_shifts(self, _=None):
         if self.shifts is None:
@@ -322,7 +364,8 @@ class SplineFitter(ChildWidget):
         subtomo = ip.asarray(np.stack(out, axis=0), axes="pzyx").set_scale(
             imgb, unit="nm"
         )
-        self.subtomograms = subtomo.mean(axis="y")[_FILP_X]
+        self._subtomograms_3d = subtomo
+        self.subtomograms = self._project(subtomo)
 
         self.canvas.image = self.subtomograms[0]
         self.pos.max = npos - 1
