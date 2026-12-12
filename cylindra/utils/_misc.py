@@ -24,6 +24,16 @@ def roundint(a: float) -> int:
     return int(round(a))
 
 
+def roundint_odd(a: float) -> int:
+    """Round to an odd integer (round up if the nearest integer is even).
+
+    Subtomograms cropped with odd sizes have their center voxel exactly at the
+    requested integer position, while even sizes shift the center by half a pixel.
+    """
+    out = roundint(a)
+    return out if out % 2 == 1 else out + 1
+
+
 def ceilint(a: float) -> int:
     """Returns ⌈a⌉."""
     return int(math.ceil(a))
@@ -113,7 +123,8 @@ def crop_tomogram(
     """Crop tomogram at the integer borders.
 
     From large image ``img``, crop out small region centered at ``pos``.
-    Image will be padded if needed.
+    Image will be padded if needed. The center of the output, ``(shape - 1) / 2``,
+    corresponds exactly to ``pos`` only if ``pos`` is integer and ``shape`` is odd.
     """
     z, y, x = pos
     rz, ry, rx = ((s - 1) / 2 for s in shape)
@@ -136,6 +147,7 @@ def crop_tomograms(
     positions: Sequence[tuple[int, int, int]],
     shape: tuple[int, int, int],
 ) -> ip.ImgArray:
+    """Crop tomograms at the integer borders (see ``crop_tomogram``)."""
     from dask import array as da
 
     regs = []

@@ -113,7 +113,10 @@ class AutoCorrelationPicker(Picker):
         length_px = utils.roundint(self._config.fit_depth / scale)
         width_px = utils.roundint(self._config.fit_width / scale)
 
-        shape = (width_px,) + (utils.roundint((width_px + length_px) / 1.41),) * 2
+        # odd sizes, so that the center of the cropped image is the integer position
+        shape = (utils.roundint_odd(width_px),) + (
+            utils.roundint_odd((width_px + length_px) / 1.41),
+        ) * 2
 
         orientation = point1[1:] - point0[1:]
         subimg = utils.crop_tomogram(img, point1, shape)
@@ -136,6 +139,9 @@ class AutoCorrelationPicker(Picker):
         else:
             point2 = point1 - dr
 
+        # centering() measures the shift from the center of the cropped image, so
+        # the image must be cropped exactly at the reference point.
+        point2 = np.round(point2)
         img_next = utils.crop_tomogram(img, point2, shape)
         new_point = (
             centering(img_next, point2, angle_deg, max_shifts=max_shifts) * scale

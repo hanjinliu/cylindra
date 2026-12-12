@@ -28,6 +28,19 @@ def test_ints():
     assert utils.ceilint(6.0) == 6
     assert utils.ceilint(5.01) == 6
     assert utils.ceilint(5.9) == 6
+    assert utils.roundint_odd(44.0) == 45
+    assert utils.roundint_odd(44.6) == 45
+    assert utils.roundint_odd(43.2) == 43
+    assert utils.roundint_odd(65.4) == 65
+
+
+def test_crop_center_odd_size():
+    img = ip.zeros((30, 30, 30), axes="zyx")
+    for pos in [(12, 13, 14), (13, 14, 15)]:
+        img[:] = 0
+        img[pos] = 1
+        sub = utils.crop_tomogram(img, pos, (7, 7, 7))
+        assert np.unravel_index(np.argmax(sub), sub.shape) == (3, 3, 3)
 
 
 def test_make_slice_and_pad():
