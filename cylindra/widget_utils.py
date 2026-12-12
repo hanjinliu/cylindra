@@ -282,6 +282,7 @@ def add_labels(
         opacity=0.4,
         blending="translucent_no_depth",
         units=["nm"] * label.ndim,
+        projection_mode="none",
     )
 
 
@@ -292,10 +293,10 @@ def change_viewer_focus(
 ) -> None:
     center = np.asarray(center)
     v_scale = np.array([r[2] for r in viewer.dims.range])
-    viewer.camera.center = center * scale
-    zoom = viewer.camera.zoom
-    viewer.camera.events.zoom()
-    viewer.camera.zoom = zoom
+    viewer.scene.camera.center = center * scale
+    zoom = viewer.scene.camera.zoom
+    viewer.scene.camera.events.zoom()
+    viewer.scene.camera.zoom = zoom
     viewer.dims.set_current_step(axis=0, value=center[0] / v_scale[0] * scale)
 
 
@@ -522,7 +523,7 @@ def add_image_to_sub_viewer(
 ) -> None:
     """Add an image to the sub-viewer."""
     image.scale_unit = "nm"
-    viewer.scale_bar.visible = True
+    viewer.canvas.overlays.scale_bar.visible = True
     if threshold is None and isinstance(image, ip.ImgArray):
         from skimage.filters.thresholding import threshold_yen
 

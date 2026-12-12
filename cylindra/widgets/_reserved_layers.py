@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from functools import wraps
+from typing import TYPE_CHECKING, Callable, Iterator
 from weakref import WeakSet
 
 import impy as ip
@@ -27,7 +28,11 @@ class ReservedLayers:
     """A class that stores layers reserved for a cylindra session."""
 
     def __init__(self):
-        self.image = Image(ip.zeros((1, 1, 1), axes="zyx"), units=["nm"] * 3)
+        self.image = Image(
+            ip.zeros((1, 1, 1), axes="zyx"),
+            units=["nm"] * 3,
+            projection_mode="none",
+        )
         self.prof = _prof_layer()
         self.work = _work_layer()
         self.highlight = Points(
@@ -37,7 +42,7 @@ class ReservedLayers:
             border_color="crimson",
             border_width=0.16,
             border_width_is_relative=True,
-            out_of_slice_display=True,
+            projection_mode="rescale_spherical",
             blending="translucent_no_depth",
             units=["nm"] * 3,
         )
@@ -76,6 +81,7 @@ class ReservedLayers:
             contrast_limits=_calc_contrast_limits(img),
             blending="translucent_no_depth",
             units=["nm"] * img.ndim,
+            projection_mode="none",
         )
         self.image.bounding_box.points = False
         self.image.bounding_box.line_color = "#a0a0a0"
@@ -214,7 +220,7 @@ def _prof_layer() -> SplineLayer:
 
     prof = SplineLayer(
         ndim=3,
-        out_of_slice_display=True,
+        projection_mode="rescale_spherical",
         size=8.0,
         name=SELECTION_LAYER_NAME,
         features={
@@ -236,7 +242,7 @@ def _prof_layer() -> SplineLayer:
 def _work_layer() -> Points:
     work = Points(
         ndim=3,
-        out_of_slice_display=True,
+        projection_mode="rescale_spherical",
         size=8,
         name=WORKING_LAYER_NAME,
         face_color="yellow",
@@ -244,14 +250,29 @@ def _work_layer() -> Points:
         units=["nm"] * 3,
     )
     work.mode = "add"
-    work.bind_key("Ctrl-C")(_work_layer_copy)
-    work.bind_key("Ctrl-X")(_work_layer_cut)
-    work.bind_key("Ctrl-V")(_work_layer_paste)
+    work.bind_key("Ctrl-C")(_no_repeat(_work_layer_copy))
+    work.bind_key("Ctrl-X")(_no_repeat(_work_layer_cut))
+    work.bind_key("Ctrl-V")(_no_repeat(_work_layer_paste))
     work.locked = True
     return work
 
 
 _CLIPBOARD_KEY = "cylindra.clipboard"
+
+
+def _no_repeat(func: Callable[[Points], None]) -> Callable[[Points], Iterator[None]]:
+    """Make a key binding that runs only once while the key is held.
+
+    Since napari 0.10, key bindings are auto-repeated while the key is held, except
+    for generator bindings, whose release step is pending until the key is released.
+    """
+
+    @wraps(func)
+    def _wrapped(layer: Points):
+        func(layer)
+        yield
+
+    return _wrapped
 
 
 def _work_layer_copy(layer: Points):
@@ -265,6 +286,8 @@ def _work_layer_cut(layer: Points):
     if sel := sorted(layer.selected_data):
         layer.metadata[_CLIPBOARD_KEY] = layer.data[sel].copy()
         layer.data = np.delete(layer.data, sel, axis=0)
+        # the indices now point to other points
+        layer.selected_data = set()
 
 
 def _work_layer_paste(layer: Points):

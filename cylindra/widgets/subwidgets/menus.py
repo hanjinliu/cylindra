@@ -616,6 +616,7 @@ class MoleculesMenu(ChildWidget):
                 name=name,
                 vector_style="arrow",
                 units=["nm"] * 3,
+                projection_mode="fade",
             )
             main._reserved_layers.to_be_removed.add(layer)
             return main._undo_callback_for_layer(layer)
