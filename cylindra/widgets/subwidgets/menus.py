@@ -325,6 +325,7 @@ class SplinesMenu(ChildWidget):
             interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 0,
             contrast_limits: Annotated[Optional[tuple[float, float]], {"text": "Auto contrast"}] = None,
             colorbar: Annotated[bool, {"text": "Show colorbar"}] = True,
+            show_what: Literal["surface", "center"] = "surface",
         ):  # fmt: skip
             """Show 3D spline cylinder as a surface layer.
 
@@ -349,9 +350,16 @@ class SplinesMenu(ChildWidget):
             values: list[np.ndarray] = []
             current_n_nodes = 0
             for spl in main.tomogram.splines:
-                shape = (round(spl.length() / interval), 16)
-                node, vert, vals = spl.cylinder_model().to_mesh(
-                    spl, shape, value_by=color_by, order=interpolation
+                match show_what:
+                    case "surface":
+                        shape = (round(spl.length() / interval), 16)
+                        spl0 = spl
+                    case "center":
+                        shape = (round(spl.length() / interval), 6)
+                        spl0 = spl.copy()
+                        spl0.radius = 1
+                node, vert, vals = spl0.cylinder_model().to_mesh(
+                    spl0, shape, value_by=color_by, order=interpolation
                 )
                 nodes.append(node)
                 vertices.append(vert + current_n_nodes)
@@ -810,6 +818,7 @@ class MoleculesMenu(ChildWidget):
         binarize_feature = abstractapi()
         label_feature_clusters = abstractapi()
         correlation_heatmap_for_feature = abstractapi()
+
         regionprops_features = abstractapi()
 
     @magicmenu(name="Clustering")
@@ -817,6 +826,7 @@ class MoleculesMenu(ChildWidget):
         """Molecule clustering"""
 
         cluster_molecules = abstractapi()
+        assign_spline_id = abstractapi()
         split_clusters = abstractapi()
 
 

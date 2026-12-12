@@ -2285,6 +2285,41 @@ def test_clustering(ui: CylindraMainWidget):
     ui.filter_molecules("Mole-0", predicate="(col('nth') != 3) & (col('pf-id') != 0)")
     ui.split_clusters("Mole-0", largest_only=True)
 
+
+def test_assign_spline_id(ui: CylindraMainWidget):
+    ui.open_image(
+        path=TEST_DIR / "13pf_MT.tif", scale=1.052, tilt_range=(-60, 60), bin_size=2
+    )
+    # two parallel splines separated by 50 nm
+    ui.register_path(coords=[[18.97, 30.0, 25.0], [18.97, 180.0, 25.0]])
+    ui.register_path(coords=[[18.97, 30.0, 75.0], [18.97, 180.0, 75.0]])
+    ui.set_radius(radius=10.0)
+    ui.map_monomers_arbitrary(monomer_diameter=4.0)
+    n0 = ui.mole_layers["Mole-0"].molecules.count()
+    n1 = ui.mole_layers["Mole-1"].molecules.count()
+    ui.concatenate_molecules(["Mole-0", "Mole-1"])
+    # move molecules 2 nm outward so that they are on the cylinder surface
+    ui.translate_molecules("Mole-concat", [2.0, 0.0, 0.0], internal=True)
+    layer = ui.mole_layers["Mole-concat-Shift"]
+    layer_names = layer.molecules.features["molecules-layer-name"].to_list()
+    assert layer_names == ["Mole-0"] * n0 + ["Mole-1"] * n1
+
+    def _spline_ids() -> np.ndarray:
+        return layer.molecules.features[Mole.spline_id].to_numpy()
+
+    ui.assign_spline_id(layer)
+    assert_allclose(_spline_ids(), [0] * n0 + [1] * n1)
+
+    # too far from the surface
+    ui.assign_spline_id(layer, dist_range=(0, 1))
+    assert_allclose(_spline_ids(), -1)
+    # molecules are facing outward
+    ui.assign_spline_id(layer, angle_range=(90, 180))
+    assert_allclose(_spline_ids(), -1)
+    # both splines cover all the molecules
+    ui.assign_spline_id(layer, dist_range=(10, 60))
+    assert_allclose(_spline_ids(), -2)
+
 def test_utilities(ui: CylindraMainWidget):
     ui.load_project(PROJECT_DIR_13PF, filter=None, read_image=False)
     ui.AnalysisMenu.Utilities.check_handedness_by_cft(bin_size=1)
