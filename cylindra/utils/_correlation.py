@@ -15,7 +15,8 @@ def mirror_pcc(img0: ip.ImgArray, mask=None, max_shifts=None):
     Identical to ``ip.pcc_maximum(img0, img0[::-1, ::-1])``
     FFT of the mirror image can efficiently calculated from FFT of the original image.
     """
-    ft0 = img0.fft()
+    # the sub-pixel search of `ft_pcc_maximum` assumes the unshifted spectra
+    ft0 = img0.fft(shift=False)
 
     return mirror_ft_pcc(ft0, mask=mask, max_shifts=max_shifts)
 
@@ -24,7 +25,7 @@ def mirror_ft_pcc(ft0: ip.ImgArray, mask=None, max_shifts=None):
     """
     Phase cross correlation of an image and its mirror image.
     Identical to ``ip.ft_pcc_maximum(img0, img0[::-1, ::-1])``
-    ``ft0`` must be FFT of ``img0``.
+    ``ft0`` must be FFT of ``img0`` without shifting (``img0.fft(shift=False)``).
     """
     shape = ft0.shape
     ind = np.indices(shape)

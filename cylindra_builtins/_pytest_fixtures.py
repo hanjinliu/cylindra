@@ -47,6 +47,7 @@ def ui(_free_garbage, make_napari_viewer, request: "pytest.FixtureRequest"):
     for _w in ACTIVE_WIDGETS:
         with suppress(RuntimeError):
             _w.close()
+    ACTIVE_WIDGETS.clear()
     if batch := _ui._batch:
         with suppress(RuntimeError):
             batch.constructor.close()
@@ -82,6 +83,8 @@ def run_cli(_free_garbage, make_napari_viewer, monkeypatch):
         yield _run_cli
 
     for widget in ACTIVE_WIDGETS:
-        widget.close()
+        # the Qt object may be already deleted with its parent
+        with suppress(RuntimeError):
+            widget.close()
     ACTIVE_WIDGETS.clear()
     use_app().process_events()

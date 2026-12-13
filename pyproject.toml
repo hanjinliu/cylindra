@@ -22,7 +22,7 @@ classifiers = [
 license = { file = "LICENSE" }
 dynamic = ["version"]
 dependencies = [
-    "impy-array>=2.5.1",
+    "impy-array>=2.5.4",
     "acryo>=0.9.3",
     "macro-kit>=0.4.6",
     "magicgui>=0.8.1",
