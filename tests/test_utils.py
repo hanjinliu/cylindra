@@ -322,3 +322,62 @@ def test_cluster_molecules():
     out = utils.cluster_molecules(mole, npf=13, min_long_connections=1, min_lat_connections=3)
     assert out.shape[0] == mole.pos.shape[0]
     assert_array_equal(out, [0, 0, 0, 0, 0, 0, 1, 1, 1])
+
+
+def test_layer_line_power():
+    # periodic line at (z, x) = (5, 15) and non-periodic line at (15, 5). The layer
+    # line (64 / 4.1 = 15.6) is between the FFT bins.
+    y = np.arange(64)
+    img = np.zeros((21, 64, 21), dtype=np.float32)
+    img[5, :, 15] = np.cos(2 * np.pi * y / 4.1) + 3.0
+    img[15, :, 5] = 1.0
+    assert utils.layer_line_frequency([img], 1.0, (3.9, 4.3)) == pytest.approx(
+        64 / 4.1, abs=0.1
+    )
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0)
+    assert power.shape == (21, 21)
+    assert np.unravel_index(np.argmax(power), power.shape) == (5, 15)
+    # the constant components are not picked up
+    assert power[15, 5] < power[5, 15] * 1e-3
+    # all the power of the layer line is used, unlike the nearest FFT bin
+    assert power[5, 15] == pytest.approx(32**2, rel=0.05)
+    ft = np.abs(np.fft.rfft(img[5, :, 15])) ** 2
+    assert ft[14:18].max() < power[5, 15] * 0.7
+
+    # Gaussian filter keeps the peak position
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=1.0)
+    assert np.unravel_index(np.argmax(power), power.shape) == (5, 15)
+
+    # frequencies out of the range are not used
+    img[5, :, 15] = np.cos(2 * np.pi * y / 8.0)
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0, freq=64 / 4.1)
+    assert power.max() < 32**2 * 0.01
+
+
+def test_layer_line_frequency_background():
+    from scipy import ndimage as ndi
+
+    # The noise power decreases with frequency. The layer line must be found by the
+    # power relative to the background, not at the low-frequency end of the range.
+    rng = np.random.default_rng(0)
+    y = np.arange(64)
+    imgs = []
+    for _ in range(4):
+        noise = rng.normal(size=(21, 64, 21)).astype(np.float32)
+        noise = ndi.gaussian_filter1d(noise, 1.0, axis=1) * 4
+        noise[5:8, :, 13:16] += np.cos(2 * np.pi * y / 4.08)[:, np.newaxis]
+        imgs.append(noise)
+    assert utils.layer_line_frequency(imgs, 1.0, (3.9, 4.3)) == pytest.approx(
+        64 / 4.08, abs=0.3
+    )
+
+
+def test_rotated_auto_zncc_with_corr():
+    yy, xx = np.indices((41, 41))
+    r = np.hypot(yy - 22, xx - 18)
+    img = ip.asarray(np.exp(-((r - 8) ** 2) / 4), axes="zx")
+    degrees = np.linspace(-10, 10, 3) + 180
+    shift, corr = utils.rotated_auto_zncc_with_corr(img, degrees, max_shifts=8)
+    assert_allclose(shift, [2, -2], atol=0.2)
+    assert corr > 0.95
+    assert_allclose(utils.rotated_auto_zncc(img, degrees, max_shifts=8), shift)

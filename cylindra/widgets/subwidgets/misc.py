@@ -269,7 +269,8 @@ class TiltSeriesLoader(MagicTemplate):
         Method to split the tilt series into halves for the methods that use half
         tomograms, such as defect detection.
     save_reference : bool
-        Whether to save the coarse tomogram after creation.
+        Whether to save the coarse tomogram after creation. The coarse tomogram will be
+        reused next time if available to save computation time.
     bin_size : list of int
         Bin sizes available for analysis.
     filter : ImageFilter | None

@@ -17,7 +17,7 @@ from scipy import ndimage as ndi
 from scipy import spatial
 
 from cylindra._dask import Delayed, compute, delayed
-from cylindra.const import Mode
+from cylindra.const import Mode, nm
 
 
 def roundint(a: float) -> int:
@@ -171,9 +171,117 @@ def crop_tomograms(
         return ip.asarray(np.stack(compute(*regs), axis=0), dtype=np.float32)
 
 
-def centroid(arr: NDArray[np.floating], xmin: int, xmax: int) -> float:
+def layer_line_frequency(
+    imgs: Iterable[NDArray[np.float32]],
+    scale: nm,
+    spacing_range: tuple[nm, nm],
+    upsample: int = 10,
+) -> float:
+    """Frequency of the strongest axial layer line of subtomograms.
+
+    The length of a subtomogram is usually not a multiple of the axial spacing, so the
+    layer line is generally between the bins of the FFT. The power spectrum along the
+    y axis is calculated with zero padding, summed over all the subtomograms and all
+    the (z, x) positions, and its maximum in the spacing range is searched after
+    dividing it by the background trend (the power usually decreases with frequency).
+
+    Parameters
+    ----------
+    imgs : iterable of (Z, Y, X) arrays
+        Subtomograms of the same shape. The cylinder must be parallel to the y axis.
+    scale : nm
+        Pixel size.
+    spacing_range : (nm, nm)
+        Range of the axial spacing of the lattice.
+    upsample : int, default 10
+        Upsampling factor of the frequency.
+
+    Returns
+    -------
+    float
+        Frequency of the layer line in cycles per subtomogram length, which can be a
+        non-integer.
     """
-    Centroid of 1D array.
+    total: NDArray[np.float64] | None = None
+    ny = 0
+    for img in imgs:
+        img = np.asarray(img, dtype=np.float32)
+        ny = img.shape[1]
+        img = img - img.mean(axis=1, keepdims=True)
+        ft = np.fft.rfft(img, n=ny * upsample, axis=1)
+        pw = (ft.real**2 + ft.imag**2).sum(axis=(0, 2), dtype=np.float64)
+        total = pw if total is None else total + pw
+    if total is None:
+        raise ValueError("No image is given.")
+    freq = np.arange(total.size) / upsample
+    length = ny * scale
+    f0 = length / max(spacing_range)
+    f1 = length / min(spacing_range)
+    in_band = (freq >= f0) & (freq <= f1)
+    if not in_band.any():
+        return float(min(max((f0 + f1) / 2, 1.0), ny / 2))
+    margin = f1 - f0 + 2
+    bg = ~in_band & (freq >= max(f0 - margin, 1.0)) & (freq <= f1 + margin)
+    score = total
+    if bg.sum() >= 2:
+        coef = np.polyfit(freq[bg], np.log(total[bg] + 1e-12), 1)
+        score = total / np.exp(np.polyval(coef, freq))
+    return float(freq[in_band][np.argmax(score[in_band])])
+
+
+def layer_line_power(
+    img: NDArray[np.float32],
+    scale: nm,
+    spacing_range: tuple[nm, nm],
+    sigma: nm = 1.5,
+    freq: float | None = None,
+) -> NDArray[np.float32]:
+    """Power of the axial layer line at each position of the cross section.
+
+    The y-projection of a subtomogram is the central section at ky=0, which has no
+    z information if the cylinder is (nearly) perpendicular to the tilt axis. The
+    axial layer line (ky = 1/spacing) is outside the missing wedge in that case, so its
+    power as a function of (z, x) is a ring-shaped cross section of the cylinder wall
+    with z information.
+
+    Parameters
+    ----------
+    img : (Z, Y, X) array
+        Subtomogram. The cylinder must be parallel to the y axis.
+    scale : nm
+        Pixel size.
+    spacing_range : (nm, nm)
+        Range of the axial spacing of the lattice. Only the strongest layer line in
+        this range is used (see `layer_line_frequency`).
+    sigma : nm, default 1.5
+        Sigma of the Gaussian filter applied to the power map.
+    freq : float, optional
+        Frequency of the layer line in cycles per subtomogram length, which can be a
+        non-integer. If not given, it is determined from the image. Give the value
+        determined from many subtomograms (`layer_line_frequency`) for robustness.
+
+    Returns
+    -------
+    (Z, X) array
+        The power map.
+    """
+    img = np.asarray(img, dtype=np.float32)
+    if freq is None:
+        freq = layer_line_frequency([img], scale, spacing_range)
+    ny = img.shape[1]
+    # Subtract the mean of each column, because the DFT at a non-integer frequency
+    # picks up the constant component.
+    img = img - img.mean(axis=1, keepdims=True)
+    wave = np.exp(-2j * np.pi * freq * np.arange(ny) / ny).astype(np.complex64)
+    ft = np.tensordot(img, wave, axes=([1], [0]))  # (Z, X)
+    out = ft.real**2 + ft.imag**2
+    if sigma > 0:
+        out = ndi.gaussian_filter(out, sigma / scale)
+    return out.astype(np.float32)
+
+
+def centroid(arr: NDArray[np.floating], xmin: int, xmax: int) -> float:
+    """Centroid of 1D array.
 
     Calculate the centroid of arr between xmin and xmax, for detection of the
     maximal index at subpixel precision.

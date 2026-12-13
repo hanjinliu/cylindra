@@ -165,6 +165,7 @@ class CylTomogram(Tomogram):
         edge_sigma: nm = 2.0,
         max_shift: nm = 5.0,
         n_rotations: int = 5,
+        ft_coverage_thresh: float = 0.2,
     ) -> _misc.FitResult:
         """Roughly fit splines to cylindrical structures.
 
@@ -192,6 +193,16 @@ class CylTomogram(Tomogram):
             cross correlation.
         n_rotations : int, default 5
             Number of rotations to be tested during finding the cylinder center.
+        ft_coverage_thresh : float, default 0.2
+            Threshold of the Fourier space coverage of the cross sections. For the
+            anchors whose cross sections sample less than this fraction of the Fourier
+            directions, the power of the axial layer line is used instead of the
+            projection. The projection of such a cylinder has no information along the
+            z axis, while the axial layer line is outside the missing wedge. If the
+            layer line is too noisy, the projection is used as usual. For a single-axis
+            tilt series of +/-60 degrees, the coverage is 2/3 for a cylinder parallel to
+            the tilt axis and 0.19, 0.09 and 0.04 for cylinders tilted by 80, 85 and 90
+            degrees from it. Set 0 to always use the projection.
 
         Returns
         -------
@@ -233,19 +244,47 @@ class CylTomogram(Tomogram):
                 angle = refined_tilt_deg[_j]
                 img.rotate(-angle, cval=0, update=True)
 
-            # zx-shift correction by self-ZNCC
-            subtomo_proj = subtomograms.mean(axis="y")
-
             if edge_sigma is not None:
                 # Regions outside the mask don't need to be considered.
-                xc = int(subtomo_proj.shape.x / 2)
+                xc = int(subtomograms.shape.x / 2)
                 w = int(spl.config.fit_width / scale / 2)
-                subtomo_proj = subtomo_proj[ip.slicer.x[xc - w : xc + w + 1]]
+                subtomograms = subtomograms[ip.slicer.x[xc - w : xc + w + 1]]
 
+            # zx-shift correction by self-ZNCC
+            subtomo_proj = subtomograms.mean(axis="y")
             max_shift_px = max_shift / scale * 2
             pf_ang = 360 / spl.config.npf_range.center
             degrees = np.linspace(-pf_ang / 2, pf_ang / 2, n_rotations) + 180
             shifts = _misc.multi_rotated_auto_zncc(subtomo_proj, degrees, max_shift_px)
+
+            if ft_coverage_thresh > 0:
+                # directions of the subtomograms after rotation
+                dirs = np.stack(
+                    [
+                        np.zeros_like(refined_tilt_rad),
+                        np.cos(refined_tilt_rad),
+                        -np.sin(refined_tilt_rad),
+                    ],
+                    axis=1,
+                )
+                blind = _misc.z_blind_anchors(self.tilt_model, dirs, ft_coverage_thresh)
+                if blind.any():
+                    num_blind = np.sum(blind)
+                    LOGGER.info(
+                        f" >> {num_blind} out of {blind.size} subtomograms are z-blind; use layer-line projection"
+                    )
+                    powers = _misc.layer_line_power_maps(
+                        np.asarray(subtomograms)[blind],
+                        scale,
+                        spl.config.spacing_range.aslist(),
+                    )
+                    shifts_ll, corrs = _misc.multi_rotated_auto_zncc_with_corr(
+                        powers, degrees, max_shift_px
+                    )
+                    shifts[blind] = _misc.merge_layer_line_shifts(
+                        shifts[blind], shifts_ll, corrs
+                    )
+                    _log_layer_line(blind, corrs >= _misc.LAYER_LINE_MIN_CORR)
 
         # Update spline coordinates.
         # Because centers of subtomogram are on lattice points of pixel coordinate,
@@ -309,6 +348,7 @@ class CylTomogram(Tomogram):
         corr_allowed: float = 0.9,
         max_shift: nm = 2.0,
         n_rotations: int = 3,
+        ft_coverage_thresh: float = 0.2,
     ) -> _misc.FitResult:
         """Spline refinement using global lattice structural parameters.
 
@@ -333,6 +373,12 @@ class CylTomogram(Tomogram):
             phase cross correlation.
         n_rotations : int, default 3
             Number of rotations to be tested during finding the cylinder center.
+        ft_coverage_thresh : float, default 0.2
+            Threshold of the Fourier space coverage of the cross sections. For the
+            anchors whose cross sections sample less than this fraction of the Fourier
+            directions, the power of the axial layer line is used instead of the
+            projection. If the layer line is too noisy, these anchors are not moved.
+            See `fit` for details. Set 0 to always use the projection.
 
         Returns
         -------
@@ -412,6 +458,26 @@ class CylTomogram(Tomogram):
                 for _j in range(ancs.size)
             ]
             shifts = np.stack(compute(*tasks), axis=0)
+
+            if ft_coverage_thresh > 0:
+                blind = _misc.z_blind_anchors(
+                    self.tilt_model, spl.map(ancs, der=1), ft_coverage_thresh
+                )
+                if blind.any():
+                    num_blind = np.sum(blind)
+                    LOGGER.info(
+                        f" >> {num_blind} out of {blind.size} subtomograms are z-blind; use layer-line projection"
+                    )
+                    shifts[blind], ok = _misc.refine_shifts_by_layer_line(
+                        self,
+                        spl,
+                        ancs[blind],
+                        twists[blind],
+                        binsize,
+                        degrees,
+                        max_shift_px,
+                    )
+                    _log_layer_line(blind, ok)
 
         # Update spline parameters
         self.splines[i] = spl.shift(ancs, shifts=shifts * scale, err_max=err_max)
@@ -1474,6 +1540,13 @@ class CylTomogram(Tomogram):
         subtomograms[:] -= subtomograms.mean()
         scale = self.scale * binsize
         return subtomograms, interval, scale
+
+
+def _log_layer_line(blind: NDArray[np.bool_], ok: NDArray[np.bool_]):
+    LOGGER.info(
+        f" >> Layer line: {blind.sum()}/{blind.size} anchors are z-blind, "
+        f"{ok.sum()} of them are reliable."
+    )
 
 
 def _filter_by_corr(imgs_aligned: ip.ImgArray, corr_allowed: float) -> ip.ImgArray:
