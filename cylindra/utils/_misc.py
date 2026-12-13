@@ -171,11 +171,70 @@ def crop_tomograms(
         return ip.asarray(np.stack(compute(*regs), axis=0), dtype=np.float32)
 
 
+def layer_line_frequency(
+    imgs: Iterable[NDArray[np.float32]],
+    scale: nm,
+    spacing_range: tuple[nm, nm],
+    upsample: int = 10,
+) -> float:
+    """Frequency of the strongest axial layer line of subtomograms.
+
+    The length of a subtomogram is usually not a multiple of the axial spacing, so the
+    layer line is generally between the bins of the FFT. The power spectrum along the
+    y axis is calculated with zero padding, summed over all the subtomograms and all
+    the (z, x) positions, and its maximum in the spacing range is searched after
+    dividing it by the background trend (the power usually decreases with frequency).
+
+    Parameters
+    ----------
+    imgs : iterable of (Z, Y, X) arrays
+        Subtomograms of the same shape. The cylinder must be parallel to the y axis.
+    scale : nm
+        Pixel size.
+    spacing_range : (nm, nm)
+        Range of the axial spacing of the lattice.
+    upsample : int, default 10
+        Upsampling factor of the frequency.
+
+    Returns
+    -------
+    float
+        Frequency of the layer line in cycles per subtomogram length, which can be a
+        non-integer.
+    """
+    total: NDArray[np.float64] | None = None
+    ny = 0
+    for img in imgs:
+        img = np.asarray(img, dtype=np.float32)
+        ny = img.shape[1]
+        img = img - img.mean(axis=1, keepdims=True)
+        ft = np.fft.rfft(img, n=ny * upsample, axis=1)
+        pw = (ft.real**2 + ft.imag**2).sum(axis=(0, 2), dtype=np.float64)
+        total = pw if total is None else total + pw
+    if total is None:
+        raise ValueError("No image is given.")
+    freq = np.arange(total.size) / upsample
+    length = ny * scale
+    f0 = length / max(spacing_range)
+    f1 = length / min(spacing_range)
+    in_band = (freq >= f0) & (freq <= f1)
+    if not in_band.any():
+        return float(min(max((f0 + f1) / 2, 1.0), ny / 2))
+    margin = f1 - f0 + 2
+    bg = ~in_band & (freq >= max(f0 - margin, 1.0)) & (freq <= f1 + margin)
+    score = total
+    if bg.sum() >= 2:
+        coef = np.polyfit(freq[bg], np.log(total[bg] + 1e-12), 1)
+        score = total / np.exp(np.polyval(coef, freq))
+    return float(freq[in_band][np.argmax(score[in_band])])
+
+
 def layer_line_power(
     img: NDArray[np.float32],
     scale: nm,
     spacing_range: tuple[nm, nm],
-    sigma: nm = 1.0,
+    sigma: nm = 1.5,
+    freq: float | None = None,
 ) -> NDArray[np.float32]:
     """Power of the axial layer line at each position of the cross section.
 
@@ -192,25 +251,30 @@ def layer_line_power(
     scale : nm
         Pixel size.
     spacing_range : (nm, nm)
-        Range of the axial spacing of the lattice. Among the frequencies in this range,
-        only the one with the strongest power is used, because the others mostly add
-        noise.
-    sigma : nm, default 1.0
+        Range of the axial spacing of the lattice. Only the strongest layer line in
+        this range is used (see `layer_line_frequency`).
+    sigma : nm, default 1.5
         Sigma of the Gaussian filter applied to the power map.
+    freq : float, optional
+        Frequency of the layer line in cycles per subtomogram length, which can be a
+        non-integer. If not given, it is determined from the image. Give the value
+        determined from many subtomograms (`layer_line_frequency`) for robustness.
 
     Returns
     -------
     (Z, X) array
         The power map.
     """
+    img = np.asarray(img, dtype=np.float32)
+    if freq is None:
+        freq = layer_line_frequency([img], scale, spacing_range)
     ny = img.shape[1]
-    power = np.abs(np.fft.rfft(img, axis=1)) ** 2  # (Z, KY, X)
-    nk = power.shape[1]
-    length = ny * scale
-    k0 = min(max(int(np.floor(length / spacing_range[1])), 1), nk - 1)
-    k1 = min(max(int(np.ceil(length / spacing_range[0])), k0), nk - 1)
-    k = k0 + int(np.argmax(power[:, k0 : k1 + 1].sum(axis=(0, 2))))
-    out = power[:, k]
+    # Subtract the mean of each column, because the DFT at a non-integer frequency
+    # picks up the constant component.
+    img = img - img.mean(axis=1, keepdims=True)
+    wave = np.exp(-2j * np.pi * freq * np.arange(ny) / ny).astype(np.complex64)
+    ft = np.tensordot(img, wave, axes=([1], [0]))  # (Z, X)
+    out = ft.real**2 + ft.imag**2
     if sigma > 0:
         out = ndi.gaussian_filter(out, sigma / scale)
     return out.astype(np.float32)

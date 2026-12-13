@@ -554,11 +554,12 @@ def test_cross_section_coverage():
     dirs = np.stack([np.zeros(4), np.cos(deg), np.sin(deg)], axis=1)
     cov = _misc.cross_section_coverage(tilt_model, dirs)
     assert_allclose(cov[:2], [2 / 3, 0.56], atol=0.02)
-    assert cov[2] < _misc.LAYER_LINE_MAX_COVERAGE
+    assert cov[2] < 0.2
     assert cov[3] < 0.05
     assert_array_equal(
-        _misc.z_blind_anchors(tilt_model, dirs), [False, False, True, True]
+        _misc.z_blind_anchors(tilt_model, dirs, 0.2), [False, False, True, True]
     )
+    assert not _misc.z_blind_anchors(tilt_model, dirs, 0.0).any()
 
 
 @pytest.mark.parametrize("reliable", [True, False])
@@ -569,21 +570,21 @@ def test_fit_refine_layer_line(monkeypatch, reliable: bool):
     u = np.linspace(0.1, 0.9, 5)
     tomo = CylTomogram.imread(path)
     tomo.add_spline(coords=coords_13pf)
-    tomo.fit()
+    tomo.fit(ft_coverage_thresh=0.0)
     fitted = tomo.splines[0].map(u)
-    tomo.refine()
+    tomo.refine(ft_coverage_thresh=0.0)
     refined = tomo.splines[0].map(u)
 
-    # The MT in the test image is not z-blind. Pretend so to test the code path.
-    monkeypatch.setattr(_misc, "LAYER_LINE_MAX_COVERAGE", 1.01)
+    # The MT in the test image is not z-blind. Use a threshold larger than the maximum
+    # coverage to test the code path.
     if not reliable:
         monkeypatch.setattr(_misc, "LAYER_LINE_MIN_CORR", 1.1)
         monkeypatch.setattr(_misc, "LAYER_LINE_MIN_CORR_REFINE", 1.1)
     tomo.splines.clear()
     tomo.add_spline(coords=coords_13pf)
-    tomo.fit(layer_line=True)
+    tomo.fit(ft_coverage_thresh=1.01)
     fitted_ll = tomo.splines[0].map(u)
-    tomo.refine(layer_line=True)
+    tomo.refine(ft_coverage_thresh=1.01)
     refined_ll = tomo.splines[0].map(u)
     if reliable:
         assert np.linalg.norm(fitted_ll - fitted, axis=1).max() < 1.5

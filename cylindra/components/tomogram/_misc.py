@@ -28,6 +28,7 @@ from cylindra.const import Mode, nm
 from cylindra.const import PropertyNames as H
 from cylindra.utils import (
     angle_corr,
+    layer_line_frequency,
     layer_line_power,
     map_coordinates_task,
     rotated_auto_zncc,
@@ -380,31 +381,32 @@ def cross_section_coverage(
     return out
 
 
-# Cross sections that sample less than this fraction of the Fourier directions (about
-# +/-18 degrees out of 180 degrees) are considered to have no z information. For a
-# single-axis tilt series of +/-60 degrees, this is the case for cylinders tilted by
-# more than ~79 degrees from the tilt axis. The projection-based refinement fails along
-# z above ~83 degrees. The margin is needed because the spline tangent, especially at
-# the edges, is not accurate before refinement.
-LAYER_LINE_MAX_COVERAGE = 0.2
-
 # The layer-line based center is used only if the ZNCC between the layer-line power
 # map and its rotated copy is larger than this value. Below this value, the layer line
 # is buried in noise and the estimated center is not reliable (calibrated using
 # simulated tomograms).
-LAYER_LINE_MIN_CORR = 0.6
+LAYER_LINE_MIN_CORR = 0.65
 
 
 def z_blind_anchors(
-    tilt_model: TiltSeriesModel, directions: NDArray[np.float32]
+    tilt_model: TiltSeriesModel,
+    directions: NDArray[np.float32],
+    ft_coverage_thresh: float,
 ) -> NDArray[np.bool_]:
-    """True for the anchors whose cross sections have no z information."""
-    return cross_section_coverage(tilt_model, directions) < LAYER_LINE_MAX_COVERAGE
+    """True for the anchors whose cross sections have no z information.
+
+    The default threshold of 0.2 (about +/-18 degrees out of 180 degrees) corresponds
+    to ~79 degrees from the tilt axis for a single-axis tilt series of +/-60 degrees.
+    The projection-based refinement fails along z above ~83 degrees in simulations. The
+    margin is needed because the spline tangent, especially at the edges, is not
+    accurate before refinement.
+    """
+    return cross_section_coverage(tilt_model, directions) < ft_coverage_thresh
 
 
 @delayed
-def _lazy_layer_line_power(vol, scale, spacing_range):
-    return layer_line_power(vol - vol.mean(), scale, spacing_range)
+def _lazy_layer_line_power(vol, scale, spacing_range, freq):
+    return layer_line_power(vol, scale, spacing_range, freq=freq)
 
 
 def layer_line_power_maps(
@@ -412,8 +414,12 @@ def layer_line_power_maps(
     scale: nm,
     spacing_range: tuple[nm, nm],
 ) -> ip.ImgArray:
-    """Layer-line power maps (pzx) of subtomograms (pzyx, cylinders along y)."""
-    tasks = [_lazy_layer_line_power(vol, scale, spacing_range) for vol in vols]
+    """Layer-line power maps (pzx) of subtomograms (pzyx, cylinders along y).
+
+    The frequency of the layer line is determined from all the subtomograms.
+    """
+    freq = layer_line_frequency(vols, scale, spacing_range)
+    tasks = [_lazy_layer_line_power(vol, scale, spacing_range, freq) for vol in vols]
     out = ip.asarray(np.stack(compute(*tasks), axis=0), axes="pzx")
     return out.set_scale(z=scale, x=scale, unit="nm")
 
@@ -455,7 +461,7 @@ def merge_layer_line_shifts(
 
 # Same as LAYER_LINE_MIN_CORR but for refinement, where the subtomograms are sampled in
 # a different way.
-LAYER_LINE_MIN_CORR_REFINE = 0.55
+LAYER_LINE_MIN_CORR_REFINE = 0.6
 
 
 def x_taper(nx: int, scale: nm, width: nm, sigma: nm = 2.0) -> NDArray[np.float32]:

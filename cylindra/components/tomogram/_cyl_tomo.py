@@ -165,7 +165,7 @@ class CylTomogram(Tomogram):
         edge_sigma: nm = 2.0,
         max_shift: nm = 5.0,
         n_rotations: int = 5,
-        layer_line: bool = False,
+        ft_coverage_thresh: float = 0.2,
     ) -> _misc.FitResult:
         """Roughly fit splines to cylindrical structures.
 
@@ -193,12 +193,16 @@ class CylTomogram(Tomogram):
             cross correlation.
         n_rotations : int, default 5
             Number of rotations to be tested during finding the cylinder center.
-        layer_line : bool, default False
-            If true, the power of the axial layer line is used instead of the
-            projection for the anchors where the cylinder is nearly perpendicular to
-            the tilt axis. The projection of such a cylinder has no information along
-            the z axis, while the axial layer line is outside the missing wedge. If the
-            layer line is too noisy, the projection is used as usual.
+        ft_coverage_thresh : float, default 0.2
+            Threshold of the Fourier space coverage of the cross sections. For the
+            anchors whose cross sections sample less than this fraction of the Fourier
+            directions, the power of the axial layer line is used instead of the
+            projection. The projection of such a cylinder has no information along the
+            z axis, while the axial layer line is outside the missing wedge. If the
+            layer line is too noisy, the projection is used as usual. For a single-axis
+            tilt series of +/-60 degrees, the coverage is 2/3 for a cylinder parallel to
+            the tilt axis and 0.19, 0.09 and 0.04 for cylinders tilted by 80, 85 and 90
+            degrees from it. Set 0 to always use the projection.
 
         Returns
         -------
@@ -253,7 +257,7 @@ class CylTomogram(Tomogram):
             degrees = np.linspace(-pf_ang / 2, pf_ang / 2, n_rotations) + 180
             shifts = _misc.multi_rotated_auto_zncc(subtomo_proj, degrees, max_shift_px)
 
-            if layer_line:
+            if ft_coverage_thresh > 0:
                 # directions of the subtomograms after rotation
                 dirs = np.stack(
                     [
@@ -263,7 +267,12 @@ class CylTomogram(Tomogram):
                     ],
                     axis=1,
                 )
-                if (blind := _misc.z_blind_anchors(self.tilt_model, dirs)).any():
+                blind = _misc.z_blind_anchors(self.tilt_model, dirs, ft_coverage_thresh)
+                if blind.any():
+                    num_blind = np.sum(blind)
+                    LOGGER.info(
+                        f" >> {num_blind} out of {blind.size} subtomograms are z-blind; use layer-line projection"
+                    )
                     powers = _misc.layer_line_power_maps(
                         np.asarray(subtomograms)[blind],
                         scale,
@@ -339,7 +348,7 @@ class CylTomogram(Tomogram):
         corr_allowed: float = 0.9,
         max_shift: nm = 2.0,
         n_rotations: int = 3,
-        layer_line: bool = False,
+        ft_coverage_thresh: float = 0.2,
     ) -> _misc.FitResult:
         """Spline refinement using global lattice structural parameters.
 
@@ -364,10 +373,12 @@ class CylTomogram(Tomogram):
             phase cross correlation.
         n_rotations : int, default 3
             Number of rotations to be tested during finding the cylinder center.
-        layer_line : bool, default False
-            If true, the power of the axial layer line is used instead of the
-            projection for the anchors where the cylinder is nearly perpendicular to
-            the tilt axis. If the layer line is too noisy, these anchors are not moved.
+        ft_coverage_thresh : float, default 0.2
+            Threshold of the Fourier space coverage of the cross sections. For the
+            anchors whose cross sections sample less than this fraction of the Fourier
+            directions, the power of the axial layer line is used instead of the
+            projection. If the layer line is too noisy, these anchors are not moved.
+            See `fit` for details. Set 0 to always use the projection.
 
         Returns
         -------
@@ -448,9 +459,15 @@ class CylTomogram(Tomogram):
             ]
             shifts = np.stack(compute(*tasks), axis=0)
 
-            if layer_line:
-                blind = _misc.z_blind_anchors(self.tilt_model, spl.map(ancs, der=1))
+            if ft_coverage_thresh > 0:
+                blind = _misc.z_blind_anchors(
+                    self.tilt_model, spl.map(ancs, der=1), ft_coverage_thresh
+                )
                 if blind.any():
+                    num_blind = np.sum(blind)
+                    LOGGER.info(
+                        f" >> {num_blind} out of {blind.size} subtomograms are z-blind; use layer-line projection"
+                    )
                     shifts[blind], ok = _misc.refine_shifts_by_layer_line(
                         self,
                         spl,

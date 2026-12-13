@@ -1854,7 +1854,7 @@ class CylindraMainWidget(MagicTemplate):
         degree_precision: float = 0.5,
         edge_sigma: Annotated[Optional[nm], {"text": "Do not mask image", "label": "edge σ"}] = 2.0,
         max_shift: nm = 5.0,
-        layer_line: Annotated[bool, {"label": "use layer line for z-blind parts"}] = False,
+        ft_coverage_thresh: Annotated[float, {"label": "FT coverage threshold", "max": 1.0, "step": 0.01}] = 0.2,
     ):  # fmt: skip
         """Fit splines to the cylinder by auto-correlation.
 
@@ -1868,11 +1868,13 @@ class CylindraMainWidget(MagicTemplate):
             must be "almost" fitted in dense mode.
         max_shift : nm, default 5.0
             Maximum shift to be applied to each point of splines.
-        layer_line : bool, default False
-            If checked, the power of the axial layer line (spacing range in the spline
-            config) is used instead of the projection where the spline is nearly
-            perpendicular to the tilt axis. The projection has no information along the
-            z axis there. The projection is used as usual where the layer line is noisy.
+        ft_coverage_thresh : float, default 0.2
+            Where the cross section of the spline samples less than this fraction of
+            the Fourier directions, the power of the axial layer line (spacing range in
+            the spline config) is used instead of the projection. The projection has no
+            information along the z axis there. The projection is used as usual where
+            the layer line is noisy. For a +/-60 degree tilt series, 0.2 corresponds to
+            ~79 degrees from the tilt axis. Set 0 to always use the projection.
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -1886,7 +1888,7 @@ class CylindraMainWidget(MagicTemplate):
                     degree_precision=degree_precision,
                     edge_sigma=edge_sigma,
                     max_shift=max_shift,
-                    layer_line=layer_line,
+                    ft_coverage_thresh=ft_coverage_thresh,
                 )
                 yield thread_worker.callback(self._update_splines_in_images)
 
@@ -2122,7 +2124,7 @@ class CylindraMainWidget(MagicTemplate):
         err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.8,
         corr_allowed: Annotated[float, {"label": "correlation allowed", "max": 1.0, "step": 0.1}] = 0.9,
         bin_size: BinSizeType = 1,
-        layer_line: Annotated[bool, {"label": "use layer line for z-blind parts"}] = False,
+        ft_coverage_thresh: Annotated[float, {"label": "FT coverage threshold", "max": 1.0, "step": 0.01}] = 0.2,
     ):  # fmt: skip
         """Refine splines using the global cylindric structural parameters.
 
@@ -2133,10 +2135,11 @@ class CylindraMainWidget(MagicTemplate):
             How many images will be used to make template for alignment. If 0.9, then
             top 90% will be used.
         {bin_size}
-        layer_line : bool, default False
-            If checked, the power of the axial layer line is used instead of the
-            projection where the spline is nearly perpendicular to the tilt axis.
-            Parts where the layer line is noisy are not moved.
+        ft_coverage_thresh : float, default 0.2
+            Where the cross section of the spline samples less than this fraction of
+            the Fourier directions, the power of the axial layer line is used instead
+            of the projection. Parts where the layer line is noisy are not moved. Set 0
+            to always use the projection.
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2144,7 +2147,8 @@ class CylindraMainWidget(MagicTemplate):
             for i in splines:
                 tomo.refine(
                     i, max_interval=max_interval, corr_allowed=corr_allowed,
-                    err_max=err_max, binsize=bin_size, layer_line=layer_line,
+                    err_max=err_max, binsize=bin_size,
+                    ft_coverage_thresh=ft_coverage_thresh,
                 )  # fmt: skip
                 yield thread_worker.callback(self._update_splines_in_images)
 

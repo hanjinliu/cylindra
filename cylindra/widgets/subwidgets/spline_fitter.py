@@ -20,6 +20,7 @@ from magicclass.widgets import ToggleSwitch
 from cylindra.const import Mode, nm
 from cylindra.utils import (
     centroid,
+    layer_line_frequency,
     layer_line_power,
     map_coordinates,
     rotated_auto_zncc,
@@ -161,9 +162,10 @@ class SplineFitter(ChildWidget):
             spl = self._get_main().tomogram.splines[self.num.value]
             spacing_range = spl.config.spacing_range.aslist()
             scale = subtomo.scale.y
+            vols = np.asarray(subtomo)
+            freq = layer_line_frequency(vols, scale, spacing_range)
             imgs = [
-                layer_line_power(vol - vol.mean(), scale, spacing_range)
-                for vol in np.asarray(subtomo)
+                layer_line_power(vol, scale, spacing_range, freq=freq) for vol in vols
             ]
             out = ip.asarray(np.stack(imgs, axis=0), axes="pzx").set_scale(
                 z=subtomo.scale.z, x=subtomo.scale.x, unit="nm"
