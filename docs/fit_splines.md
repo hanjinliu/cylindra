@@ -126,7 +126,7 @@ to update the spline positions.
 
 ### Filaments perpendicular to the tilt axis
 
-If a filament is nearly perpendicular to the tilt axis (more than ~81&deg; for a
+If a filament is nearly perpendicular to the tilt axis (more than ~79&deg; for a
 &pm;60&deg; tilt series), its projection along the spline has almost no information
 along the z axis because of the missing wedge. Both the rough fitting and the
 refinement are unreliable along the z axis in this case.

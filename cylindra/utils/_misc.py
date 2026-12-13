@@ -176,7 +176,7 @@ def layer_line_power(
     scale: nm,
     spacing_range: tuple[nm, nm],
     sigma: nm = 1.0,
-) -> tuple[NDArray[np.float32], float]:
+) -> NDArray[np.float32]:
     """Power of the axial layer line at each position of the cross section.
 
     The y-projection of a subtomogram is the central section at ky=0, which has no
@@ -192,45 +192,32 @@ def layer_line_power(
     scale : nm
         Pixel size.
     spacing_range : (nm, nm)
-        Range of the axial spacing of the lattice.
+        Range of the axial spacing of the lattice. Among the frequencies in this range,
+        only the one with the strongest power is used, because the others mostly add
+        noise.
     sigma : nm, default 1.0
         Sigma of the Gaussian filter applied to the power map.
 
     Returns
     -------
-    (Z, X) array and float
-        The power map and the ratio of the power in the layer line band to that of the
-        neighboring frequencies (~1 if the layer line is buried in noise).
+    (Z, X) array
+        The power map.
     """
     ny = img.shape[1]
-    window = np.hanning(ny).astype(np.float32)[np.newaxis, :, np.newaxis]
-    power = np.abs(np.fft.rfft(img * window, axis=1)) ** 2  # (Z, KY, X)
+    power = np.abs(np.fft.rfft(img, axis=1)) ** 2  # (Z, KY, X)
     nk = power.shape[1]
     length = ny * scale
-    # one extra bin on each side because the window broadens the peak
-    k0 = max(int(np.floor(length / spacing_range[1])) - 1, 1)
-    k1 = min(int(np.ceil(length / spacing_range[0])) + 1, nk - 1)
-    out = power[:, k0 : k1 + 1].sum(axis=1)
-    # background: the same number of bins on both sides, one bin apart
-    nband = k1 - k0 + 1
-    bg_bins = [
-        k
-        for k in [*range(k0 - 1 - nband, k0 - 1), *range(k1 + 2, k1 + 2 + nband)]
-        if 1 <= k < nk
-    ]
-    per_bin = power.mean(axis=(0, 2))
-    if bg_bins:
-        ratio = float(per_bin[k0 : k1 + 1].mean() / per_bin[bg_bins].mean())
-    else:  # pragma: no cover
-        ratio = np.inf
+    k0 = min(max(int(np.floor(length / spacing_range[1])), 1), nk - 1)
+    k1 = min(max(int(np.ceil(length / spacing_range[0])), k0), nk - 1)
+    k = k0 + int(np.argmax(power[:, k0 : k1 + 1].sum(axis=(0, 2))))
+    out = power[:, k]
     if sigma > 0:
         out = ndi.gaussian_filter(out, sigma / scale)
-    return out.astype(np.float32), ratio
+    return out.astype(np.float32)
 
 
 def centroid(arr: NDArray[np.floating], xmin: int, xmax: int) -> float:
-    """
-    Centroid of 1D array.
+    """Centroid of 1D array.
 
     Calculate the centroid of arr between xmin and xmax, for detection of the
     maximal index at subpixel precision.

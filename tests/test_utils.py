@@ -330,21 +330,22 @@ def test_layer_line_power():
     img = np.zeros((21, 64, 21), dtype=np.float32)
     img[5, :, 15] = np.cos(2 * np.pi * y / 4.1)
     img[15, :, 5] = 1.0
-    power, ratio = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0)
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0)
     assert power.shape == (21, 21)
     assert np.unravel_index(np.argmax(power), power.shape) == (5, 15)
     assert power[15, 5] < power[5, 15] * 1e-3
-    assert ratio > 10
+    # the strongest frequency in the range is used
+    ft = np.abs(np.fft.rfft(img[5, :, 15])) ** 2
+    assert power[5, 15] == pytest.approx(ft[14:18].max(), rel=1e-4)
 
     # Gaussian filter keeps the peak position
-    power, _ = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=1.0)
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=1.0)
     assert np.unravel_index(np.argmax(power), power.shape) == (5, 15)
 
-    # pure noise
-    rng = np.random.default_rng(0)
-    noise = rng.normal(size=(21, 64, 21)).astype(np.float32)
-    _, ratio = utils.layer_line_power(noise, 1.0, (3.9, 4.3))
-    assert 0.7 < ratio < 1.4
+    # frequencies out of the range are not used
+    img[5, :, 15] = np.cos(2 * np.pi * y / 8.0)
+    power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0)
+    assert power.max() < 1e-3
 
 
 def test_rotated_auto_zncc_with_corr():

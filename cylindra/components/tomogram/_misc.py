@@ -234,13 +234,10 @@ def prep_loader_for_refine(
     ancs: NDArray[np.float32],
     binsize: int,
     twists: NDArray[np.float32] | None = None,
-    depth: nm | None = None,
 ) -> SubtomogramLoader:
     input_img = self._get_multiscale_or_original(binsize)
 
-    if depth is None:
-        depth = spl.config.fit_depth
-    depth_px = self.nm2pixel(depth, binsize=binsize)
+    depth_px = self.nm2pixel(spl.config.fit_depth, binsize=binsize)
     width_px = self.nm2pixel(spl.config.fit_width, binsize=binsize)
 
     if twists is None:
@@ -384,17 +381,18 @@ def cross_section_coverage(
 
 
 # Cross sections that sample less than this fraction of the Fourier directions (about
-# +/-14 degrees out of 180 degrees) are considered to have no z information. For a
+# +/-18 degrees out of 180 degrees) are considered to have no z information. For a
 # single-axis tilt series of +/-60 degrees, this is the case for cylinders tilted by
-# more than ~81 degrees from the tilt axis. The projection-based refinement is not
-# reliable along z for such cylinders.
-LAYER_LINE_MAX_COVERAGE = 0.16
+# more than ~79 degrees from the tilt axis. The projection-based refinement fails along
+# z above ~83 degrees. The margin is needed because the spline tangent, especially at
+# the edges, is not accurate before refinement.
+LAYER_LINE_MAX_COVERAGE = 0.2
 
 # The layer-line based center is used only if the ZNCC between the layer-line power
 # map and its rotated copy is larger than this value. Below this value, the layer line
 # is buried in noise and the estimated center is not reliable (calibrated using
 # simulated tomograms).
-LAYER_LINE_MIN_CORR = 0.65
+LAYER_LINE_MIN_CORR = 0.6
 
 
 def z_blind_anchors(
@@ -406,7 +404,7 @@ def z_blind_anchors(
 
 @delayed
 def _lazy_layer_line_power(vol, scale, spacing_range):
-    return layer_line_power(vol - vol.mean(), scale, spacing_range)[0]
+    return layer_line_power(vol - vol.mean(), scale, spacing_range)
 
 
 def layer_line_power_maps(
@@ -455,13 +453,9 @@ def merge_layer_line_shifts(
     return out
 
 
-# Length (nm) of the subtomograms used for the layer-line power in refinement. Longer
-# subtomograms give sharper layer lines.
-LAYER_LINE_DEPTH = 64.0
-
-# Same as LAYER_LINE_MIN_CORR but for refinement. The subtomograms are sampled in a
-# different way so the correlation is systematically lower.
-LAYER_LINE_MIN_CORR_REFINE = 0.6
+# Same as LAYER_LINE_MIN_CORR but for refinement, where the subtomograms are sampled in
+# a different way.
+LAYER_LINE_MIN_CORR_REFINE = 0.55
 
 
 def x_taper(nx: int, scale: nm, width: nm, sigma: nm = 2.0) -> NDArray[np.float32]:
@@ -492,8 +486,7 @@ def refine_shifts_by_layer_line(
         shifts of unreliable anchors are zero, because the projection-based shifts are
         not reliable either.
     """
-    depth = max(spl.config.fit_depth, LAYER_LINE_DEPTH)
-    loader = prep_loader_for_refine(self, spl, ancs, binsize, twists, depth=depth)
+    loader = prep_loader_for_refine(self, spl, ancs, binsize, twists)
     scale = self.scale * binsize
     vols = loader.asnumpy()
     vols = vols * x_taper(vols.shape[-1], scale, spl.config.fit_width)

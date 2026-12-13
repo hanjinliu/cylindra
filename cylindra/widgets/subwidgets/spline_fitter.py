@@ -162,7 +162,7 @@ class SplineFitter(ChildWidget):
             spacing_range = spl.config.spacing_range.aslist()
             scale = subtomo.scale.y
             imgs = [
-                layer_line_power(vol - vol.mean(), scale, spacing_range)[0]
+                layer_line_power(vol - vol.mean(), scale, spacing_range)
                 for vol in np.asarray(subtomo)
             ]
             out = ip.asarray(np.stack(imgs, axis=0), axes="pzx").set_scale(
