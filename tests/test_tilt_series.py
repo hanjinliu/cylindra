@@ -79,11 +79,12 @@ def tilt_series_files(tmp_path_factory: pytest.TempPathFactory) -> TiltSeriesFil
         # light background, in float32 to compare with the reconstructed references
         f.set_data(loader.reconstruct_tomogram(ref_shape, dtype=np.float32))
         f.voxel_size = SCALE * 2 * 10
-    # Voxel `i` of the reference tomogram is at `(i - shape // 2) * scale`, and its
-    # voxel `shape // 2` is at the bin-1 voxel `shape // 2 * 2` of the tomogram (see
-    # `default_tomogram_center`).
-    center = np.array(ref_shape) // 2 * 2 * SCALE
-    offset = center - np.array(vol.shape) // 2 * SCALE
+    # The voxel `vol.shape // 2` is projected to the center of the tilt images, which is
+    # the origin of the tomogram space. By default, the origin is at the center of the
+    # bin-1 tomogram that covers the tilt images, of the height of the reference (see
+    # `default_tomogram_shape` and `default_tomogram_center`).
+    shape = np.array([ref_shape[0] * 2, vol.shape[1], 104])
+    offset = (shape - 1) / 2 * SCALE - np.array(vol.shape) // 2 * SCALE
     return TiltSeriesFiles(json_path, tmpdir / "ref.mrc", offset)
 
 
@@ -115,8 +116,13 @@ def test_from_tilt_series(tilt_series_files: TiltSeriesFiles):
     assert src.loader.tomo_hand == TOMO_HAND
     assert src.tilt_series.image_path == tilt_series_files.json.parent / "ts.mrc"
     assert tomo.scale == pytest.approx(SCALE)
-    assert tomo.shape == (36, 206, 94)
+    # the tilt images are (206, 104), and the reference is of 18 slices of bin 2
+    assert tomo.shape == (36, 206, 104)
     assert tomo.tilt == {"kind": "y", "range": (-60.0, 60.0)}
+    # the origin is at the center of the tomogram
+    np.testing.assert_allclose(
+        src.tomogram_center, np.array([17.5, 102.5, 51.5]) * SCALE
+    )
     np.testing.assert_allclose(
         src.tomogram_center,
         tilt_series_files.offset + np.array([18, 103, 47]) * SCALE,
@@ -131,7 +137,7 @@ def test_from_tilt_series(tilt_series_files: TiltSeriesFiles):
     assert tomo.available_binsizes() == [1]
     img2 = tomo.get_multiscale_or_original(2)
     assert isinstance(img2, ip.LazyImgArray)
-    assert img2.shape == (18, 103, 47)
+    assert img2.shape == (18, 103, 52)
     assert _cached_binsizes(tomo) == set()
 
     # bin-1 image is lazy and is reconstructed from the tilt series
@@ -158,9 +164,18 @@ def test_from_tilt_series(tilt_series_files: TiltSeriesFiles):
     assert loader.asnumpy().shape == (2, 5, 5, 5)
     assert _cached_binsizes(tomo) == {1, 2}
 
-    # The reference has light background. The voxels of the binned image are shifted
-    # by (binsize - 1) / 2 bin-1 voxels from those of the reference.
-    assert _corr(src.reconstruct(2), src.reference) < -0.85
+    # The reference has light background. Its voxel `i` is at the bin-1 voxel
+    # `center + (i - shape // 2) * 2` of the tomogram, while the voxel `j` of the
+    # binned image is at `2 * j + 0.5`, so the binned image is sampled at the voxels of
+    # the reference.
+    ref = np.asarray(src.reference, dtype=np.float64)
+    start = (src.tomogram_center / SCALE - np.array(ref.shape) // 2 * 2 - 0.5) / 2
+    np.testing.assert_allclose(start, [-0.5, 0.0, 2.5])
+    coords = np.indices(ref.shape, dtype=np.float64) + start[:, None, None, None]
+    img2_at_ref = ndi.map_coordinates(
+        np.asarray(src.reconstruct(2)), coords, order=1, mode="nearest"
+    )
+    assert _corr(img2_at_ref, ref) < -0.95
 
     with pytest.raises(ValueError):
         tomo.invert()
@@ -170,7 +185,7 @@ def test_from_tilt_series(tilt_series_files: TiltSeriesFiles):
     # multiscale images are reconstructed from the tilt series
     img4 = tomo.add_multiscale(4)
     assert isinstance(img4, ip.ImgArray)
-    assert img4.shape == (9, 51, 23)
+    assert img4.shape == (9, 51, 26)
     assert tomo.available_binsizes() == [1, 4]
     loader = tomo.get_subtomogram_loader(mole, (10.0, 10.0, 10.0), binsize=4)
     assert isinstance(loader, SubtomogramLoader)
@@ -196,7 +211,8 @@ def test_from_tilt_series_reference(tilt_series_files: TiltSeriesFiles):
     ref_wrong_scale = ref.set_scale(zyx=SCALE * 2.5)
     tomo = CylTomogram.from_tilt_series(tilt_series_files.json, ref_wrong_scale)
     assert tomo.tilt_series.reference_binsize == 2.5
-    assert tomo.shape == (45, 258, 118)  # (18, 103, 47) * 2.5, rounded
+    # the height of the reference (18 * 2.5) and the size of the tilt images
+    assert tomo.shape == (45, 206, 104)
     tomo = CylTomogram.from_tilt_series(
         tilt_series_files.json, ref_wrong_scale, reference_binsize=2
     )
@@ -233,10 +249,10 @@ def test_reference_aligned_with_tilt_series(
     assert src.reference_binsize == binsize
     if binsize == int(binsize):  # images for analysis are of integer bin sizes
         assert src.reconstruct(binsize).shape == ref.shape
-    # Voxel `i` of the reference is at the bin-1 voxel `i * binsize` of the tomogram
-    # (while that of the binned images is at `i * binsize + (binsize - 1) / 2`). The
-    # subtomogram of an odd size at the tomogram center must be at the same position
-    # as the center of the reference.
+    # The voxel `shape // 2` of the reference is at the origin of the tomogram space
+    # (`tomogram_center`), wherever the origin is in the tomogram. The subtomogram of
+    # an odd size at the tomogram center must be at the same position as the center of
+    # the reference.
     size = tuple(n - 1 + n % 2 for n in ref.shape)
     mole = Molecules(src.tomogram_center[np.newaxis])
     cube = src.get_loader(mole, binsize=binsize, output_shape=size).asnumpy()[0]
@@ -1396,7 +1412,8 @@ def test_open_tilt_series_dialog(
     assert src.reference_binsize == 2.5
     assert src.reference.shape == (14, 82, 41)
     assert src.reference.scale.x == pytest.approx(SCALE * 2.5)
-    assert ui.tomogram.shape == (35, 205, 102)
+    # the bin-1 tomogram is of the given height and the size of the tilt images
+    assert ui.tomogram.shape == (36, 206, 104)
     assert ui._current_binsize == 2.5
     assert [b for _, b in ui._get_displayable_binsize()] == [2.5]
     np.testing.assert_allclose(
@@ -1442,6 +1459,84 @@ def test_open_tilt_series_dialog(
     assert "Data size: Unknown (tilt series)" in ui.GeneralInfo.image_info.value
 
 
+def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path):
+    """A simulated tilt series is opened in the frame of the simulation.
+
+    The coarse tomogram of a non-integer bin size (2.6) and of odd sizes does not
+    cover the tilt images, and its center voxel is not at their center, so the bin-1
+    tomogram must not be derived from it.
+    """
+    from acryo import TomogramSimulator, pipe
+
+    from cylindra.components.tomogram import _tilt_series as _ts
+    from cylindra.project import CylindraProject
+
+    scale = 0.5
+    template = TEST_DIR / "beta-tubulin.mrc"
+    ui.simulator.create_image_with_straight_line(25, (40, 42, 41.5), scale=scale)
+    ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
+    sim_shape = tuple(ui.tomogram.shape)
+    assert sim_shape == (80, 84, 83)
+    layer = ui.mole_layers.last()
+    mole = layer.molecules
+    ui.simulator.simulate_tilt_series(
+        components=[(layer.name, template)],
+        save_dir=tmp_path,
+        nsr=[0],
+        tilt_range=(-60.0, 60.0),
+        n_tilt=11,
+        interpolation=1,
+        light_background=True,
+    )
+    ui.open_tilt_series(
+        tmp_path / "image-0.json",
+        reference_scale=1.3,  # bin 2.6
+        tomo_hand=-1,
+        tomo_height=sim_shape[0] * scale,
+        bin_size=[1],
+    )
+    src = ui.tomogram.tilt_series
+    assert src.reference_binsize == 2.6
+    assert src.reference.shape == (31, 32, 31)
+    assert ui.tomogram.shape == sim_shape
+    center = (np.array(sim_shape) - 1) / 2 * scale
+    np.testing.assert_allclose(src.tomogram_center, center)
+    # the old origin at the center voxel of the reference is off by 1 nm along x
+    old_center = _ts.reference_tomogram_center(src.reference.shape, 2.6, scale)
+    np.testing.assert_allclose(np.asarray(old_center) - center, [-0.25, 0.05, -1.0])
+
+    # the density reconstructed from the tilt series is at the true molecules
+    simulator = TomogramSimulator(order=1, scale=scale)
+    simulator.add_molecules(mole, pipe.from_file(template))
+    truth = simulator.simulate(sim_shape)
+    sl = (slice(6, 74), slice(6, 78), slice(6, 76))
+    img = np.asarray(ui.tomogram.image[sl].compute())
+    shift, _, _ = phase_cross_correlation(truth[sl], img, upsample_factor=20)
+    np.testing.assert_allclose(shift, 0.0, atol=0.15)  # (0.5, -0.1, 2.0) if old
+
+    # the shape is saved in the project
+    ui.save_project(tmp_path / "project")
+    project = CylindraProject.from_file(tmp_path / "project")
+    assert project.tilt_series.shape == sim_shape
+    ui.load_project(tmp_path / "project", filter=None)
+    assert ui.tomogram.shape == sim_shape
+    np.testing.assert_allclose(ui.tomogram.tilt_series.tomogram_center, center)
+    ui.tomogram.tilt_series.release_cache()
+
+    # Projects saved by older versions have no shape, which is that of the reference.
+    # Their saved origin is kept.
+    json_path = tmp_path / "project" / "project.json"
+    js = json.loads(json_path.read_text())
+    del js["tilt_series"]["shape"]
+    js["tilt_series"]["tomogram_center"] = list(old_center)
+    json_path.write_text(json.dumps(js))
+    tomo = CylindraProject.from_file(tmp_path / "project").load_tomogram(compute=False)
+    assert tomo.shape == (81, 83, 81)  # (31, 32, 31) * 2.6, rounded
+    np.testing.assert_allclose(tomo.tilt_series.tomogram_center, old_center)
+    tomo.tilt_series.release_cache()
+    ui.simulator.close()
+
+
 def test_tilt_series_source_errors(tilt_series_files: TiltSeriesFiles, tmp_path: Path):
     from cylindra.components.tomogram import _tilt_series as _ts
 
@@ -1452,7 +1547,7 @@ def test_tilt_series_source_errors(tilt_series_files: TiltSeriesFiles, tmp_path:
     )
     src = tomo.tilt_series
     assert "TiltSeriesSource" in repr(src)
-    assert src.shape == (36, 206, 94)
+    assert src.shape == (36, 206, 104)
     for kwargs in [{"chunk_size": 63}, {"chunk_margin": -1}, {"binsizes": [0]}]:
         with pytest.raises(ValueError):
             _ts.TiltSeriesSource(src.loader, src.shape, **kwargs)

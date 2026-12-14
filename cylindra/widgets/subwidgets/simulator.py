@@ -486,18 +486,14 @@ class Simulator(ChildWidget):
         imax = ts.max()
         ts_conv = _ctf.convolve(ts)
         for i, nsr_val in enumerate(nsr):
-            rec = (
-                _ctf.recover(_add_noise(ts_conv, imax * nsr_val, rng))
-                .iradon(
-                    degrees,
-                    central_axis="y",
-                    height=main.tomogram.shape[0],
-                    order=interpolation,
-                )
-                .set_scale(zyx=main.tomogram.scale, unit="nm")
+            rec = _back_project(
+                _ctf.recover(_add_noise(ts_conv, imax * nsr_val, rng)),
+                degrees,
+                scale=main.tomogram.scale,
+                height=main.tomogram.shape[0],
             )
             yield (
-                _on_iradon_finished.with_args(
+                _on_back_projection_finished.with_args(
                     rec.mean("z"), f"N/S = {nsr_val:.1f}"
                 ).with_desc(f"Back-projection of {i + 1}/{N}-th image")
             )
@@ -528,6 +524,11 @@ class Simulator(ChildWidget):
     ):
         """Simulate tomographic images using a tilt series.
 
+        The tilt series must be projected around the y axis, as the tilt series
+        saved by `simulate_tilt_series` (with `light_background=False`). The tomogram
+        is reconstructed by direct Fourier inversion, in the same frame as the
+        tomogram of the simulation.
+
         Parameters
         ----------
         path : Path
@@ -546,7 +547,8 @@ class Simulator(ChildWidget):
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
         interpolation : int
-            Interpolation method used during the simulation.
+            Not used, as the tomogram is reconstructed in Fourier space. Kept for the
+            compatibility of the scripts.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -565,20 +567,16 @@ class Simulator(ChildWidget):
                 "(1/3) Back-projection"
             )
         )
-        rec = (
-            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng))
-            .iradon(
-                degrees,
-                central_axis="y",
-                height=roundint(height / scale),
-                order=interpolation,
-            )
-            .set_scale(zyx=scale, unit="nm")
+        rec = _back_project(
+            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng)),
+            degrees,
+            scale=scale,
+            height=roundint(height / scale),
         )
         yield (
-            _on_iradon_finished.with_args(rec.mean("z"), f"N/S = {nsr:.1f}").with_desc(
-                "(2/3) Reading tomogram"
-            )
+            _on_back_projection_finished.with_args(
+                rec.mean("z"), f"N/S = {nsr:.1f}"
+            ).with_desc("(2/3) Reading tomogram")
         )
         rec.name = SIMULATED_IMAGE_NAME
         tomo = CylTomogram.from_image(
@@ -647,17 +645,13 @@ class Simulator(ChildWidget):
 
         rng = ip.random.default_rng(seed)
         imax = ts.max()
-        rec = (
-            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng))
-            .iradon(
-                degrees,
-                central_axis="y",
-                height=main.tomogram.shape[0],
-                order=interpolation,
-            )
-            .set_scale(zyx=ts.scale.x, unit="nm")
+        rec = _back_project(
+            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng)),
+            degrees,
+            scale=ts.scale.x,
+            height=main.tomogram.shape[0],
         )
-        yield _on_iradon_finished.with_args(rec.mean("z"), f"N/S = {nsr:.1f}")
+        yield _on_back_projection_finished.with_args(rec.mean("z"), f"N/S = {nsr:.1f}")
 
         rec.name = SIMULATED_IMAGE_NAME
         tomo = CylTomogram.from_image(
@@ -979,7 +973,7 @@ def _on_radon_finished(
 
 
 @thread_worker.callback
-def _on_iradon_finished(rec: ip.ImgArray, title: str):
+def _on_back_projection_finished(rec: ip.ImgArray, title: str):
     import matplotlib.pyplot as plt
 
     with _Logger.set_plt():
@@ -1005,6 +999,8 @@ def _simulated_tilt_series(
     # The tomogram is mirrored along the z axis if `tomo_hand=-1`, which inverts the
     # tilt angles. The simulator projects the center of the tomogram to the pixel
     # `(n - 1) / 2` of the tilt images, while the tilt series projects it to `n // 2`.
+    # With the translation, the origin of the tilt series is the center of the
+    # simulated tomogram, which is the default origin of `open_tilt_series`.
     center_shift = np.array([(n - 1) / 2 - n // 2 for n in image_shape]) * scale
     return TiltSeries(
         tilt_angles=-np.asarray(degrees, dtype=np.float64),
@@ -1013,6 +1009,36 @@ def _simulated_tilt_series(
         scale=scale,
         ctf=ctf,
     )
+
+
+def _back_project(
+    tilt_images: ip.ImgArray,
+    degrees: NDArray[np.floating],
+    scale: nm,
+    height: int,
+) -> ip.ImgArray:
+    """Reconstruct the tomogram from the projections of the simulator.
+
+    The tilt images must be projected around the y axis as in
+    `TomogramSimulator.simulate_tilt_series`. The tomogram is reconstructed by direct
+    Fourier inversion (`acryo.projection.reconstruct_tomogram`), and its voxel `i` is
+    at `i * scale` in the simulated tomogram for any shape.
+    """
+    from acryo.projection import reconstruct_tomogram
+
+    images = np.array(tilt_images, dtype=np.float32)  # copy
+    images -= images.mean(axis=(1, 2), keepdims=True)
+    shape = (height, *images.shape[1:])
+    tilt_series = _simulated_tilt_series(degrees, scale, images.shape[1:])
+    # The tilt series is of the tomogram mirrored along the z axis (`tomo_hand=-1`),
+    # and its origin is the center `(n - 1) / 2` of the simulated tomogram, while the
+    # voxel `i` of `reconstruct_tomogram` is at `i - n // 2` from the origin.
+    offset = np.array(shape) // 2 - (np.array(shape) - 1) / 2
+    to_tomo = np.diag([-1.0, 1.0, 1.0, 1.0])
+    to_tomo[:3, 3] = -offset * scale
+    tilt_series = tilt_series.replace(levelled2tomo=to_tomo @ tilt_series.levelled2tomo)
+    tomogram = reconstruct_tomogram(tilt_series, images, shape, dtype=np.float32)
+    return ip.asarray(tomogram, axes="zyx").set_scale(zyx=scale, unit="nm")
 
 
 def _write_tilt_series_defaults(save_dir: Path, scale: nm, height: nm) -> Path:

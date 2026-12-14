@@ -773,6 +773,18 @@ def tilt_image_shape(tilt_series: TiltSeries) -> tuple[int, int]:
     return ny, nx
 
 
+def _tomogram_yx_size(tilt_series: TiltSeries) -> tuple[int, int]:
+    """(y, x) size of the tilt images along the y and x axes of the tomogram.
+
+    If the tilt axis (the y axis of the tomogram) is close to the x axis of the images,
+    the height and width of the images are swapped.
+    """
+    ny, nx = tilt_image_shape(tilt_series)
+    if abs((90 - np.mean(tilt_series.tilt_axis_angle)) % 180 - 90) > 45:
+        ny, nx = nx, ny
+    return ny, nx
+
+
 def coarse_tomogram_shape(
     tilt_series: TiltSeries, binsize: float, height: nm
 ) -> tuple[int, int, int]:
@@ -784,11 +796,23 @@ def coarse_tomogram_shape(
         raise ValueError("Pixel size of the tilt series is not set.")
     if height <= 0:
         raise ValueError(f"Height of the tomogram must be positive, got {height}.")
-    ny, nx = tilt_image_shape(tilt_series)
+    ny, nx = _tomogram_yx_size(tilt_series)
     nz = round(height / (tilt_series.scale * binsize))
-    if abs((90 - np.mean(tilt_series.tilt_axis_angle)) % 180 - 90) > 45:
-        ny, nx = nx, ny
     return max(nz, 1), max(int(ny // binsize), 1), max(int(nx // binsize), 1)
+
+
+def default_tomogram_shape(tilt_series: TiltSeries, height: nm) -> tuple[int, int, int]:
+    """Shape of the bin-1 tomogram of a tilt series of the given height (nm).
+
+    The tomogram covers the tilt images in the (y, x) plane. Unlike the coarse
+    tomogram, the shape does not depend on any bin size.
+    """
+    if tilt_series.scale is None:
+        raise ValueError("Pixel size of the tilt series is not set.")
+    if height <= 0:
+        raise ValueError(f"Height of the tomogram must be positive, got {height}.")
+    ny, nx = _tomogram_yx_size(tilt_series)
+    return max(round(height / tilt_series.scale), 1), ny, nx
 
 
 # The coarse tomogram is only for visualization, so it is reconstructed with larger
@@ -899,12 +923,45 @@ def infer_reference_binsize(
 
 
 def default_tomogram_center(
+    shape: Sequence[int], scale: nm
+) -> tuple[float, float, float]:
+    """Origin of the tomogram space of a tilt series in the tomogram coordinates.
+
+    The origin is at the center of the bin-1 tomogram of the given shape, that is, at
+    the voxel ``(shape - 1) / 2``. It does not depend on the coarse tomogram. The tilt
+    series simulated by cylindra project the center of the simulated tomogram (the
+    voxel ``(shape - 1) / 2``) to the origin, so they are opened in the frame of the
+    simulation with a tomogram of `default_tomogram_shape`.
+    """
+    nz, ny, nx = ((n - 1) / 2 * scale for n in shape)
+    return (nz, ny, nx)
+
+
+def reference_tomogram_shape(
+    reference_shape: Sequence[int], reference_binsize: float
+) -> tuple[int, int, int]:
+    """Shape of the bin-1 tomogram that the reference tomogram covers.
+
+    This is the shape of the tomogram of the projects saved before the shape of the
+    bin-1 tomogram was saved (cylindra<=1.3.2), and of the RELION tomograms.
+    """
+    nz, ny, nx = (round(s * reference_binsize) for s in reference_shape)
+    return (nz, ny, nx)
+
+
+def reference_tomogram_center(
     reference_shape: Sequence[int], reference_binsize: float, scale: nm
 ) -> tuple[float, float, float]:
-    """Origin of the tomogram space of a tilt series in the tomogram coordinates."""
-    offset = 0
-    nz, ny, nx = (n // 2 * reference_binsize + offset for n in reference_shape)
-    return (nz * scale, ny * scale, nx * scale)
+    """Origin of the tomogram space at the center voxel of the reference tomogram.
+
+    The voxel ``shape // 2`` of the reference tomogram (at the origin) is at the
+    bin-1 voxel ``shape // 2 * reference_binsize`` of the tomogram. This was the
+    default origin of the tomograms opened from tilt series in cylindra<=1.3.2. It is
+    not at the center of the tilt images if the bin size is not an integer or the shape
+    of the reference is odd.
+    """
+    nz, ny, nx = (n // 2 * reference_binsize * scale for n in reference_shape)
+    return (nz, ny, nx)
 
 
 def _projection_jacobian(

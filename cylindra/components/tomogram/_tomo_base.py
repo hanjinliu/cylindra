@@ -411,6 +411,7 @@ class Tomogram:
         reference_binsize: float | None = None,
         tomo_hand: Literal[-1, 1] = -1,
         binsize: int | Iterable[int] = (1,),
+        shape: tuple[int, int, int] | None = None,
         tomogram_center: tuple[nm, nm, nm] | None = None,
         ctf: bool = True,
     ) -> Self:
@@ -419,14 +420,17 @@ class Tomogram:
         The bin-1 tomogram is never reconstructed as a whole. Subtomograms are
         reconstructed directly from the tilt series using `acryo.BackProjectionLoader`,
         and the image regions needed for analysis (such as spline fitting and lattice
-        analysis) are reconstructed chunk by chunk on demand. The reference tomogram
-        determines the geometry of the tomogram and is available as
-        `tilt_series.reference` for visualization, but it is never used for analysis.
+        analysis) are reconstructed chunk by chunk on demand. The reference tomogram is
+        available as `tilt_series.reference` for visualization, but it is never used
+        for analysis.
 
         The reference tomogram must be reconstructed from the tilt series as in
         `BackProjectionLoader.reconstruct_tomogram`, that is, its voxel `i` is at
-        `(i - shape // 2) * scale` in the tomogram space of the tilt series. The images
-        reconstructed from the tilt series are always dark-background (bright density).
+        `(i - shape // 2) * scale` in the tomogram space of the tilt series. By default,
+        the bin-1 tomogram covers the tilt images in the (y, x) plane, its height is
+        that of the reference tomogram, and the origin of the tomogram space is at its
+        center (see `shape` and `tomogram_center`). The images reconstructed from the
+        tilt series are always dark-background (bright density).
         The tilt images are preprocessed for each bin size when it is first needed, and
         cached until `tilt_series.release_cache()` is called.
 
@@ -447,9 +451,15 @@ class Tomogram:
             Handedness of the tomogram.
         binsize : int or iterable of int, default (1,)
             Bin sizes available for analysis.
+        shape : (int, int, int), optional
+            Shape of the bin-1 tomogram. By default, its (y, x) size is that of the tilt
+            images (swapped if the tilt axis is close to the x axis of the images), and
+            its z size is the height of the reference tomogram (rounded).
         tomogram_center : (float, float, float), optional
             Position of the origin of the tomogram space of the tilt series in nm. By
-            default, it is determined from the shape of the reference tomogram.
+            default, it is the center of the bin-1 tomogram, `(shape - 1) / 2 * scale`,
+            so that a tilt series simulated by cylindra (which projects the center of
+            the simulated tomogram to the origin) is opened in the simulated frame.
         ctf : bool, default True
             Whether to perform CTF correction. If false, the CTF parameters of the tilt
             series (file or object) are ignored.
@@ -486,12 +496,16 @@ class Tomogram:
             reference_binsize = _ts.normalize_binsize(reference_binsize)
         img_ref = img_ref.astype(np.float32)  # copy, as scale will be updated
         img_ref.set_scale(zyx=scale * reference_binsize, unit="nm")
+        if shape is None:
+            height = img_ref.shape[0] * reference_binsize * scale
+            try:
+                shape = _ts.default_tomogram_shape(ts, height)
+            except (OSError, ValueError):
+                # the size of the tilt images is unknown, such as missing images
+                shape = _ts.reference_tomogram_shape(img_ref.shape, reference_binsize)
         if tomogram_center is None:
-            tomogram_center = _ts.default_tomogram_center(
-                img_ref.shape, reference_binsize, scale
-            )
+            tomogram_center = _ts.default_tomogram_center(shape, scale)
         loader = _ts.make_loader(ts, tomogram_center, tomo_hand)
-        shape = tuple(round(s * reference_binsize) for s in img_ref.shape)
         if isinstance(binsize, int):
             binsize = [binsize]
         source = _ts.TiltSeriesSource(

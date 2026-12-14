@@ -727,7 +727,9 @@ class CylindraMainWidget(MagicTemplate):
         tomo_hand : Literal[-1, 1], default -1
             Handedness of the tomogram.
         tomo_height : nm, default 300.0
-            Height (thickness along z) of the coarse tomogram in nm.
+            Height (thickness along z) of the tomogram in nm. The bin-1 tomogram covers
+            the tilt images in the (y, x) plane, and its center is the origin of the
+            tomogram space of the tilt series.
         ctf : bool, default True
             Whether to perform CTF correction.
         bin_size : list of int, default [2, 4]
@@ -752,8 +754,14 @@ class CylindraMainWidget(MagicTemplate):
         )  # fmt: skip
 
         yield thread_worker.description("Reading tilt series")
+        # The bin-1 tomogram is of the given height, which is not limited by the bin
+        # size of the coarse tomogram.
+        shape = _ts.default_tomogram_shape(
+            _ts.read_tilt_series(path, scale, ctf=False), tomo_height
+        )
         tomo = CylTomogram.from_tilt_series(
-            path, ref, scale=scale, tomo_hand=tomo_hand, binsize=bin_size, ctf=ctf,
+            path, ref, scale=scale, tomo_hand=tomo_hand, binsize=bin_size, shape=shape,
+            ctf=ctf,
         )  # fmt: skip
         if halves is not None:
             tomo.with_halves(halves)
