@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, NamedTuple
 
@@ -104,6 +105,103 @@ def mean_lattice_params(
     return LatticeParams.from_cylinder_params(cparams)
 
 
+class RadialFTProfiles(NamedTuple):
+    """Fourier coefficients of the h and v peaks at each radius of a cylindrical image."""
+
+    radius: NDArray[np.float32]
+    h_amp: NDArray[np.float32]
+    h_phase: NDArray[np.float32]
+    v_amp: NDArray[np.float32]
+    v_phase: NDArray[np.float32]
+
+
+def radial_coefficients(
+    polar: ip.ImgArray,
+    yfreq: float,
+    afreq: int,
+) -> NDArray[np.complex128]:
+    """Fourier coefficients of a polar image at the given frequency for each radius.
+
+    Parameters
+    ----------
+    polar : ImgArray
+        Polar image with axes "rya".
+    yfreq : float
+        Frequency along y in the unit of the frequency index (can be fractional).
+    afreq : int
+        Frequency along the angle in the unit of the frequency index.
+    """
+    arr = np.asarray(polar, dtype=np.float64)
+    # mean of each radius is subtracted because the DC component leaks at a
+    # fractional frequency.
+    arr = arr - arr.mean(axis=(1, 2), keepdims=True)
+    ny, na = arr.shape[1:]
+    ey = np.exp(-2j * np.pi * yfreq * np.arange(ny) / ny)
+    ea = np.exp(-2j * np.pi * afreq * np.arange(na) / na)
+    return np.einsum("rya,y,a->r", arr, ey, ea)
+
+
+def radial_y_profiles(
+    polar: ip.ImgArray,
+    yfreq: float,
+    afreq: int,
+) -> NDArray[np.complex128]:
+    """Contribution of each (r, y) to the Fourier coefficient at the given frequency.
+
+    Summing the result along y gives `radial_coefficients`.
+    """
+    arr = np.asarray(polar, dtype=np.float64)
+    arr = arr - arr.mean(axis=(1, 2), keepdims=True)
+    ny, na = arr.shape[1:]
+    ey = np.exp(-2j * np.pi * yfreq * np.arange(ny) / ny)
+    ea = np.exp(-2j * np.pi * afreq * np.arange(na) / na)
+    return np.einsum("rya,a->ry", arr, ea) * ey[np.newaxis]
+
+
+def radial_grid(rmin: nm, rmax: nm, scale: nm) -> NDArray[np.float64]:
+    """Radii (nm) of the samples of a polar image of the given radius range."""
+    rmin_px, rmax_px = rmin / scale, rmax / scale
+    n_radius = roundint(rmax_px - rmin_px)  # same as `polar_coords_2d`
+    return (np.arange(n_radius) + (rmin_px + rmax_px - n_radius + 1) / 2) * scale
+
+
+class RadialTemplates(NamedTuple):
+    """Complex radial profiles of the h and v peaks used as matched filters."""
+
+    h: NDArray[np.complex128] | None
+    v: NDArray[np.complex128] | None
+
+    def resample(
+        self, radii_old: NDArray[np.float64], radii_new: NDArray[np.float64]
+    ) -> RadialTemplates:
+        """Linearly interpolate the templates to new radii (zero outside)."""
+        return RadialTemplates(
+            h=_interp_complex(radii_new, radii_old, self.h),
+            v=_interp_complex(radii_new, radii_old, self.v),
+        )
+
+
+def _interp_complex(
+    x: NDArray[np.float64],
+    xp: NDArray[np.float64],
+    fp: NDArray[np.complex128] | None,
+):
+    if fp is None:
+        return None
+    if np.array_equal(x, xp):
+        return fp
+    return np.interp(x, xp, fp.real, left=0, right=0) + 1j * np.interp(
+        x, xp, fp.imag, left=0, right=0
+    )
+
+
+def _normalize(w: NDArray[np.complex128]) -> NDArray[np.complex128]:
+    norm = np.sqrt(np.sum(np.abs(w) ** 2))
+    if norm == 0:
+        return w
+    return w / norm
+
+
 class LatticeParamsCartesian(NamedTuple):
     """Lattice parameters measured in Cartesian coordinates."""
 
@@ -145,6 +243,7 @@ class LatticeAnalyzer:
         radius: nm,
         nsamples: int = 8,
         npf_prior_mean_sd: tuple[float, float] | None = None,
+        radial_templates: RadialTemplates | None = None,
     ) -> Delayed[LatticeParams]:
         task = get_polar_image_task(img, coords, radius)
         return self.estimate_lattice_params_polar_delayed(
@@ -152,6 +251,7 @@ class LatticeAnalyzer:
             radius,
             nsamples,
             npf_prior_mean_sd=npf_prior_mean_sd,
+            radial_templates=radial_templates,
         )
 
     def estimate_lattice_params_task_cartesian(
@@ -175,17 +275,78 @@ class LatticeAnalyzer:
         radius: nm,
         nsamples: int = 8,
         npf_prior_mean_sd: tuple[float, float] | None = None,
+        radial_templates: RadialTemplates | None = None,
     ) -> LatticeParams:
-        """Estimate lattice parameters from a cylindric input."""
+        """Estimate lattice parameters from a cylindric input.
+
+        If `radial_templates` is given, the peaks are detected by the coherent sum of
+        the Fourier coefficients along the radius (see `PeakDetector`).
+        """
         img = img - float(img.mean())  # normalize.
+        if radial_templates is None:
+            radial_templates = RadialTemplates(None, None)
+        peak_det = PeakDetector(img, nsamples=nsamples)
+        peakh = self.get_peak_h(
+            peak_det,
+            img,
+            radius,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+            radial_weight=radial_templates.h,
+        )
+        peakv = self.get_peak_v(
+            peak_det, img, peakh.a, radial_weight=radial_templates.v
+        )
+
+        cparams = self.get_params(img, peakh, peakv, radius)
+        return LatticeParams.from_cylinder_params(cparams)
+
+    def estimate_r_profiles_polar(
+        self,
+        img: ip.ImgArray,
+        radius: nm,
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+    ) -> RadialFTProfiles:
+        """Radial profiles of the h and v peaks of a cylindric input.
+
+        The peaks are detected in the same way as `estimate_lattice_params_polar`.
+        `radius` must be the center of the radial range of the image.
+        """
+        img = img - float(img.mean())
         peak_det = PeakDetector(img, nsamples=nsamples)
         peakh = self.get_peak_h(
             peak_det, img, radius, npf_prior_mean_sd=npf_prior_mean_sd
         )
         peakv = self.get_peak_v(peak_det, img, peakh.a)
+        nr = img.shape.r
+        h = radial_coefficients(img, peakh.y, roundint(peakh.a))
+        v = radial_coefficients(img, peakv.y, roundint(peakv.a))
 
-        cparams = self.get_params(img, peakh, peakv, radius)
-        return LatticeParams.from_cylinder_params(cparams)
+        return RadialFTProfiles(
+            radius=radius + (np.arange(nr) - (nr - 1) / 2) * img.scale.r,
+            h_amp=np.abs(h),
+            h_phase=np.angle(h),
+            v_amp=np.abs(v),
+            v_phase=np.angle(v),
+        )
+
+    estimate_r_profiles_polar_delayed = delayed(estimate_r_profiles_polar)
+
+    def estimate_r_profiles_task(
+        self,
+        img: ip.ImgArray | ip.LazyImgArray,
+        coords: NDArray[np.floating],
+        radius: nm,
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+    ) -> Delayed[RadialFTProfiles]:
+        task = get_polar_image_task(img, coords, radius)
+        return self.estimate_r_profiles_polar_delayed(
+            task,
+            radius,
+            nsamples,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+        )
 
     def get_peak_detector(self, img: ip.ImgArray, nsamples: int = 8) -> PeakDetector:
         img = img - float(img.mean())  # normalize.
@@ -230,13 +391,72 @@ class LatticeAnalyzer:
         img: ip.ImgArray,
         radius: nm,
         npf_prior_mean_sd: tuple[float, float] | None = None,
+        radial_weight: NDArray[np.complexfloating] | None = None,
     ):
         return peak_det.get_peak(
-            **self._params_h(img, radius), a_prior_mean_sd=npf_prior_mean_sd
+            **self._params_h(img, radius),
+            a_prior_mean_sd=npf_prior_mean_sd,
+            radial_weight=radial_weight,
         )
 
-    def get_peak_v(self, peak_det: PeakDetector, img: ip.ImgArray, npf: float):
-        return peak_det.get_peak(**self._params_v(img, npf))
+    def get_peak_v(
+        self,
+        peak_det: PeakDetector,
+        img: ip.ImgArray,
+        npf: float,
+        radial_weight: NDArray[np.complexfloating] | None = None,
+    ):
+        return peak_det.get_peak(
+            **self._params_v(img, npf), radial_weight=radial_weight
+        )
+
+    def estimate_radial_templates(
+        self,
+        img: ip.ImgArray,
+        radius: nm,
+        exclude: Iterable[tuple[nm, nm]],
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+    ) -> list[RadialTemplates | None]:
+        """Radial profiles of the h and v peaks of a straightened cylindric image.
+
+        The peaks are detected in the whole image, and the radial profiles are
+        calculated without the given ranges of y (leave-one-out), so that the noise of
+        a local image is not included in its own template.
+
+        Parameters
+        ----------
+        img : ImgArray
+            Straightened cylindric image (axes "rya").
+        radius : nm
+            Radius used for the peak detection.
+        exclude : iterable of (nm, nm)
+            Ranges of y (in nm from the start of the image) to be excluded. A template
+            is returned for each range. None is returned if the rest of the image is
+            shorter than the excluded range.
+        """
+        img = img - float(img.mean())
+        peak_det = PeakDetector(img, nsamples=nsamples)
+        peakh = self.get_peak_h(
+            peak_det, img, radius, npf_prior_mean_sd=npf_prior_mean_sd
+        )
+        peakv = self.get_peak_v(peak_det, img, peakh.a)
+        prof_h = radial_y_profiles(img, peakh.y, roundint(peakh.a))
+        prof_v = radial_y_profiles(img, peakv.y, roundint(peakv.a))
+        y = np.arange(img.shape.y) * img.scale.y
+        out = list[RadialTemplates | None]()
+        for y0, y1 in exclude:
+            keep = (y < y0) | (y1 < y)
+            if np.sum(keep) * img.scale.y < y1 - y0:
+                out.append(None)
+                continue
+            out.append(
+                RadialTemplates(
+                    h=_normalize(prof_h[:, keep].sum(axis=1)),
+                    v=_normalize(prof_v[:, keep].sum(axis=1)),
+                )
+            )
+        return out
 
     def get_ps_h(self, peak_det: PeakDetector, img: ip.ImgArray, radius: nm):
         return peak_det.get_local_power_spectrum(**self._params_h(img, radius))

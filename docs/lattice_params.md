@@ -183,6 +183,20 @@ curved when it's viewed in the Cartesian coordinate system.
        local radius.
     6. If you want to update all the global properties, check the "Also update the
        global properties" checkbox.
+    7. "monomer diameter prior" is the expected diameter of monomers in nm. It is used
+       as a prior of the number of protofilaments.
+    8. Set "radial_templates" to "global" for precise and noise-robust peak detection.
+
+??? info "Use of radial template"
+
+    By default, the power spectrum of a local CFT is the sum of the power of the
+    Fourier coefficients at each radius, $\sum_r |c(r)|^2$. Because the signal of a
+    lattice peak has a consistent phase along the radius, the coefficients can instead
+    be summed coherently with the expected radial profile $w(r)$ of the peak before
+    taking the power, $|\sum_r w^*(r) c(r)|^2$.
+
+    Profile $w(r)$ can be calculated from the global CFT. Since the filter is made from
+    the same spline, this method may not be optimal for very heterogeneous structures.
 
 !!! important
 

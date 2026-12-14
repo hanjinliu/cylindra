@@ -16,9 +16,12 @@ from cylindra.components._ftprops import (
     LatticeAnalyzer,
     LatticeParams,
     LatticeParamsCartesian,
+    RadialFTProfiles,
+    RadialTemplates,
     get_polar_image,
     is_clockwise,
     mean_lattice_params,
+    radial_grid,
 )
 from cylindra.components._peak import find_centroid_peak
 from cylindra.components.spline import CylSpline
@@ -641,6 +644,7 @@ class CylTomogram(Tomogram):
         update: bool = True,
         update_glob: bool = False,
         npf_prior_mean_sd: tuple[float, float] | None = None,
+        radial_templates: Literal["global"] | None = None,
     ) -> pl.DataFrame:
         """Calculate local lattice parameters from cylindrical Fourier space.
 
@@ -670,6 +674,9 @@ class CylTomogram(Tomogram):
             properties (see `mean_lattice_params`).
         npf_prior_mean_sd: tuple[float, float], optional
             Prior mean and standard deviation for the number of protofilaments (npf).
+        radial_templates : "global" or None, default None
+            Radial templates (array of complex numbers) for coherent projection along
+            the radial direction in the two peaks.
 
         Returns
         -------
@@ -684,18 +691,37 @@ class CylTomogram(Tomogram):
         tasks: list[Delayed[LatticeParams]] = []
         rc_list: list[nm] = []
         spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
-        _analyze_fn = LatticeAnalyzer(spl.config).estimate_lattice_params_task
-        for anc, r0 in zip(spl_trans.anchors, radii, strict=True):
-            rmin, rmax = spl.radius_range(r0)
+        analyzer = LatticeAnalyzer(spl.config)
+        r_ranges = [spl.radius_range(r0) for r0 in radii]
+        if radial_templates == "global":
+            templates = _prep_radial_templates(
+                spl_trans,
+                r_ranges,
+                depth,
+                input_img,
+                nsamples=nsamples,
+                npf_prior_mean_sd=npf_prior_mean_sd,
+            )
+        elif radial_templates is None:
+            templates = [None] * len(r_ranges)
+        else:
+            raise ValueError(
+                f"Invalid value for radial_templates: {radial_templates}. "
+                "Expected 'global' or None."
+            )
+        for anc, (rmin, rmax), tmpl in zip(
+            spl_trans.anchors, r_ranges, templates, strict=True
+        ):
             rc = (rmin + rmax) / 2
             coords = spl_trans.local_cylindrical((rmin, rmax), depth, anc, scale=_scale)
             tasks.append(
-                _analyze_fn(
+                analyzer.estimate_lattice_params_task(
                     input_img,
                     coords,
                     rc,
                     nsamples=nsamples,
                     npf_prior_mean_sd=npf_prior_mean_sd,
+                    radial_templates=tmpl,
                 )
             )
             rc_list.append(rc)
@@ -713,6 +739,93 @@ class CylTomogram(Tomogram):
             spl.props.update_glob(lattice.to_polars(), bin_size=binsize)
 
         return lprops
+
+    @_misc.batch_process
+    def local_radial_ft_profiles(
+        self,
+        *,
+        i: int = None,
+        depth: nm = 50.0,
+        binsize: int = 1,
+        radius: nm | Literal["local", "global"] = "global",
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+    ) -> list[RadialFTProfiles]:
+        """Calculate the radial Fourier transform profiles of the lattice peaks.
+
+        For each subtomogram, the h peak (protofilament number, axial frequency ~0)
+        and the v peak (start number, axial frequency 1/pitch) are detected in the
+        same way as `local_cft_params`. The Fourier coefficients of the polar image at
+        each peak are calculated for each radius.
+
+        Parameters
+        ----------
+        i : int or iterable of int, optional
+            Spline ID that you want to analyze.
+        depth : nm, default 50.0
+            Length of subtomogram for calculation of local parameters.
+        binsize : int, default 1
+            Multiscale bin size used for calculation.
+        radius : str, default "global"
+            If "local", use the local radius for the analysis. If "global", use the
+            global radius. If a float, use the given radius.
+        nsamples : int, default 8
+            Number of cylindrical coordinate samplings for the peak detection (see
+            `local_cft_params`).
+        npf_prior_mean_sd: tuple[float, float], optional
+            Prior mean and standard deviation for the number of protofilaments (npf).
+
+        Returns
+        -------
+        list[RadialFTProfiles]
+            Local properties.
+        """
+        LOGGER.info(
+            f"Running: {self.__class__.__name__}.local_radial_ft_profiles, i={i}"
+        )
+        spl = self.splines[i]
+        radii = _misc.prepare_radii(spl, radius)
+        input_img = self._get_multiscale_or_original(binsize)
+        _scale = input_img.scale.x
+        tasks: list[Delayed[RadialFTProfiles]] = []
+        spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
+        _analyze_fn = LatticeAnalyzer(spl.config).estimate_r_profiles_task
+        for anc, r0 in zip(spl_trans.anchors, radii, strict=True):
+            rmin, rmax = spl.radius_range(r0)
+            rc = (rmin + rmax) / 2
+            coords = spl_trans.local_cylindrical((rmin, rmax), depth, anc, scale=_scale)
+            tasks.append(
+                _analyze_fn(
+                    input_img,
+                    coords,
+                    rc,
+                    nsamples=nsamples,
+                    npf_prior_mean_sd=npf_prior_mean_sd,
+                )
+            )
+
+        return compute(*tasks)
+
+    @_misc.batch_process
+    def global_radial_ft_profiles(
+        self,
+        *,
+        i: int = None,
+        binsize: int = 1,
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+    ) -> RadialFTProfiles:
+        """Calculate global radial Fourier transform profiles."""
+        LOGGER.info(
+            f"Running: {self.__class__.__name__}.global_radial_ft_profiles, i={i}"
+        )
+        spl = self.splines[i]
+        rmin, rmax = spl.radius_range()
+        rc = (rmin + rmax) / 2
+        img_st = self.straighten_cylindric(i, radii=(rmin, rmax), binsize=binsize)
+        return LatticeAnalyzer(spl.config).estimate_r_profiles_polar(
+            img_st, rc, nsamples=nsamples, npf_prior_mean_sd=npf_prior_mean_sd
+        )
 
     @_misc.batch_process
     def local_ft_params(
@@ -1255,6 +1368,8 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         input_img = self._get_multiscale_or_original(binsize)
         chunk_length = _misc.normalize_chunk_length(input_img, chunk_length)
+        if binsize > 1:
+            spl = spl.translate([-self.multiscale_translation(binsize)] * 3)
         return _straighten.straighten_cylindric(input_img, spl, range_, radii)
 
     @_misc.batch_process
@@ -1582,6 +1697,46 @@ def _peak_power(cfg: SplineConfig, img_st: ip.ImgArray, nsamples: int) -> float:
     peak_det = analyzer.get_peak_detector(img_st, nsamples=nsamples)
     ps = analyzer.get_ps_v(peak_det, img_st, npf)
     return ps.max()
+
+
+def _prep_radial_templates(
+    spl: CylSpline,
+    r_ranges: list[tuple[nm, nm]],
+    depth: nm,
+    input_img: ip.ImgArray | ip.LazyImgArray,
+    nsamples: int = 8,
+    npf_prior_mean_sd: tuple[float, float] | None = None,
+) -> list[RadialTemplates | None]:
+    """Leave-one-out radial templates of the h and v peaks for each anchor.
+
+    `spl` must already be translated for the multi-scale image.
+    """
+    _scale = input_img.scale.x
+    rmin_all = min(r[0] for r in r_ranges)
+    rmax_all = max(r[1] for r in r_ranges)
+    if spl.radius is None:
+        spl = spl.copy()
+        spl.radius = (rmin_all + rmax_all) / 2
+    img_st = _straighten.straighten_cylindric(
+        input_img, spl, (0.0, 1.0), (rmin_all, rmax_all)
+    )
+    dist = spl.distances()
+    exclude = [(d - depth / 2, d + depth / 2) for d in dist]
+    templates = LatticeAnalyzer(spl.config).estimate_radial_templates(
+        img_st,
+        (rmin_all + rmax_all) / 2,
+        exclude,
+        nsamples=nsamples,
+        npf_prior_mean_sd=npf_prior_mean_sd,
+    )
+    radii_all = radial_grid(rmin_all, rmax_all, _scale)
+    out = list[RadialTemplates | None]()
+    for tmpl, (rmin, rmax) in zip(templates, r_ranges, strict=True):
+        if tmpl is None:
+            out.append(None)
+        else:
+            out.append(tmpl.resample(radii_all, radial_grid(rmin, rmax, _scale)))
+    return out
 
 
 class CylindricalMaskFactory:
