@@ -3099,8 +3099,11 @@ but the noise level will be different.</p>
    by setting the <code>correct</code> parameter.</p>
 </li>
 <li><strong>Back-projection</strong>: The tilt series images are back-projected to generate a
-   tomogram. The height of the tomogram is automatically determined by the molecule
-   coordinates and the size of the input densities.</li>
+   tomogram by direct Fourier inversion (<code>acryo.projection.reconstruct_tomogram</code>),
+   which is also used by
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.
+   The simulated tomogram has the same shape as the current tomogram and the molecules
+   are at the same coordinates.</li>
 <li><strong>Save as image files</strong>: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a <a href="../project_io/">project</a>.</li>
 </ol>

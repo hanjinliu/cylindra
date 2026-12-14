@@ -25140,7 +25140,21 @@ subtomogram cache will automatically deleted from the old ones.</p>
 <span class="normal">793</span>
 <span class="normal">794</span>
 <span class="normal">795</span>
-<span class="normal">796</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Tomogram</span><span class="p">:</span>
+<span class="normal">796</span>
+<span class="normal">797</span>
+<span class="normal">798</span>
+<span class="normal">799</span>
+<span class="normal">800</span>
+<span class="normal">801</span>
+<span class="normal">802</span>
+<span class="normal">803</span>
+<span class="normal">804</span>
+<span class="normal">805</span>
+<span class="normal">806</span>
+<span class="normal">807</span>
+<span class="normal">808</span>
+<span class="normal">809</span>
+<span class="normal">810</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Tomogram</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Lazy-loading/multi-scale tomogram object.</span>
 
 <span class="sd">    It is always connected to a 3D image but processed lazily. Thus you can create</span>
@@ -25525,6 +25539,7 @@ subtomogram cache will automatically deleted from the old ones.</p>
         <span class="n">reference_binsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tomo_hand</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
         <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,),</span>
+        <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tomogram_center</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ctf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
@@ -25533,14 +25548,17 @@ subtomogram cache will automatically deleted from the old ones.</p>
 <span class="sd">        The bin-1 tomogram is never reconstructed as a whole. Subtomograms are</span>
 <span class="sd">        reconstructed directly from the tilt series using `acryo.BackProjectionLoader`,</span>
 <span class="sd">        and the image regions needed for analysis (such as spline fitting and lattice</span>
-<span class="sd">        analysis) are reconstructed chunk by chunk on demand. The reference tomogram</span>
-<span class="sd">        determines the geometry of the tomogram and is available as</span>
-<span class="sd">        `tilt_series.reference` for visualization, but it is never used for analysis.</span>
+<span class="sd">        analysis) are reconstructed chunk by chunk on demand. The reference tomogram is</span>
+<span class="sd">        available as `tilt_series.reference` for visualization, but it is never used</span>
+<span class="sd">        for analysis.</span>
 
 <span class="sd">        The reference tomogram must be reconstructed from the tilt series as in</span>
 <span class="sd">        `BackProjectionLoader.reconstruct_tomogram`, that is, its voxel `i` is at</span>
-<span class="sd">        `(i - shape // 2) * scale` in the tomogram space of the tilt series. The images</span>
-<span class="sd">        reconstructed from the tilt series are always dark-background (bright density).</span>
+<span class="sd">        `(i - shape // 2) * scale` in the tomogram space of the tilt series. By default,</span>
+<span class="sd">        the bin-1 tomogram covers the tilt images in the (y, x) plane, its height is</span>
+<span class="sd">        that of the reference tomogram, and the origin of the tomogram space is at its</span>
+<span class="sd">        center (see `shape` and `tomogram_center`). The images reconstructed from the</span>
+<span class="sd">        tilt series are always dark-background (bright density).</span>
 <span class="sd">        The tilt images are preprocessed for each bin size when it is first needed, and</span>
 <span class="sd">        cached until `tilt_series.release_cache()` is called.</span>
 
@@ -25561,9 +25579,15 @@ subtomogram cache will automatically deleted from the old ones.</p>
 <span class="sd">            Handedness of the tomogram.</span>
 <span class="sd">        binsize : int or iterable of int, default (1,)</span>
 <span class="sd">            Bin sizes available for analysis.</span>
+<span class="sd">        shape : (int, int, int), optional</span>
+<span class="sd">            Shape of the bin-1 tomogram. By default, its (y, x) size is that of the tilt</span>
+<span class="sd">            images (swapped if the tilt axis is close to the x axis of the images), and</span>
+<span class="sd">            its z size is the height of the reference tomogram (rounded).</span>
 <span class="sd">        tomogram_center : (float, float, float), optional</span>
 <span class="sd">            Position of the origin of the tomogram space of the tilt series in nm. By</span>
-<span class="sd">            default, it is determined from the shape of the reference tomogram.</span>
+<span class="sd">            default, it is the center of the bin-1 tomogram, `(shape - 1) / 2 * scale`,</span>
+<span class="sd">            so that a tilt series simulated by cylindra (which projects the center of</span>
+<span class="sd">            the simulated tomogram to the origin) is opened in the simulated frame.</span>
 <span class="sd">        ctf : bool, default True</span>
 <span class="sd">            Whether to perform CTF correction. If false, the CTF parameters of the tilt</span>
 <span class="sd">            series (file or object) are ignored.</span>
@@ -25600,12 +25624,16 @@ subtomogram cache will automatically deleted from the old ones.</p>
             <span class="n">reference_binsize</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">normalize_binsize</span><span class="p">(</span><span class="n">reference_binsize</span><span class="p">)</span>
         <span class="n">img_ref</span> <span class="o">=</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>  <span class="c1"># copy, as scale will be updated</span>
         <span class="n">img_ref</span><span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span> <span class="o">*</span> <span class="n">reference_binsize</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">height</span> <span class="o">=</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">reference_binsize</span> <span class="o">*</span> <span class="n">scale</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">shape</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_shape</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">height</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                <span class="c1"># the size of the tilt images is unknown, such as missing images</span>
+                <span class="n">shape</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">reference_tomogram_shape</span><span class="p">(</span><span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">tomogram_center</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">tomogram_center</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_center</span><span class="p">(</span>
-                <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="p">,</span> <span class="n">scale</span>
-            <span class="p">)</span>
+            <span class="n">tomogram_center</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_center</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
         <span class="n">loader</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">make_loader</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">tomogram_center</span><span class="p">,</span> <span class="n">tomo_hand</span><span class="p">)</span>
-        <span class="n">shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span> <span class="o">*</span> <span class="n">reference_binsize</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">binsize</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
             <span class="n">binsize</span> <span class="o">=</span> <span class="p">[</span><span class="n">binsize</span><span class="p">]</span>
         <span class="n">source</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">TiltSeriesSource</span><span class="p">(</span>
@@ -26278,21 +26306,7 @@ subtomogram cache will automatically deleted from the old ones.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">631</span>
-<span class="normal">632</span>
-<span class="normal">633</span>
-<span class="normal">634</span>
-<span class="normal">635</span>
-<span class="normal">636</span>
-<span class="normal">637</span>
-<span class="normal">638</span>
-<span class="normal">639</span>
-<span class="normal">640</span>
-<span class="normal">641</span>
-<span class="normal">642</span>
-<span class="normal">643</span>
-<span class="normal">644</span>
-<span class="normal">645</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">645</span>
 <span class="normal">646</span>
 <span class="normal">647</span>
 <span class="normal">648</span>
@@ -26303,7 +26317,21 @@ subtomogram cache will automatically deleted from the old ones.</p>
 <span class="normal">653</span>
 <span class="normal">654</span>
 <span class="normal">655</span>
-<span class="normal">656</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">add_multiscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">compute</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
+<span class="normal">656</span>
+<span class="normal">657</span>
+<span class="normal">658</span>
+<span class="normal">659</span>
+<span class="normal">660</span>
+<span class="normal">661</span>
+<span class="normal">662</span>
+<span class="normal">663</span>
+<span class="normal">664</span>
+<span class="normal">665</span>
+<span class="normal">666</span>
+<span class="normal">667</span>
+<span class="normal">668</span>
+<span class="normal">669</span>
+<span class="normal">670</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">add_multiscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">compute</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Add new multiscaled image of given binsize."""</span>
     <span class="c1"># iterate from the larger bin size</span>
     <span class="k">for</span> <span class="n">_b</span><span class="p">,</span> <span class="n">_img</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_multiscaled</span><span class="p">):</span>
@@ -26351,13 +26379,13 @@ subtomogram cache will automatically deleted from the old ones.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">689</span>
-<span class="normal">690</span>
-<span class="normal">691</span>
-<span class="normal">692</span>
-<span class="normal">693</span>
-<span class="normal">694</span>
-<span class="normal">695</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">available_binsizes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">703</span>
+<span class="normal">704</span>
+<span class="normal">705</span>
+<span class="normal">706</span>
+<span class="normal">707</span>
+<span class="normal">708</span>
+<span class="normal">709</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">available_binsizes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""List of bin sizes available for analysis."""</span>
     <span class="n">binsizes</span> <span class="o">=</span> <span class="p">{</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_multiscaled</span><span class="p">}</span>
     <span class="n">binsizes</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
@@ -26911,7 +26939,7 @@ subtomogram cache will automatically deleted from the old ones.</p>
 
 
 <h4 id="cylindra.components.tomogram.Tomogram.from_tilt_series" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">from_tilt_series</span><span class="p">(</span><span class="n">tilt_series</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tomo_hand</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,),</span> <span class="n">tomogram_center</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">from_tilt_series</span><span class="p">(</span><span class="n">tilt_series</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tomo_hand</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,),</span> <span class="n">shape</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tomogram_center</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
@@ -26926,13 +26954,16 @@ subtomogram cache will automatically deleted from the old ones.</p>
 <p>The bin-1 tomogram is never reconstructed as a whole. Subtomograms are
 reconstructed directly from the tilt series using <code>acryo.BackProjectionLoader</code>,
 and the image regions needed for analysis (such as spline fitting and lattice
-analysis) are reconstructed chunk by chunk on demand. The reference tomogram
-determines the geometry of the tomogram and is available as
-<code>tilt_series.reference</code> for visualization, but it is never used for analysis.</p>
+analysis) are reconstructed chunk by chunk on demand. The reference tomogram is
+available as <code>tilt_series.reference</code> for visualization, but it is never used
+for analysis.</p>
 <p>The reference tomogram must be reconstructed from the tilt series as in
 <code>BackProjectionLoader.reconstruct_tomogram</code>, that is, its voxel <code>i</code> is at
-<code>(i - shape // 2) * scale</code> in the tomogram space of the tilt series. The images
-reconstructed from the tilt series are always dark-background (bright density).
+<code>(i - shape // 2) * scale</code> in the tomogram space of the tilt series. By default,
+the bin-1 tomogram covers the tilt images in the (y, x) plane, its height is
+that of the reference tomogram, and the origin of the tomogram space is at its
+center (see <code>shape</code> and <code>tomogram_center</code>). The images reconstructed from the
+tilt series are always dark-background (bright density).
 The tilt images are preprocessed for each bin size when it is first needed, and
 cached until <code>tilt_series.release_cache()</code> is called.</p>
 
@@ -27049,6 +27080,24 @@ non-integer. Inferred from the pixel sizes by default.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>shape</code>
+            </td>
+            <td>
+                  <code>(<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>)</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Shape of the bin-1 tomogram. By default, its (y, x) size is that of the tilt
+images (swapped if the tilt axis is close to the x axis of the images), and
+its z size is the height of the reference tomogram (rounded).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>tomogram_center</code>
             </td>
             <td>
@@ -27057,7 +27106,9 @@ non-integer. Inferred from the pixel sizes by default.</p>
             <td>
               <div class="doc-md-description">
                 <p>Position of the origin of the tomogram space of the tilt series in nm. By
-default, it is determined from the shape of the reference tomogram.</p>
+default, it is the center of the bin-1 tomogram, <code>(shape - 1) / 2 * scale</code>,
+so that a tilt series simulated by cylindra (which projects the center of
+the simulated tomogram to the origin) is opened in the simulated frame.</p>
               </div>
             </td>
             <td>
@@ -27218,7 +27269,21 @@ series (file or object) are ignored.</p>
 <span class="normal">509</span>
 <span class="normal">510</span>
 <span class="normal">511</span>
-<span class="normal">512</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="normal">512</span>
+<span class="normal">513</span>
+<span class="normal">514</span>
+<span class="normal">515</span>
+<span class="normal">516</span>
+<span class="normal">517</span>
+<span class="normal">518</span>
+<span class="normal">519</span>
+<span class="normal">520</span>
+<span class="normal">521</span>
+<span class="normal">522</span>
+<span class="normal">523</span>
+<span class="normal">524</span>
+<span class="normal">525</span>
+<span class="normal">526</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">from_tilt_series</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">,</span>
     <span class="n">tilt_series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">TiltSeries</span><span class="p">,</span>
@@ -27228,6 +27293,7 @@ series (file or object) are ignored.</p>
     <span class="n">reference_binsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tomo_hand</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,),</span>
+    <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tomogram_center</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">ctf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
@@ -27236,14 +27302,17 @@ series (file or object) are ignored.</p>
 <span class="sd">    The bin-1 tomogram is never reconstructed as a whole. Subtomograms are</span>
 <span class="sd">    reconstructed directly from the tilt series using `acryo.BackProjectionLoader`,</span>
 <span class="sd">    and the image regions needed for analysis (such as spline fitting and lattice</span>
-<span class="sd">    analysis) are reconstructed chunk by chunk on demand. The reference tomogram</span>
-<span class="sd">    determines the geometry of the tomogram and is available as</span>
-<span class="sd">    `tilt_series.reference` for visualization, but it is never used for analysis.</span>
+<span class="sd">    analysis) are reconstructed chunk by chunk on demand. The reference tomogram is</span>
+<span class="sd">    available as `tilt_series.reference` for visualization, but it is never used</span>
+<span class="sd">    for analysis.</span>
 
 <span class="sd">    The reference tomogram must be reconstructed from the tilt series as in</span>
 <span class="sd">    `BackProjectionLoader.reconstruct_tomogram`, that is, its voxel `i` is at</span>
-<span class="sd">    `(i - shape // 2) * scale` in the tomogram space of the tilt series. The images</span>
-<span class="sd">    reconstructed from the tilt series are always dark-background (bright density).</span>
+<span class="sd">    `(i - shape // 2) * scale` in the tomogram space of the tilt series. By default,</span>
+<span class="sd">    the bin-1 tomogram covers the tilt images in the (y, x) plane, its height is</span>
+<span class="sd">    that of the reference tomogram, and the origin of the tomogram space is at its</span>
+<span class="sd">    center (see `shape` and `tomogram_center`). The images reconstructed from the</span>
+<span class="sd">    tilt series are always dark-background (bright density).</span>
 <span class="sd">    The tilt images are preprocessed for each bin size when it is first needed, and</span>
 <span class="sd">    cached until `tilt_series.release_cache()` is called.</span>
 
@@ -27264,9 +27333,15 @@ series (file or object) are ignored.</p>
 <span class="sd">        Handedness of the tomogram.</span>
 <span class="sd">    binsize : int or iterable of int, default (1,)</span>
 <span class="sd">        Bin sizes available for analysis.</span>
+<span class="sd">    shape : (int, int, int), optional</span>
+<span class="sd">        Shape of the bin-1 tomogram. By default, its (y, x) size is that of the tilt</span>
+<span class="sd">        images (swapped if the tilt axis is close to the x axis of the images), and</span>
+<span class="sd">        its z size is the height of the reference tomogram (rounded).</span>
 <span class="sd">    tomogram_center : (float, float, float), optional</span>
 <span class="sd">        Position of the origin of the tomogram space of the tilt series in nm. By</span>
-<span class="sd">        default, it is determined from the shape of the reference tomogram.</span>
+<span class="sd">        default, it is the center of the bin-1 tomogram, `(shape - 1) / 2 * scale`,</span>
+<span class="sd">        so that a tilt series simulated by cylindra (which projects the center of</span>
+<span class="sd">        the simulated tomogram to the origin) is opened in the simulated frame.</span>
 <span class="sd">    ctf : bool, default True</span>
 <span class="sd">        Whether to perform CTF correction. If false, the CTF parameters of the tilt</span>
 <span class="sd">        series (file or object) are ignored.</span>
@@ -27303,12 +27378,16 @@ series (file or object) are ignored.</p>
         <span class="n">reference_binsize</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">normalize_binsize</span><span class="p">(</span><span class="n">reference_binsize</span><span class="p">)</span>
     <span class="n">img_ref</span> <span class="o">=</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>  <span class="c1"># copy, as scale will be updated</span>
     <span class="n">img_ref</span><span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span> <span class="o">*</span> <span class="n">reference_binsize</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">height</span> <span class="o">=</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">reference_binsize</span> <span class="o">*</span> <span class="n">scale</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_shape</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">height</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="c1"># the size of the tilt images is unknown, such as missing images</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">reference_tomogram_shape</span><span class="p">(</span><span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">tomogram_center</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">tomogram_center</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_center</span><span class="p">(</span>
-            <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">reference_binsize</span><span class="p">,</span> <span class="n">scale</span>
-        <span class="p">)</span>
+        <span class="n">tomogram_center</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">default_tomogram_center</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
     <span class="n">loader</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">make_loader</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">tomogram_center</span><span class="p">,</span> <span class="n">tomo_hand</span><span class="p">)</span>
-    <span class="n">shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span> <span class="o">*</span> <span class="n">reference_binsize</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">img_ref</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">binsize</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
         <span class="n">binsize</span> <span class="o">=</span> <span class="p">[</span><span class="n">binsize</span><span class="p">]</span>
     <span class="n">source</span> <span class="o">=</span> <span class="n">_ts</span><span class="o">.</span><span class="n">TiltSeriesSource</span><span class="p">(</span>
@@ -27349,14 +27428,14 @@ series (file or object) are ignored.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">658</span>
-<span class="normal">659</span>
-<span class="normal">660</span>
-<span class="normal">661</span>
-<span class="normal">662</span>
-<span class="normal">663</span>
-<span class="normal">664</span>
-<span class="normal">665</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_multiscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">add</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">672</span>
+<span class="normal">673</span>
+<span class="normal">674</span>
+<span class="normal">675</span>
+<span class="normal">676</span>
+<span class="normal">677</span>
+<span class="normal">678</span>
+<span class="normal">679</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_multiscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">add</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Get multiscaled image of given binsize."""</span>
     <span class="k">for</span> <span class="n">_b</span><span class="p">,</span> <span class="n">_img</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_multiscaled</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">_b</span> <span class="o">==</span> <span class="n">binsize</span><span class="p">:</span>
@@ -27388,20 +27467,20 @@ the tilt series is returned for bin sizes without multi-scale images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">667</span>
-<span class="normal">668</span>
-<span class="normal">669</span>
-<span class="normal">670</span>
-<span class="normal">671</span>
-<span class="normal">672</span>
-<span class="normal">673</span>
-<span class="normal">674</span>
-<span class="normal">675</span>
-<span class="normal">676</span>
-<span class="normal">677</span>
-<span class="normal">678</span>
-<span class="normal">679</span>
-<span class="normal">680</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_multiscale_or_original</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span> <span class="o">|</span> <span class="n">ip</span><span class="o">.</span><span class="n">LazyImgArray</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">681</span>
+<span class="normal">682</span>
+<span class="normal">683</span>
+<span class="normal">684</span>
+<span class="normal">685</span>
+<span class="normal">686</span>
+<span class="normal">687</span>
+<span class="normal">688</span>
+<span class="normal">689</span>
+<span class="normal">690</span>
+<span class="normal">691</span>
+<span class="normal">692</span>
+<span class="normal">693</span>
+<span class="normal">694</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_multiscale_or_original</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span> <span class="o">|</span> <span class="n">ip</span><span class="o">.</span><span class="n">LazyImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Get multiscaled image of given binsize but use original one if needed.</span>
 
 <span class="sd">    If the tomogram is opened from a tilt series, a lazy image reconstructed from</span>
@@ -27441,21 +27520,7 @@ halves of the tilt series.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">757</span>
-<span class="normal">758</span>
-<span class="normal">759</span>
-<span class="normal">760</span>
-<span class="normal">761</span>
-<span class="normal">762</span>
-<span class="normal">763</span>
-<span class="normal">764</span>
-<span class="normal">765</span>
-<span class="normal">766</span>
-<span class="normal">767</span>
-<span class="normal">768</span>
-<span class="normal">769</span>
-<span class="normal">770</span>
-<span class="normal">771</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">771</span>
 <span class="normal">772</span>
 <span class="normal">773</span>
 <span class="normal">774</span>
@@ -27480,7 +27545,21 @@ halves of the tilt series.</p>
 <span class="normal">793</span>
 <span class="normal">794</span>
 <span class="normal">795</span>
-<span class="normal">796</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_subtomogram_and_noise_loader</span><span class="p">(</span>
+<span class="normal">796</span>
+<span class="normal">797</span>
+<span class="normal">798</span>
+<span class="normal">799</span>
+<span class="normal">800</span>
+<span class="normal">801</span>
+<span class="normal">802</span>
+<span class="normal">803</span>
+<span class="normal">804</span>
+<span class="normal">805</span>
+<span class="normal">806</span>
+<span class="normal">807</span>
+<span class="normal">808</span>
+<span class="normal">809</span>
+<span class="normal">810</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_subtomogram_and_noise_loader</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">mole</span><span class="p">:</span> <span class="n">Molecules</span><span class="p">,</span>
     <span class="n">output_shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -27544,21 +27623,7 @@ multi-scale images are reconstructed from the tilt series.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">717</span>
-<span class="normal">718</span>
-<span class="normal">719</span>
-<span class="normal">720</span>
-<span class="normal">721</span>
-<span class="normal">722</span>
-<span class="normal">723</span>
-<span class="normal">724</span>
-<span class="normal">725</span>
-<span class="normal">726</span>
-<span class="normal">727</span>
-<span class="normal">728</span>
-<span class="normal">729</span>
-<span class="normal">730</span>
-<span class="normal">731</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">731</span>
 <span class="normal">732</span>
 <span class="normal">733</span>
 <span class="normal">734</span>
@@ -27582,7 +27647,21 @@ multi-scale images are reconstructed from the tilt series.</p>
 <span class="normal">752</span>
 <span class="normal">753</span>
 <span class="normal">754</span>
-<span class="normal">755</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_subtomogram_loader</span><span class="p">(</span>
+<span class="normal">755</span>
+<span class="normal">756</span>
+<span class="normal">757</span>
+<span class="normal">758</span>
+<span class="normal">759</span>
+<span class="normal">760</span>
+<span class="normal">761</span>
+<span class="normal">762</span>
+<span class="normal">763</span>
+<span class="normal">764</span>
+<span class="normal">765</span>
+<span class="normal">766</span>
+<span class="normal">767</span>
+<span class="normal">768</span>
+<span class="normal">769</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_subtomogram_loader</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">mole</span><span class="p">:</span> <span class="n">Molecules</span><span class="p">,</span>
     <span class="n">output_shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">,</span> <span class="n">nm</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -27885,25 +27964,25 @@ into the memory.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">697</span>
-<span class="normal">698</span>
-<span class="normal">699</span>
-<span class="normal">700</span>
-<span class="normal">701</span>
-<span class="normal">702</span>
-<span class="normal">703</span>
-<span class="normal">704</span>
-<span class="normal">705</span>
-<span class="normal">706</span>
-<span class="normal">707</span>
-<span class="normal">708</span>
-<span class="normal">709</span>
-<span class="normal">710</span>
-<span class="normal">711</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">711</span>
 <span class="normal">712</span>
 <span class="normal">713</span>
 <span class="normal">714</span>
-<span class="normal">715</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">invert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
+<span class="normal">715</span>
+<span class="normal">716</span>
+<span class="normal">717</span>
+<span class="normal">718</span>
+<span class="normal">719</span>
+<span class="normal">720</span>
+<span class="normal">721</span>
+<span class="normal">722</span>
+<span class="normal">723</span>
+<span class="normal">724</span>
+<span class="normal">725</span>
+<span class="normal">726</span>
+<span class="normal">727</span>
+<span class="normal">728</span>
+<span class="normal">729</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">invert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Invert tomogram intensities **in-place**."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tilt_series</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -27944,9 +28023,9 @@ into the memory.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">685</span>
-<span class="normal">686</span>
-<span class="normal">687</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">multiscale_translation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">nm</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">699</span>
+<span class="normal">700</span>
+<span class="normal">701</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">multiscale_translation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">nm</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Get lateral translation of binned image in nm."""</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">binsize</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span>
 </code></pre></div></td></tr></table></div>
@@ -27999,19 +28078,19 @@ coordinate to pixel position.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">617</span>
-<span class="normal">618</span>
-<span class="normal">619</span>
-<span class="normal">620</span>
-<span class="normal">621</span>
-<span class="normal">622</span>
-<span class="normal">623</span>
-<span class="normal">624</span>
-<span class="normal">625</span>
-<span class="normal">626</span>
-<span class="normal">627</span>
-<span class="normal">628</span>
-<span class="normal">629</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">nm2pixel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">1</span><span class="p">):</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">631</span>
+<span class="normal">632</span>
+<span class="normal">633</span>
+<span class="normal">634</span>
+<span class="normal">635</span>
+<span class="normal">636</span>
+<span class="normal">637</span>
+<span class="normal">638</span>
+<span class="normal">639</span>
+<span class="normal">640</span>
+<span class="normal">641</span>
+<span class="normal">642</span>
+<span class="normal">643</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">nm2pixel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">binsize</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">1</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Convert nm float value into pixel value. Useful for conversion from</span>
 <span class="sd">    coordinate to pixel position.</span>
 
@@ -28129,15 +28208,15 @@ demand. The reference tomogram for visualization is not updated.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">550</span>
-<span class="normal">551</span>
-<span class="normal">552</span>
-<span class="normal">553</span>
-<span class="normal">554</span>
-<span class="normal">555</span>
-<span class="normal">556</span>
-<span class="normal">557</span>
-<span class="normal">558</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_cache_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">orig_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">564</span>
+<span class="normal">565</span>
+<span class="normal">566</span>
+<span class="normal">567</span>
+<span class="normal">568</span>
+<span class="normal">569</span>
+<span class="normal">570</span>
+<span class="normal">571</span>
+<span class="normal">572</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_cache_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">orig_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Set cache path."""</span>
     <span class="n">orig_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">orig_path</span><span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"orig_path"</span><span class="p">]</span> <span class="o">=</span> <span class="n">orig_path</span>
@@ -28206,21 +28285,7 @@ pixels of each tilt image) is not supported yet.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/components/tomogram/_tomo_base.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">514</span>
-<span class="normal">515</span>
-<span class="normal">516</span>
-<span class="normal">517</span>
-<span class="normal">518</span>
-<span class="normal">519</span>
-<span class="normal">520</span>
-<span class="normal">521</span>
-<span class="normal">522</span>
-<span class="normal">523</span>
-<span class="normal">524</span>
-<span class="normal">525</span>
-<span class="normal">526</span>
-<span class="normal">527</span>
-<span class="normal">528</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">528</span>
 <span class="normal">529</span>
 <span class="normal">530</span>
 <span class="normal">531</span>
@@ -28230,7 +28295,21 @@ pixels of each tilt image) is not supported yet.</p>
 <span class="normal">535</span>
 <span class="normal">536</span>
 <span class="normal">537</span>
-<span class="normal">538</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_halves</span><span class="p">(</span>
+<span class="normal">538</span>
+<span class="normal">539</span>
+<span class="normal">540</span>
+<span class="normal">541</span>
+<span class="normal">542</span>
+<span class="normal">543</span>
+<span class="normal">544</span>
+<span class="normal">545</span>
+<span class="normal">546</span>
+<span class="normal">547</span>
+<span class="normal">548</span>
+<span class="normal">549</span>
+<span class="normal">550</span>
+<span class="normal">551</span>
+<span class="normal">552</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_halves</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"odd_even"</span><span class="p">,</span> <span class="s2">"checkerboard"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"odd_even"</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Split the tilt series into halves to use half tomograms **in-place**.</span>

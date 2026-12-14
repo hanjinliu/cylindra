@@ -4158,13 +4158,7 @@
 <span class="normal">886</span>
 <span class="normal">887</span>
 <span class="normal">888</span>
-<span class="normal">889</span>
-<span class="normal">890</span>
-<span class="normal">891</span>
-<span class="normal">892</span>
-<span class="normal">893</span>
-<span class="normal">894</span>
-<span class="normal">895</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="normal">889</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Simulator</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
     <span class="nd">@magicmenu</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Create"</span><span class="p">)</span>
     <span class="k">class</span><span class="w"> </span><span class="nc">CreateMenu</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
@@ -4507,18 +4501,14 @@
         <span class="n">imax</span> <span class="o">=</span> <span class="n">ts</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
         <span class="n">ts_conv</span> <span class="o">=</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">nsr_val</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">nsr</span><span class="p">):</span>
-            <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts_conv</span><span class="p">,</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr_val</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-                <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-                    <span class="n">degrees</span><span class="p">,</span>
-                    <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-                    <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                    <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+            <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+                <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts_conv</span><span class="p">,</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr_val</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+                <span class="n">degrees</span><span class="p">,</span>
+                <span class="n">scale</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+                <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
             <span class="p">)</span>
             <span class="k">yield</span> <span class="p">(</span>
-                <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+                <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
                     <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr_val</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Back-projection of </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s2">-th image"</span><span class="p">)</span>
             <span class="p">)</span>
@@ -4549,6 +4539,11 @@
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Simulate tomographic images using a tilt series.</span>
 
+<span class="sd">        The tilt series must be projected around the y axis, as the tilt series</span>
+<span class="sd">        saved by `simulate_tilt_series` (with `light_background=False`). The tomogram</span>
+<span class="sd">        is reconstructed by direct Fourier inversion, in the same frame as the</span>
+<span class="sd">        tomogram of the simulation.</span>
+
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        path : Path</span>
@@ -4567,7 +4562,8 @@
 <span class="sd">            Parameters to construct a CTF (Contrast Transfer Function) model that will</span>
 <span class="sd">            be applied to the projections.</span>
 <span class="sd">        interpolation : int</span>
-<span class="sd">            Interpolation method used during the simulation.</span>
+<span class="sd">            Not used, as the tomogram is reconstructed in Fourier space. Kept for the</span>
+<span class="sd">            compatibility of the scripts.</span>
 <span class="sd">        seed : int, optional</span>
 <span class="sd">            Random seed used for the Gaussian noise.</span>
 <span class="sd">        """</span>
@@ -4586,20 +4582,16 @@
                 <span class="s2">"(1/3) Back-projection"</span>
             <span class="p">)</span>
         <span class="p">)</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-            <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-                <span class="n">degrees</span><span class="p">,</span>
-                <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-                <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">),</span>
-                <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+            <span class="n">degrees</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="k">yield</span> <span class="p">(</span>
-            <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span>
-                <span class="s2">"(2/3) Reading tomogram"</span>
-            <span class="p">)</span>
+            <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(2/3) Reading tomogram"</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
         <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
@@ -4668,17 +4660,13 @@
 
         <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="n">imax</span> <span class="o">=</span> <span class="n">ts</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-            <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-                <span class="n">degrees</span><span class="p">,</span>
-                <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-                <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+            <span class="n">degrees</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
+            <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
         <span class="p">)</span>
-        <span class="k">yield</span> <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
         <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
         <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
@@ -5590,7 +5578,13 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">832</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">826</span>
+<span class="normal">827</span>
+<span class="normal">828</span>
+<span class="normal">829</span>
+<span class="normal">830</span>
+<span class="normal">831</span>
+<span class="normal">832</span>
 <span class="normal">833</span>
 <span class="normal">834</span>
 <span class="normal">835</span>
@@ -5614,13 +5608,7 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">853</span>
 <span class="normal">854</span>
 <span class="normal">855</span>
-<span class="normal">856</span>
-<span class="normal">857</span>
-<span class="normal">858</span>
-<span class="normal">859</span>
-<span class="normal">860</span>
-<span class="normal">861</span>
-<span class="normal">862</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"dilate.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">856</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"dilate.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">dilate</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -5757,7 +5745,13 @@ with odd numbering by 0.1 nm, you can set <code>expand</code> to
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">864</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">858</span>
+<span class="normal">859</span>
+<span class="normal">860</span>
+<span class="normal">861</span>
+<span class="normal">862</span>
+<span class="normal">863</span>
+<span class="normal">864</span>
 <span class="normal">865</span>
 <span class="normal">866</span>
 <span class="normal">867</span>
@@ -5782,13 +5776,7 @@ with odd numbering by 0.1 nm, you can set <code>expand</code> to
 <span class="normal">886</span>
 <span class="normal">887</span>
 <span class="normal">888</span>
-<span class="normal">889</span>
-<span class="normal">890</span>
-<span class="normal">891</span>
-<span class="normal">892</span>
-<span class="normal">893</span>
-<span class="normal">894</span>
-<span class="normal">895</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"displace.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">889</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"displace.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">displace</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -5938,7 +5926,13 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">768</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">762</span>
+<span class="normal">763</span>
+<span class="normal">764</span>
+<span class="normal">765</span>
+<span class="normal">766</span>
+<span class="normal">767</span>
+<span class="normal">768</span>
 <span class="normal">769</span>
 <span class="normal">770</span>
 <span class="normal">771</span>
@@ -5962,13 +5956,7 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">789</span>
 <span class="normal">790</span>
 <span class="normal">791</span>
-<span class="normal">792</span>
-<span class="normal">793</span>
-<span class="normal">794</span>
-<span class="normal">795</span>
-<span class="normal">796</span>
-<span class="normal">797</span>
-<span class="normal">798</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"expand.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">792</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"expand.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">expand</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -6414,7 +6402,13 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">680</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">674</span>
+<span class="normal">675</span>
+<span class="normal">676</span>
+<span class="normal">677</span>
+<span class="normal">678</span>
+<span class="normal">679</span>
+<span class="normal">680</span>
 <span class="normal">681</span>
 <span class="normal">682</span>
 <span class="normal">683</span>
@@ -6494,13 +6488,7 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
 <span class="normal">757</span>
 <span class="normal">758</span>
 <span class="normal">759</span>
-<span class="normal">760</span>
-<span class="normal">761</span>
-<span class="normal">762</span>
-<span class="normal">763</span>
-<span class="normal">764</span>
-<span class="normal">765</span>
-<span class="normal">766</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">760</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulating tilt series..."</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">simulate_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -6833,11 +6821,7 @@ be applied to the projections.</p>
 <span class="normal">502</span>
 <span class="normal">503</span>
 <span class="normal">504</span>
-<span class="normal">505</span>
-<span class="normal">506</span>
-<span class="normal">507</span>
-<span class="normal">508</span>
-<span class="normal">509</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">505</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">()</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">simulate_tomogram</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -6896,18 +6880,14 @@ be applied to the projections.</p>
     <span class="n">imax</span> <span class="o">=</span> <span class="n">ts</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
     <span class="n">ts_conv</span> <span class="o">=</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">nsr_val</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">nsr</span><span class="p">):</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts_conv</span><span class="p">,</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr_val</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-            <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-                <span class="n">degrees</span><span class="p">,</span>
-                <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-                <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts_conv</span><span class="p">,</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr_val</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+            <span class="n">degrees</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
         <span class="p">)</span>
         <span class="k">yield</span> <span class="p">(</span>
-            <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+            <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
                 <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr_val</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Back-projection of </span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s2">-th image"</span><span class="p">)</span>
         <span class="p">)</span>
@@ -7087,7 +7067,9 @@ be applied to the projections.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">590</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">588</span>
+<span class="normal">589</span>
+<span class="normal">590</span>
 <span class="normal">591</span>
 <span class="normal">592</span>
 <span class="normal">593</span>
@@ -7169,13 +7151,7 @@ be applied to the projections.</p>
 <span class="normal">669</span>
 <span class="normal">670</span>
 <span class="normal">671</span>
-<span class="normal">672</span>
-<span class="normal">673</span>
-<span class="normal">674</span>
-<span class="normal">675</span>
-<span class="normal">676</span>
-<span class="normal">677</span>
-<span class="normal">678</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">672</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulating tomogram..."</span><span class="p">)</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -7235,17 +7211,13 @@ be applied to the projections.</p>
 
     <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
     <span class="n">imax</span> <span class="o">=</span> <span class="n">ts</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-        <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-            <span class="n">degrees</span><span class="p">,</span>
-            <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-            <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-            <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+    <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+        <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+        <span class="n">degrees</span><span class="p">,</span>
+        <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
+        <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
     <span class="p">)</span>
-    <span class="k">yield</span> <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
     <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
@@ -7282,6 +7254,10 @@ be applied to the projections.</p>
     <div class="doc doc-contents ">
 
         <p>Simulate tomographic images using a tilt series.</p>
+<p>The tilt series must be projected around the y axis, as the tilt series
+saved by <code>simulate_tilt_series</code> (with <code>light_background=False</code>). The tomogram
+is reconstructed by direct Fourier inversion, in the same frame as the
+tomogram of the simulation.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7403,7 +7379,8 @@ be applied to the projections.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Interpolation method used during the simulation.</p>
+                <p>Not used, as the tomogram is reconstructed in Fourier space. Kept for the
+compatibility of the scripts.</p>
               </div>
             </td>
             <td>
@@ -7432,7 +7409,11 @@ be applied to the projections.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">511</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">507</span>
+<span class="normal">508</span>
+<span class="normal">509</span>
+<span class="normal">510</span>
+<span class="normal">511</span>
 <span class="normal">512</span>
 <span class="normal">513</span>
 <span class="normal">514</span>
@@ -7507,9 +7488,7 @@ be applied to the projections.</p>
 <span class="normal">583</span>
 <span class="normal">584</span>
 <span class="normal">585</span>
-<span class="normal">586</span>
-<span class="normal">587</span>
-<span class="normal">588</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">586</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">()</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -7529,6 +7508,11 @@ be applied to the projections.</p>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Simulate tomographic images using a tilt series.</span>
 
+<span class="sd">    The tilt series must be projected around the y axis, as the tilt series</span>
+<span class="sd">    saved by `simulate_tilt_series` (with `light_background=False`). The tomogram</span>
+<span class="sd">    is reconstructed by direct Fourier inversion, in the same frame as the</span>
+<span class="sd">    tomogram of the simulation.</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    path : Path</span>
@@ -7547,7 +7531,8 @@ be applied to the projections.</p>
 <span class="sd">        Parameters to construct a CTF (Contrast Transfer Function) model that will</span>
 <span class="sd">        be applied to the projections.</span>
 <span class="sd">    interpolation : int</span>
-<span class="sd">        Interpolation method used during the simulation.</span>
+<span class="sd">        Not used, as the tomogram is reconstructed in Fourier space. Kept for the</span>
+<span class="sd">        compatibility of the scripts.</span>
 <span class="sd">    seed : int, optional</span>
 <span class="sd">        Random seed used for the Gaussian noise.</span>
 <span class="sd">    """</span>
@@ -7566,20 +7551,16 @@ be applied to the projections.</p>
             <span class="s2">"(1/3) Back-projection"</span>
         <span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
-        <span class="o">.</span><span class="n">iradon</span><span class="p">(</span>
-            <span class="n">degrees</span><span class="p">,</span>
-            <span class="n">central_axis</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span>
-            <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">),</span>
-            <span class="n">order</span><span class="o">=</span><span class="n">interpolation</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span>
+    <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
+        <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">convolve</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">imax</span> <span class="o">*</span> <span class="n">nsr</span><span class="p">,</span> <span class="n">rng</span><span class="p">)),</span>
+        <span class="n">degrees</span><span class="p">,</span>
+        <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
+        <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">yield</span> <span class="p">(</span>
-        <span class="n">_on_iradon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span>
-            <span class="s2">"(2/3) Reading tomogram"</span>
-        <span class="p">)</span>
+        <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"N/S = </span><span class="si">{</span><span class="n">nsr</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(2/3) Reading tomogram"</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
     <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
@@ -7705,7 +7686,13 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">800</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">794</span>
+<span class="normal">795</span>
+<span class="normal">796</span>
+<span class="normal">797</span>
+<span class="normal">798</span>
+<span class="normal">799</span>
+<span class="normal">800</span>
 <span class="normal">801</span>
 <span class="normal">802</span>
 <span class="normal">803</span>
@@ -7729,13 +7716,7 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">821</span>
 <span class="normal">822</span>
 <span class="normal">823</span>
-<span class="normal">824</span>
-<span class="normal">825</span>
-<span class="normal">826</span>
-<span class="normal">827</span>
-<span class="normal">828</span>
-<span class="normal">829</span>
-<span class="normal">830</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"twist.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">824</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"twist.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">twist</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
