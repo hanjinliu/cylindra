@@ -152,8 +152,11 @@ This method is composed of following steps:
    correction is usually performed on the tilt series images. You can simulate this step
    by setting the `correct` parameter.
 5. **Back-projection**: The tilt series images are back-projected to generate a
-   tomogram. The height of the tomogram is automatically determined by the molecule
-   coordinates and the size of the input densities.
+   tomogram by direct Fourier inversion (`acryo.projection.reconstruct_tomogram`),
+   which is also used by
+   [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series].
+   The simulated tomogram has the same shape as the current tomogram and the molecules
+   are at the same coordinates.
 6. **Save as image files**: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a [project](project_io.md).
 

@@ -1258,6 +1258,41 @@ def test_simulate_tomogram(ui: CylindraMainWidget, tmpdir):
 
 
 @pytest_group("simulate", maxfail=1)
+def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
+    """The simulated tomogram is in the frame of the simulation, for even sizes."""
+    from acryo import TomogramSimulator, pipe
+    from skimage.registration import phase_cross_correlation
+
+    scale = 0.5
+    template = TEST_DIR / "beta-tubulin.mrc"
+    ui.simulator.create_image_with_straight_line(25, (40, 42, 42), scale=scale)
+    ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
+    shape = tuple(ui.tomogram.shape)
+    assert shape == (80, 84, 84)
+    layer = ui.mole_layers.last()
+    simulator = TomogramSimulator(order=1, scale=scale)
+    simulator.add_molecules(layer.molecules, pipe.from_file(template))
+    truth = simulator.simulate(shape)
+    tmpdir = Path(tmpdir)
+    ui.simulator.simulate_tomogram(
+        components=[(layer.name, template)],
+        save_dir=tmpdir,
+        nsr=[0],
+        n_tilt=11,
+        interpolation=1,
+    )
+    img = ip.imread(tmpdir / "image-0.mrc")
+    assert img.shape == shape
+    sl = (slice(6, 74), slice(6, 78), slice(6, 78))
+    shift, *_ = phase_cross_correlation(
+        truth[sl], np.asarray(img)[sl], upsample_factor=20
+    )
+    # back projection around the voxel `n // 2` is shifted by half a voxel
+    assert_allclose(shift, 0.0, atol=0.15)
+    ui.simulator.close()
+
+
+@pytest_group("simulate", maxfail=1)
 def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     ui.simulator.create_image_with_straight_line(
         25, (40, 42, 42), scale=0.5, yxrotation=10
