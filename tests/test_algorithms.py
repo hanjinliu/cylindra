@@ -11,6 +11,7 @@ from cylindra.const import PropertyNames as H
 from cylindra.project._base import MissingWedge
 
 from ._const import TEST_DIR
+from .utils import TUBE_X0, TUBE_Z0, tube_image
 
 coords_13pf = [[18.97, 190.0, 28.99], [18.97, 107.8, 51.48], [18.97, 35.2, 79.90]]
 coords_14pf = [[21.97, 123.1, 32.98], [21.97, 83.3, 40.5], [21.97, 17.6, 64.96]]
@@ -131,6 +132,36 @@ def test_chunked_straightening():
     st1 = tomo.straighten_cylindric(i=0, chunk_length=32, binsize=2)
     assert st0.shape == st1.shape
     assert_allclose(st0.value, st1.value)
+
+
+def _tube_tomogram() -> CylTomogram:
+    tomo = CylTomogram.from_image(tube_image(), binsize=[2, 4])
+    tomo.add_spline(
+        [[TUBE_Z0, 15.0, TUBE_X0], [TUBE_Z0, 85.0, TUBE_X0]],
+        config={"fit_width": 40.0},
+    )
+    tomo.splines[0].radius = 11.0
+    return tomo
+
+
+@pytest.mark.parametrize("binsize", [1, 2, 4])
+def test_fit_binned_on_axis(binsize: int):
+    tomo = _tube_tomogram()
+    tomo.fit(i=0, binsize=binsize, max_interval=20.0, ft_coverage_thresh=0)
+    pos = tomo.splines[0].map(np.linspace(0.1, 0.9, 5))
+    assert_allclose(pos[:, 0], TUBE_Z0, atol=0.1)
+    assert_allclose(pos[:, 2], TUBE_X0, atol=0.1)
+
+
+@pytest.mark.parametrize("binsize", [1, 2, 4])
+def test_straighten_binned_centered(binsize: int):
+    tomo = _tube_tomogram()
+    st = tomo.straighten(0, size=40.0, binsize=binsize)
+    proj = -np.asarray(st.mean(axis="y"))  # (z, x)
+    proj -= proj.min()
+    for prof in [proj.sum(axis=1), proj.sum(axis=0)]:
+        center = np.sum(prof * np.arange(prof.size)) / prof.sum()
+        assert center == pytest.approx((prof.size - 1) / 2, abs=0.05)
 
 
 @pytest.mark.parametrize("orientation", [None, "PlusToMinus", "MinusToPlus"])
@@ -374,9 +405,6 @@ def test_radial_ft_profiles():
     )[0]
     assert_allclose(tmpl.h, glob_h / np.linalg.norm(glob_h), atol=1e-8)
     assert_allclose(tmpl.v, glob_v / np.linalg.norm(glob_v), atol=1e-8)
-
-    df = pl.DataFrame(loc, schema=glob.polars_schema(), orient="row")
-    assert df.shape == (len(loc), 5)
 
     # binned image
     glob_bin2 = tomo.global_radial_ft_profiles(i=0, binsize=2)

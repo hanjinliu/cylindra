@@ -37,11 +37,11 @@ class SplineClipper(ChildWidget):
         return self.canvas[1, 1]
 
     def __init__(self):
-        self._spline: "CylSpline | None" = None  # the spline object to be shown
-        self._original_spline: "CylSpline | None" = None
+        self._spline: CylSpline | None = None  # the spline object to be shown
+        self._original_spline: CylSpline | None = None
         self._clip_at_start = True
         self._current_lims: tuple[float, float] = (0.0, 1.0)
-        self._subtomograms: "ip.ImgArray | None" = None
+        self._subtomograms: ip.ImgArray | None = None
 
     def __post_init__(self):
         self.canvas[1, 0].lock_contrast_limits = True
@@ -129,8 +129,9 @@ class SplineClipper(ChildWidget):
         length_px = tomo.nm2pixel(spl.config.fit_depth, binsize=binsize)
         width_px = tomo.nm2pixel(spl.config.fit_width, binsize=binsize)
 
-        # sample subtomogram at the edge
-        mole = spl.anchors_to_molecules([0.0, 1.0])
+        # sample subtomogram at the edge (in the coordinates of the displayed image)
+        tr = parent._reserved_layers.translate
+        mole = spl.anchors_to_molecules([0.0, 1.0]).translate([-tr, -tr, -tr])
         index = 0 if self._clip_at_start else mole.count() - 1
         coords = mole.subset(index).local_coordinates(
             shape=(width_px, length_px, width_px),

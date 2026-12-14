@@ -215,7 +215,9 @@ class CylTomogram(Tomogram):
         LOGGER.info(f"Running: {self.__class__.__name__}.fit, i={i}")
         spl = self.splines[i]
         anc = spl.prep_anchor_positions(max_interval=max_interval)
-        subtomograms, interval, scale = self._prep_fit_spline(spl, anc, binsize)
+        subtomograms, center_px, interval, scale = self._prep_fit_spline(
+            spl, anc, binsize
+        )
 
         with set_gpu():
             subtomograms = _misc.soft_mask_edges(
@@ -290,9 +292,9 @@ class CylTomogram(Tomogram):
                     _log_layer_line(blind, corrs >= _misc.LAYER_LINE_MIN_CORR)
 
         # Update spline coordinates.
-        # Because centers of subtomogram are on lattice points of pixel coordinate,
-        # coordinates that will be shifted should be converted to integers.
-        coords_px = self.nm2pixel(spl.map(anc), binsize=binsize).astype(np.float32)
+        # The shifts are measured from the centers of the subtomograms, which are the
+        # (integer) pixel positions used for cropping, so they must be the origin here.
+        coords_px = center_px.astype(np.float32)
         coords_px_new = _misc.shift_coords(coords_px, shifts, refined_tilt_rad)
         coords = coords_px_new * scale + self.multiscale_translation(binsize)
 
@@ -1138,7 +1140,7 @@ class CylTomogram(Tomogram):
         img_st = self.straighten(i, size=(width, width), binsize=binsize)
         if mask_cylinder:
             _factory = CylindricalMaskFactory()
-            _scale = img_st.scale.x * binsize
+            _scale = img_st.scale.x  # scale of the binned image
             _factory.set_shape(img_st.shape)
             mask = _factory.create_mask(rmin / _scale, rmax / _scale)
             img_st *= mask
@@ -1192,17 +1194,20 @@ class CylTomogram(Tomogram):
         num_points = ceilint(spl.length() / sample_every)
         points = np.arange(1, num_points + 1) / (num_points + 1)
 
+        spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
         polar_imgs: list[ip.ImgArray] = []
         for point in points:
-            coords = spl.local_cylindrical(r_range, depth, point, scale=current_scale)
-            polar = get_polar_image(imgb, coords, spl.radius, order=1)
+            coords = spl_trans.local_cylindrical(
+                r_range, depth, point, scale=current_scale
+            )
+            polar = get_polar_image(imgb, coords, spl_trans.radius, order=1)
             polar_imgs.append(polar)
         LOGGER.info(f" >> Using {num_points} segments ({depth:.1f} nm).")
         clkwise = is_clockwise(
             cfg,
             sum(polar_imgs) / len(polar_imgs),
             mask_freq=mask_freq,
-            npf=spl.props.get_glob(H.npf, None),
+            npf=spl_trans.props.get_glob(H.npf, None),
         )
         return clkwise
 
@@ -1331,7 +1336,8 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         input_img = self._get_multiscale_or_original(binsize)
         chunk_length = _misc.normalize_chunk_length(input_img, chunk_length)
-        return _straighten.straighten(input_img, spl, range_, size)
+        spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
+        return _straighten.straighten(input_img, spl_trans, range_, size, chunk_length)
 
     @_misc.batch_process
     def straighten_cylindric(
@@ -1368,9 +1374,10 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         input_img = self._get_multiscale_or_original(binsize)
         chunk_length = _misc.normalize_chunk_length(input_img, chunk_length)
-        if binsize > 1:
-            spl = spl.translate([-self.multiscale_translation(binsize)] * 3)
-        return _straighten.straighten_cylindric(input_img, spl, range_, radii)
+        spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
+        return _straighten.straighten_cylindric(
+            input_img, spl_trans, range_, radii, chunk_length
+        )
 
     @_misc.batch_process
     def map_centers(
@@ -1632,6 +1639,11 @@ class CylTomogram(Tomogram):
         return mole
 
     def _prep_fit_spline(self, spl: CylSpline, anc: NDArray[np.float32], binsize: int):
+        """Crop subtomograms for spline fitting.
+
+        Returns the subtomograms, their centers in pixels of the binned image, the
+        interval of the anchors and the scale of the binned image.
+        """
         npoints = anc.size
         interval = spl.length() / (npoints - 1)
         depth_px = self.nm2pixel(spl.config.fit_depth, binsize=binsize)
@@ -1639,10 +1651,7 @@ class CylTomogram(Tomogram):
 
         # If subtomogram region is rotated by 45 degree, its XY-width will be
         # (length + width) / sqrt(2)
-        if binsize > 1:
-            centers = spl.map(anc) - self.multiscale_translation(binsize)
-        else:
-            centers = spl.map(anc)
+        centers = spl.map(anc) - self.multiscale_translation(binsize)
         center_px = self.nm2pixel(centers, binsize=binsize)
         # Sizes must be odd so that the subtomogram centers are exactly at the
         # (integer) anchor positions. Even sizes shift each center by +/-0.5 pixel.
@@ -1654,7 +1663,7 @@ class CylTomogram(Tomogram):
         subtomograms = crop_tomograms(input_img, center_px, size_px)
         subtomograms[:] -= subtomograms.mean()
         scale = self.scale * binsize
-        return subtomograms, interval, scale
+        return subtomograms, center_px, interval, scale
 
 
 def _log_layer_line(blind: NDArray[np.bool_], ok: NDArray[np.bool_]):
