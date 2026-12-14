@@ -115,23 +115,24 @@ def test_chunked_straightening():
     tomo.make_anchors(n=3)
     tomo.measure_radius()
 
+    # chunks are interpolated separately, so they may differ by float32 rounding
     st0 = tomo.straighten(i=0, chunk_length=200)
     st1 = tomo.straighten(i=0, chunk_length=32)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
     st0 = tomo.straighten_cylindric(i=0, chunk_length=200)
     st1 = tomo.straighten_cylindric(i=0, chunk_length=32)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
 
     st0 = tomo.straighten(i=0, chunk_length=200, binsize=2)
     st1 = tomo.straighten(i=0, chunk_length=32, binsize=2)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
     st0 = tomo.straighten_cylindric(i=0, chunk_length=200, binsize=2)
     st1 = tomo.straighten_cylindric(i=0, chunk_length=32, binsize=2)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
 
 
 def _tube_tomogram() -> CylTomogram:
