@@ -7,7 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage as ndi
 
-from cylindra.utils import ceilint, centroid, floorint
+from cylindra.utils import ceilint, floorint
 
 
 def int_translate(img: ip.ImgArray, shift: int, axis: str = "a") -> ip.ImgArray:
@@ -309,17 +309,55 @@ def _find_peak_once(
     return peak, value
 
 
-def find_centroid_peak(prof: NDArray[np.float32], inner: float, outer: float) -> float:
-    imax = np.nanargmax(prof)
-    imax_sub = -1.0
-    count = 0
-    while abs(imax - imax_sub) > 1e-2:
-        if imax_sub > 0:
-            imax = imax_sub
-        imax_sub = centroid(prof, ceilint(imax - inner), int(imax + outer) + 1)
-        count += 1
-        if count > 100:
-            break
-        if imax_sub != imax_sub:
+def find_centroid_peak(
+    prof: NDArray[np.float32],
+    inner: float,
+    outer: float,
+    upsample: int = 32,
+) -> float:
+    """Find the peak of a 1D profile at subpixel precision by windowed centroid.
+
+    Starting from the maximum, the centroid of the profile in the window
+    ``[c - inner, c + outer]`` around the current estimate ``c`` is computed
+    repeatedly until it converges. The minimum in the window is subtracted
+    before taking the centroid.
+
+    The profile is interpolated by cubic spline and integrated over the window,
+    so that the window edges move continuously with ``c``. A window made of whole
+    samples makes the result depend on where the peak falls on the sampling grid
+    (up to ~0.1 px when the window is only a few samples wide).
+
+    Parameters
+    ----------
+    prof : (N,) array
+        The 1D profile.
+    inner, outer : float
+        Width of the window below and above the peak, in samples.
+    upsample : int, default 32
+        Number of integration points per sample.
+
+    Returns
+    -------
+    float
+        The peak position in samples.
+    """
+    prof = np.asarray(prof, dtype=np.float64)
+    if not np.all(np.isfinite(prof)):
+        raise ValueError("Profile contains non-finite values.")
+    nmax = prof.size - 1
+    coef = ndi.spline_filter1d(prof, order=3, mode="mirror")
+    c = float(np.argmax(prof))
+    for count in range(1, 101):
+        xmin, xmax = max(c - inner, 0.0), min(c + outer, nmax)
+        x = np.linspace(xmin, xmax, ceilint((xmax - xmin) * upsample) + 1)
+        y = ndi.map_coordinates(coef, [x], order=3, mode="mirror", prefilter=False)
+        y -= y.min()
+        y[0] /= 2  # trapezoidal rule
+        y[-1] /= 2
+        c_new = float(np.sum(x * y) / np.sum(y))
+        if not np.isfinite(c_new):
             raise ValueError(f"Centroid encountered NaN in the {count}-th trial.")
-    return imax_sub
+        if abs(c_new - c) < 1e-4:
+            break
+        c = c_new
+    return c_new
