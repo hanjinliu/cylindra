@@ -198,6 +198,27 @@ curved when it's viewed in the Cartesian coordinate system.
     Profile $w(r)$ can be calculated from the global CFT. Since the filter is made from
     the same spline, this method may not be optimal for very heterogeneous structures.
 
+??? example "Use your own radial templates"
+
+    From the Python API, a `RadialTemplates` object can be passed instead of
+    `"global"`, for example to use templates averaged over many splines or made from
+    another tomogram. The radii of templates are offsets from the spline radius, so a
+    template is placed at the radius of each anchor, and templates of 13- and
+    14-protofilament microtubules can be compared at the same position of the wall.
+
+    ```python
+    from cylindra.components import RadialTemplates
+
+    tomo = ui.tomogram
+    prof = tomo.global_radial_ft_profiles(i=0)  # radial profiles of the h and v peaks
+    tmpl = RadialTemplates.from_profiles(prof)
+    tomo.local_cft_params(i=1, radial_templates=tmpl)
+    ```
+
+    Templates depend on the direction of the spline. If the target spline has the
+    opposite direction, use `tmpl.invert()`. Radii not covered by the templates are
+    ignored, so the templates should cover the whole radial range of the analysis.
+
 !!! important
 
     Double-check that the tomogram is dark-background and the spline configuration is

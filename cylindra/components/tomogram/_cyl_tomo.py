@@ -646,7 +646,7 @@ class CylTomogram(Tomogram):
         update: bool = True,
         update_glob: bool = False,
         npf_prior_mean_sd: tuple[float, float] | None = None,
-        radial_templates: Literal["global"] | None = None,
+        radial_templates: Literal["global"] | RadialTemplates | None = None,
     ) -> pl.DataFrame:
         """Calculate local lattice parameters from cylindrical Fourier space.
 
@@ -676,9 +676,12 @@ class CylTomogram(Tomogram):
             properties (see `mean_lattice_params`).
         npf_prior_mean_sd: tuple[float, float], optional
             Prior mean and standard deviation for the number of protofilaments (npf).
-        radial_templates : "global" or None, default None
+        radial_templates : "global", RadialTemplates or None, default None
             Radial templates (array of complex numbers) for coherent projection along
             the radial direction in the two peaks.
+            * "global": make leave-one-out templates from the whole spline.
+            * RadialTemplates object: use the given radial templates for all anchors.
+            * None: do not use any radial templates.
 
         Returns
         -------
@@ -695,9 +698,14 @@ class CylTomogram(Tomogram):
         spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
         analyzer = LatticeAnalyzer(spl.config)
         r_ranges = [spl.radius_range(r0) for r0 in radii]
-        if radial_templates == "global":
+        if isinstance(radial_templates, RadialTemplates):
+            templates = _place_radial_templates(
+                [radial_templates] * len(radii), radii, r_ranges, _scale
+            )
+        elif radial_templates == "global":
             templates = _prep_radial_templates(
                 spl_trans,
+                radii,
                 r_ranges,
                 depth,
                 input_img,
@@ -708,8 +716,8 @@ class CylTomogram(Tomogram):
             templates = [None] * len(r_ranges)
         else:
             raise ValueError(
-                f"Invalid value for radial_templates: {radial_templates}. "
-                "Expected 'global' or None."
+                f"Invalid value for radial_templates: {radial_templates!r}. "
+                "Expected 'global', a RadialTemplates object or None."
             )
         for anc, (rmin, rmax), tmpl in zip(
             spl_trans.anchors, r_ranges, templates, strict=True
@@ -758,7 +766,8 @@ class CylTomogram(Tomogram):
         For each subtomogram, the h peak (protofilament number, axial frequency ~0)
         and the v peak (start number, axial frequency 1/pitch) are detected in the
         same way as `local_cft_params`. The Fourier coefficients of the polar image at
-        each peak are calculated for each radius.
+        each peak are calculated for each radius. Radii of the profiles are relative to
+        the radius used for each anchor.
 
         Parameters
         ----------
@@ -803,6 +812,7 @@ class CylTomogram(Tomogram):
                     rc,
                     nsamples=nsamples,
                     npf_prior_mean_sd=npf_prior_mean_sd,
+                    r0=r0,
                 )
             )
 
@@ -817,7 +827,10 @@ class CylTomogram(Tomogram):
         nsamples: int = 8,
         npf_prior_mean_sd: tuple[float, float] | None = None,
     ) -> RadialFTProfiles:
-        """Calculate global radial Fourier transform profiles."""
+        """Calculate global radial Fourier transform profiles.
+
+        Radii of the profiles are relative to the global radius of the spline.
+        """
         LOGGER.info(
             f"Running: {self.__class__.__name__}.global_radial_ft_profiles, i={i}"
         )
@@ -826,7 +839,11 @@ class CylTomogram(Tomogram):
         rc = (rmin + rmax) / 2
         img_st = self.straighten_cylindric(i, radii=(rmin, rmax), binsize=binsize)
         return LatticeAnalyzer(spl.config).estimate_r_profiles_polar(
-            img_st, rc, nsamples=nsamples, npf_prior_mean_sd=npf_prior_mean_sd
+            img_st,
+            rc,
+            nsamples=nsamples,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+            r0=spl.radius,
         )
 
     @_misc.batch_process
@@ -1710,6 +1727,7 @@ def _peak_power(cfg: SplineConfig, img_st: ip.ImgArray, nsamples: int) -> float:
 
 def _prep_radial_templates(
     spl: CylSpline,
+    radii: list[nm],
     r_ranges: list[tuple[nm, nm]],
     depth: nm,
     input_img: ip.ImgArray | ip.LazyImgArray,
@@ -1718,16 +1736,25 @@ def _prep_radial_templates(
 ) -> list[RadialTemplates | None]:
     """Leave-one-out radial templates of the h and v peaks for each anchor.
 
-    `spl` must already be translated for the multi-scale image.
+    `spl` must already be translated for the multi-scale image. The templates are made
+    relative to the mean of `radii` and placed at the radius of each anchor.
     """
     _scale = input_img.scale.x
     rmin_all = min(r[0] for r in r_ranges)
     rmax_all = max(r[1] for r in r_ranges)
+    r_ref = float(np.mean(radii))
     if spl.radius is None:
         spl = spl.copy()
-        spl.radius = (rmin_all + rmax_all) / 2
+        spl.radius = r_ref
+    # The radial samples of an anchor may be up to half a pixel outside the samples of
+    # the whole range. One more sample on each side is added so that the templates
+    # cover all of them. The peaks are still detected in the original range.
+    margin = 1 if rmin_all > _scale else 0
     img_st = _straighten.straighten_cylindric(
-        input_img, spl, (0.0, 1.0), (rmin_all, rmax_all)
+        input_img,
+        spl,
+        (0.0, 1.0),
+        (rmin_all - margin * _scale, rmax_all + margin * _scale),
     )
     dist = spl.distances()
     exclude = [(d - depth / 2, d + depth / 2) for d in dist]
@@ -1737,14 +1764,33 @@ def _prep_radial_templates(
         exclude,
         nsamples=nsamples,
         npf_prior_mean_sd=npf_prior_mean_sd,
+        r0=r_ref,
+        margin=margin,
     )
-    radii_all = radial_grid(rmin_all, rmax_all, _scale)
+    return _place_radial_templates(templates, radii, r_ranges, _scale)
+
+
+def _place_radial_templates(
+    templates: list[RadialTemplates | None],
+    radii: list[nm],
+    r_ranges: list[tuple[nm, nm]],
+    scale: nm,
+) -> list[RadialTemplates | None]:
+    """Resample the templates at the radial samples of each anchor."""
     out = list[RadialTemplates | None]()
-    for tmpl, (rmin, rmax) in zip(templates, r_ranges, strict=True):
+    for tmpl, r0, (rmin, rmax) in zip(templates, radii, r_ranges, strict=True):
         if tmpl is None:
             out.append(None)
-        else:
-            out.append(tmpl.resample(radii_all, radial_grid(rmin, rmax, _scale)))
+            continue
+        placed = tmpl.resample(radial_grid(rmin, rmax, scale) - r0)
+        for w in [placed.h, placed.v]:
+            if w is not None and not np.any(w):
+                raise ValueError(
+                    f"Radial template (dr = {tmpl.dr[0]:.2f} to {tmpl.dr[-1]:.2f} nm) "
+                    f"does not overlap the radial range ({rmin:.2f}, {rmax:.2f}) nm "
+                    f"of the anchor with radius {r0:.2f} nm."
+                )
+        out.append(placed)
     return out
 
 
