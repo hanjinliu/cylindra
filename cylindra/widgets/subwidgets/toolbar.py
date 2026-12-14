@@ -46,7 +46,10 @@ class CylindraToolbar(ChildWidget):
             raise IndexError("Auto picking needs at least two points.")
         imgb = main._reserved_layers.image_data
         scale = imgb.scale.x
-        next_point = picker.iter_pick(imgb, points[-1], points[-2]).next()
+        # the picker works in the coordinates of the displayed (binned) image
+        tr = main._reserved_layers.translate
+        next_point = picker.iter_pick(imgb, points[-1] - tr, points[-2] - tr).next()
+        next_point = next_point + tr
         main._reserved_layers.work.add(next_point)
         change_viewer_focus(main.parent_viewer, next_point / scale, scale)
 

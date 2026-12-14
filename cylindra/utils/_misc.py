@@ -377,6 +377,14 @@ def _delayed_map_coordinates(
     return ip.asarray(out, like=like)
 
 
+# Extra margin (pixels) of the cropped image for the spline prefilter. The prefilter is a
+# recursive filter over the whole cropped array, so the values near the crop boundary
+# are affected by the boundary condition (by 0.268 ** n at n pixels away for order 3).
+# Without enough margin, the result depends on how the coordinates are cropped, such as
+# the chunk length of straightening.
+_PREFILTER_MARGIN = 8
+
+
 def map_coordinates_task(
     input: ip.ImgArray | ip.LazyImgArray,
     coordinates: np.ndarray,
@@ -387,10 +395,13 @@ def map_coordinates_task(
 ) -> Delayed[ip.ImgArray]:
     coordinates = coordinates.copy()
     shape = input.shape
+    if prefilter is None:
+        prefilter = order > 1
+    margin = order + _PREFILTER_MARGIN if prefilter else order
     sl: list[slice] = []
     for i in range(input.ndim):
-        imin = int(np.min(coordinates[i])) - order
-        imax = ceilint(np.max(coordinates[i])) + order + 1
+        imin = int(np.min(coordinates[i])) - margin
+        imax = ceilint(np.max(coordinates[i])) + margin + 1
         _sl, _pad = make_slice_and_pad(imin, imax, shape[i])
         sl.append(_sl)
         coordinates[i] -= _sl.start

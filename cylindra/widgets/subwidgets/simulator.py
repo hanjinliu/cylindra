@@ -969,7 +969,6 @@ def _on_radon_finished(
             axes[i].set_axis_off()
         plt.tight_layout()
         plt.show()
-    return None
 
 
 @thread_worker.callback
@@ -981,7 +980,6 @@ def _on_back_projection_finished(rec: ip.ImgArray, title: str):
         plt.title(title)
         plt.tight_layout()
         plt.show()
-    return None
 
 
 def _simulated_tilt_series(

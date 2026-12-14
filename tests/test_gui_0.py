@@ -32,7 +32,7 @@ from cylindra.widgets.subwidgets.measure import (
 )
 
 from ._const import PROJECT_DIR_13PF, PROJECT_DIR_14PF, TEST_DIR
-from .utils import ExceptionGroupManager, pytest_group
+from .utils import TUBE_X0, TUBE_Z0, ExceptionGroupManager, pytest_group, tube_image
 
 coords_13pf = [[18.97, 190.0, 28.99], [18.97, 107.8, 51.48]]
 coords_14pf = [[21.97, 123.1, 32.98], [21.97, 83.3, 40.5]]
@@ -1714,6 +1714,45 @@ def test_lattice_structure_of_curved_microtubule(ui: CylindraMainWidget):
     )
     assert _get_mean("spacing") == pytest.approx(4.1, abs=3e-3)
     assert _get_mean("twist") == pytest.approx(-0.25, abs=1e-4)
+
+
+def test_tools_on_binned_reference(ui: CylindraMainWidget, tmpdir):
+    # Tools that sample the displayed (binned) image must subtract its translation
+    # from the world coordinates.
+    path = Path(tmpdir) / "tube.tif"
+    tube_image().imsave(path)
+    ui.open_image(path, scale=0.5, tilt_range=(-60, 60), bin_size=[1, 2], filter=None)
+    assert ui._reserved_layers.translate == pytest.approx(0.25)
+
+    # auto picker
+    ui._reserved_layers.work.add([TUBE_Z0, 20.0, TUBE_X0])
+    ui._reserved_layers.work.add([TUBE_Z0, 40.0, TUBE_X0])
+    ui.Toolbar.Adjust.interval = 20.0
+    ui.Toolbar.pick_next()
+    picked = ui._reserved_layers.work.data[-1]
+    assert_allclose(picked[[0, 2]], [TUBE_Z0, TUBE_X0], atol=0.05)
+    ui._reserved_layers.work.data = []
+
+    # manual spline fitter
+    ui.register_path(coords=[[TUBE_Z0, 15.0, TUBE_X0], [TUBE_Z0, 85.0, TUBE_X0]])
+    ui.SplinesMenu.Fitting.fit_splines_manually()
+    ui.spline_fitter.auto_center()
+    assert_allclose(ui.spline_fitter.shifts[0][0], 0.0, atol=0.05)
+
+    # manual picker
+    with thread_worker.blocking_mode():
+        picker = ui.manual_picker
+        picker.refresh_widget_state()
+        picker.controller.spline_id = 0
+        picker.controller.pos.value = 35.0
+        for bsize in [0, 2]:  # 0 means the displayed image
+            picker.params.binsize = bsize
+            img, _ = picker._calc_image_slice()
+            arr = -np.asarray(img)
+            arr -= arr.min()
+            for prof in [arr.sum(axis=1), arr.sum(axis=0)]:
+                center = np.sum(prof * np.arange(prof.size)) / prof.sum()
+                assert center == pytest.approx((prof.size - 1) / 2, abs=0.05)
 
 
 def test_spline_fitter(ui: CylindraMainWidget):

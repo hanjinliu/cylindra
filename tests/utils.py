@@ -2,6 +2,8 @@ from contextlib import contextmanager
 from functools import wraps
 from typing import Any
 
+import impy as ip
+import numpy as np
 import pytest
 
 
@@ -73,3 +75,19 @@ class ExceptionGroupManager:
             lines = "\n\t".join(f"({desc!r}) {exc}" for exc, desc in self._list)
             ori_exc = self._list[-1][0]
             raise RuntimeError(f"{self.nfail} test failed:\n\t{lines}") from ori_exc
+
+
+# Axis (nm) of the synthetic tube along y. TUBE_Z0 / 1.0 nm (the pixel size at bin 2)
+# has a fraction of 0.6, which is rounded differently with and without the multi-scale
+# translation of the binned image.
+TUBE_Z0, TUBE_X0 = 24.6, 30.2
+
+
+def tube_image(scale: float = 0.5) -> ip.ImgArray:
+    """Image of a hollow tube along y whose axis is at (TUBE_Z0, TUBE_X0) nm."""
+    shape = (112, 200, 112)
+    z = np.arange(shape[0])[:, np.newaxis, np.newaxis] * scale
+    x = np.arange(shape[2])[np.newaxis, np.newaxis, :] * scale
+    dist = np.hypot(z - TUBE_Z0, x - TUBE_X0)
+    vol = np.broadcast_to(-np.exp(-(((dist - 11.0) / 1.5) ** 2)), shape)
+    return ip.asarray(vol.astype(np.float32), axes="zyx").set_scale(zyx=scale)

@@ -150,6 +150,16 @@ class ReservedLayers:
         """Scale of the reserved image layer."""
         return self.image.scale[-1]
 
+    @property
+    def translate(self) -> float:
+        """Translation (nm) of the reserved image layer.
+
+        The voxel `i` of `image_data` is at `i * scale + translate` nm in the world
+        coordinates, so this value must be subtracted from the world coordinates (such
+        as the positions of splines) before sampling `image_data`.
+        """
+        return self.image.translate[-1]
+
     def select_spline(self, i: int, default: int):
         """Set the i-th spline the current selected spline."""
         features = self.prof.features

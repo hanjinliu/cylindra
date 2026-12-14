@@ -103,15 +103,10 @@ class Spline3DInteractor(ChildWidget):
 
     def _select_spline(self, near_point: np.ndarray, far_point: np.ndarray):
         main = self._get_main()
-        scale = main._reserved_layers.image.scale
+        near_nm, far_nm = _data_to_world(main, near_point, far_point)
 
         for idx, spl in main.splines.enumerate():
-            p_spl, d0 = _closest_points(
-                spl,
-                near_point * scale,
-                far_point * scale,
-                interval=self.interval,
-            )
+            p_spl, d0 = _closest_points(spl, near_nm, far_nm, interval=self.interval)
             if d0 <= self.pick_max_distance:
                 main.SplineControl.num = idx
                 if spl.has_anchors:
@@ -124,15 +119,10 @@ class Spline3DInteractor(ChildWidget):
 
     def _add_point_on_spline(self, near_point: np.ndarray, far_point: np.ndarray):
         main = self._get_main()
-        scale = main._reserved_layers.image.scale
+        near_nm, far_nm = _data_to_world(main, near_point, far_point)
 
         for _, spl in self._iter_splines():
-            p_spl, d0 = _closest_points(
-                spl,
-                near_point * scale,
-                far_point * scale,
-                interval=self.interval,
-            )
+            p_spl, d0 = _closest_points(spl, near_nm, far_nm, interval=self.interval)
             if d0 <= self.pick_max_distance:
                 main._reserved_layers.work.add(p_spl)
                 size = main._reserved_layers.work.size
@@ -241,6 +231,13 @@ class Spline3DInteractor(ChildWidget):
             raise ValueError("No nearest spline found.")
         us = np.sort(dist.spl_coords[min_idx])
         return _idx, [float(y) for y in spl.distances(us).round(3)]
+
+
+def _data_to_world(main, *points: np.ndarray) -> list[np.ndarray]:
+    """Convert data coordinates of the reserved image layer into world coordinates."""
+    layer = main._reserved_layers.image
+    scale, translate = np.asarray(layer.scale), np.asarray(layer.translate)
+    return [np.asarray(p) * scale + translate for p in points]
 
 
 def _closest_points(

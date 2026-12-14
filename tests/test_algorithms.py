@@ -5,12 +5,13 @@ import pytest
 from matplotlib import pyplot as plt
 from numpy.testing import assert_allclose, assert_array_equal
 
-from cylindra.components import CylSpline, CylTomogram
+from cylindra.components import CylSpline, CylTomogram, RadialTemplates
 from cylindra.components.visualize import flat_view
 from cylindra.const import PropertyNames as H
 from cylindra.project._base import MissingWedge
 
 from ._const import TEST_DIR
+from .utils import TUBE_X0, TUBE_Z0, tube_image
 
 coords_13pf = [[18.97, 190.0, 28.99], [18.97, 107.8, 51.48], [18.97, 35.2, 79.90]]
 coords_14pf = [[21.97, 123.1, 32.98], [21.97, 83.3, 40.5], [21.97, 17.6, 64.96]]
@@ -114,23 +115,54 @@ def test_chunked_straightening():
     tomo.make_anchors(n=3)
     tomo.measure_radius()
 
+    # chunks are interpolated separately, so they may differ by float32 rounding
     st0 = tomo.straighten(i=0, chunk_length=200)
     st1 = tomo.straighten(i=0, chunk_length=32)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
     st0 = tomo.straighten_cylindric(i=0, chunk_length=200)
     st1 = tomo.straighten_cylindric(i=0, chunk_length=32)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
 
     st0 = tomo.straighten(i=0, chunk_length=200, binsize=2)
     st1 = tomo.straighten(i=0, chunk_length=32, binsize=2)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
     st0 = tomo.straighten_cylindric(i=0, chunk_length=200, binsize=2)
     st1 = tomo.straighten_cylindric(i=0, chunk_length=32, binsize=2)
     assert st0.shape == st1.shape
-    assert_allclose(st0.value, st1.value)
+    assert_allclose(st0.value, st1.value, rtol=1e-6)
+
+
+def _tube_tomogram() -> CylTomogram:
+    tomo = CylTomogram.from_image(tube_image(), binsize=[2, 4])
+    tomo.add_spline(
+        [[TUBE_Z0, 15.0, TUBE_X0], [TUBE_Z0, 85.0, TUBE_X0]],
+        config={"fit_width": 40.0},
+    )
+    tomo.splines[0].radius = 11.0
+    return tomo
+
+
+@pytest.mark.parametrize("binsize", [1, 2, 4])
+def test_fit_binned_on_axis(binsize: int):
+    tomo = _tube_tomogram()
+    tomo.fit(i=0, binsize=binsize, max_interval=20.0, ft_coverage_thresh=0)
+    pos = tomo.splines[0].map(np.linspace(0.1, 0.9, 5))
+    assert_allclose(pos[:, 0], TUBE_Z0, atol=0.1)
+    assert_allclose(pos[:, 2], TUBE_X0, atol=0.1)
+
+
+@pytest.mark.parametrize("binsize", [1, 2, 4])
+def test_straighten_binned_centered(binsize: int):
+    tomo = _tube_tomogram()
+    st = tomo.straighten(0, size=40.0, binsize=binsize)
+    proj = -np.asarray(st.mean(axis="y"))  # (z, x)
+    proj -= proj.min()
+    for prof in [proj.sum(axis=1), proj.sum(axis=0)]:
+        center = np.sum(prof * np.arange(prof.size)) / prof.sum()
+        assert center == pytest.approx((prof.size - 1) / 2, abs=0.05)
 
 
 @pytest.mark.parametrize("orientation", [None, "PlusToMinus", "MinusToPlus"])
@@ -238,6 +270,283 @@ def test_local_cft():
     tomo.local_cft(i=0)
     tomo.local_cft(i=0, binsize=2)
     tomo.local_cps(i=0)
+
+
+def test_peak_detector_radial_weight():
+    from cylindra.components._peak import PeakDetector
+
+    rng = np.random.default_rng(0)
+    img = ip.asarray(rng.normal(size=(3, 20, 30)).astype(np.float32), axes="rya")
+    key = ip.slicer.y[2:6].a[5:9]
+    det = PeakDetector(img, nsamples=2)
+    pw_inc = det.dft(key, upsample_factor=[1, 3, 3])
+    # coherent sum with unit weight on a single radius is the power of that radius
+    for r in range(3):
+        weight = np.zeros(3, dtype=np.complex128)
+        weight[r] = 1.0
+        pw_r = PeakDetector(img[r : r + 1], nsamples=2).dft(key, [1, 3, 3])
+        assert_allclose(
+            det.dft(key, [1, 3, 3], radial_weight=weight), pw_r, rtol=1e-4, atol=1e-6
+        )
+    # incoherent sum is the sum of the radial powers
+    pw_each = [
+        det.dft(key, [1, 3, 3], radial_weight=np.eye(3)[r].astype(np.complex128))
+        for r in range(3)
+    ]
+    assert_allclose(np.sum(pw_each, axis=0), pw_inc, rtol=1e-4, atol=1e-3)
+    with pytest.raises(ValueError):
+        det.dft(key, [1, 3, 3], radial_weight=np.ones(2, dtype=np.complex128))
+
+
+def test_local_cft_radial_templates():
+    path = TEST_DIR / "13pf_MT.tif"
+    tomo = CylTomogram.imread(path)
+    tomo.add_spline(coords=coords_13pf)
+    tomo.fit()
+    tomo.measure_radius()
+    tomo.make_anchors(interval=20)
+    df0 = tomo.local_cft_params(i=0, update=False)
+    df1 = tomo.local_cft_params(i=0, update=False, radial_templates="global")
+    assert df0.columns == df1.columns
+    assert_array_equal(df1[H.npf], 13)
+    assert_array_equal(df1[H.start], 3)
+    assert_allclose(df1[H.spacing], df0[H.spacing], atol=0.02)
+    # too short to make leave-one-out templates
+    tomo.local_cft_params(i=0, update=False, radial_templates="global", depth=100)
+
+    # custom templates
+    tmpl = RadialTemplates.from_profiles(tomo.global_radial_ft_profiles(i=0))
+    df2 = tomo.local_cft_params(i=0, update=False, radial_templates=tmpl)
+    assert_array_equal(df2[H.npf], 13)
+    assert_array_equal(df2[H.start], 3)
+    assert_allclose(df2[H.spacing], df1[H.spacing], atol=0.02)
+    df3 = tomo.local_cft_params(i=0, update=False, radial_templates=tmpl.invert())
+    assert_array_equal(df3[H.npf], 13)
+    tomo.add_multiscale(2)  # templates are in nm, so they can be used at any bin
+    df4 = tomo.local_cft_params(i=0, update=False, radial_templates=tmpl, binsize=2)
+    assert_array_equal(df4[H.npf], 13)
+
+    tomo.local_radii()
+    dfl0 = tomo.local_cft_params(i=0, update=False, radius="local")
+    dfl1 = tomo.local_cft_params(i=0, radius="local", radial_templates="global")
+    assert_allclose(dfl1[H.spacing], dfl0[H.spacing], atol=0.02)
+    tomo.local_cft_params(i=0, radius="local", radial_templates=tmpl)
+    with pytest.raises(ValueError):
+        tomo.local_cft_params(i=0, update=False, radial_templates="local")
+    with pytest.raises(ValueError):  # no overlap
+        tomo.local_cft_params(
+            i=0, update=False, radial_templates=tmpl._replace(dr=tmpl.dr + 100)
+        )
+    with pytest.raises(ValueError):  # not increasing
+        tomo.local_cft_params(
+            i=0, update=False, radial_templates=tmpl._replace(dr=tmpl.dr[::-1])
+        )
+
+
+def test_global_radial_templates_cover_anchors():
+    from cylindra.components.tomogram._cyl_tomo import _prep_radial_templates
+
+    tomo = CylTomogram.imread(TEST_DIR / "13pf_MT.tif")
+    tomo.add_spline(coords=coords_13pf)
+    tomo.fit()
+    tomo.measure_radius()
+    tomo.make_anchors(interval=20)
+    spl = tomo.splines[0]
+    # radii of anchors whose radial samples are not all inside the samples of the
+    # whole range
+    radii = [10.6, 10.7, 11.3, 10.9, 10.8, 11.0, 10.65, 11.1, 10.95]
+    assert spl.anchors.size == len(radii)
+    r_ranges = [spl.radius_range(r) for r in radii]
+    img = tomo.get_multiscale_or_original(1)
+    out = _prep_radial_templates(spl, radii, r_ranges, 20.0, img)
+    for tmpl in out:
+        if tmpl is not None:
+            assert np.all(tmpl.h != 0)
+            assert np.all(tmpl.v != 0)
+
+
+def test_place_radial_templates():
+    from cylindra.components.tomogram._cyl_tomo import _place_radial_templates
+
+    dr = np.linspace(-2.5, 2.5, 6)
+    h = np.exp(1j * dr) * np.hanning(6)
+    tmpl = RadialTemplates(dr=dr, h=h, v=None)
+    # the template follows the radius of each anchor
+    ranges = [(9.0, 14.0), (10.0, 15.0)]
+    out = _place_radial_templates([tmpl, tmpl], [11.5, 12.5], ranges, scale=1.0)
+    assert out[1].v is None
+    assert_allclose(out[0].dr, [-2.0, -1.0, 0.0, 1.0, 2.0])
+    assert_allclose(out[1].dr, out[0].dr)
+    assert_allclose(out[1].h, out[0].h)
+    assert_allclose(
+        out[0].h,
+        np.interp(out[0].dr, dr, h.real) + 1j * np.interp(out[0].dr, dr, h.imag),
+    )
+    assert_allclose(tmpl.invert().h, h.conj())
+
+    # rounding errors must not put the samples at the edges outside the template
+    dr = np.linspace(-2.0, 2.0, 9)
+    h = np.exp(1j * dr) + 1.0
+    tmpl = RadialTemplates(dr=dr, h=h, v=h)
+    for eps in [1e-12, -1e-12]:
+        out = _place_radial_templates([tmpl], [11.5 + eps], [(9.0, 14.0)], scale=1.0)
+        assert_allclose(out[0].h, h[::2], rtol=0, atol=1e-9)
+        out = _place_radial_templates([tmpl], [11.5 + eps], [(9.25, 13.75)], scale=0.5)
+        assert_allclose(out[0].h, h, rtol=0, atol=1e-9)
+
+
+def _wave(amp, phase, yfreq: int, afreq: int, shape: tuple[int, int]):
+    """Plane waves of the given (y, a) frequency for each radius, axes "rya"."""
+    ny, na = shape
+    y = np.arange(ny)[np.newaxis, :, np.newaxis]
+    a = np.arange(na)[np.newaxis, np.newaxis, :]
+    amp = np.asarray(amp)[:, np.newaxis, np.newaxis]
+    phase = np.asarray(phase)[:, np.newaxis, np.newaxis]
+    return amp * np.cos(2 * np.pi * (yfreq * y / ny + afreq * a / na) + phase)
+
+
+def test_estimate_r_profiles_polar():
+    from cylindra.components._ftprops import LatticeAnalyzer
+    from cylindra.components.spline import SplineConfig
+
+    nr, ny, na = 5, 82, 69
+    rc = 11.0
+    amp_h = np.array([1.0, 2.0, 3.0, 2.0, 1.0])
+    phase_h = 0.4 * np.arange(nr) - 0.3
+    amp_v = np.array([0.5, 1.0, 2.0, 1.5, 0.5])
+    phase_v = -0.3 * np.arange(nr) - 0.4
+    # h peak at (y, a) = (0, 13); v peak at (20, -3), i.e. spacing = 82 / 20 = 4.1 nm
+    arr = (
+        _wave(amp_h, phase_h, 0, 13, (ny, na))
+        + _wave(amp_v, phase_v, 20, -3, (ny, na))
+        + 5.0
+    )
+    img = ip.asarray(arr.astype(np.float32), axes="rya").set_scale(
+        r=1.0, y=1.0, a=2 * np.pi * rc / na, unit="nm"
+    )
+    prof = LatticeAnalyzer(SplineConfig()).estimate_r_profiles_polar(
+        img, rc, nsamples=2
+    )
+    assert_allclose(prof.radius, rc + np.arange(nr) - (nr - 1) / 2)
+    assert_allclose(prof.dr, np.arange(nr) - (nr - 1) / 2)
+    prof_r0 = LatticeAnalyzer(SplineConfig()).estimate_r_profiles_polar(
+        img, rc, nsamples=2, r0=10.5
+    )
+    assert prof_r0.r0 == 10.5
+    assert_allclose(prof_r0.dr, prof.radius - 10.5)
+    assert_allclose(prof_r0.radius, prof.radius)
+    assert_allclose(prof_r0.h, prof.h)
+    # coefficient of cos(...) at its frequency is amp * ny * na / 2 * exp(i * phase)
+    norm = ny * na / 2
+    assert_allclose(prof.h_amp, amp_h * norm, rtol=1e-5)
+    assert_allclose(prof.v_amp, amp_v * norm, rtol=1e-5)
+    assert_allclose(np.exp(1j * prof.h_phase), np.exp(1j * phase_h), atol=1e-5)
+    assert_allclose(np.exp(1j * prof.v_phase), np.exp(1j * phase_v), atol=1e-5)
+    assert np.all(np.abs(prof.h_phase) <= np.pi)
+    assert np.all(np.abs(prof.v_phase) <= np.pi)
+
+
+def test_radial_ft_profiles():
+    from cylindra.components._ftprops import LatticeAnalyzer, radial_grid
+
+    def _complex(amp, phase):
+        return amp * np.exp(1j * phase)
+
+    def _similarity(p, q):
+        return abs(np.vdot(p, q)) / np.linalg.norm(p) / np.linalg.norm(q)
+
+    path = TEST_DIR / "13pf_MT.tif"
+    tomo = CylTomogram.imread(path, binsize=[1, 2])
+    tomo.add_spline(coords=coords_13pf)
+    tomo.fit()
+    tomo.measure_radius()
+    tomo.make_anchors(interval=20)
+    spl = tomo.splines[0]
+    rmin, rmax = spl.radius_range()
+    radii = radial_grid(rmin, rmax, tomo.scale)
+
+    glob = tomo.global_radial_ft_profiles(i=0)
+    loc = tomo.local_radial_ft_profiles(i=0)
+    assert len(loc) == spl.anchors.size
+    for prof in [glob, *loc]:
+        # radii are relative to the spline radius
+        assert prof.r0 == pytest.approx(spl.radius)
+        assert_allclose(prof.dr, radii - spl.radius)
+        assert_allclose(prof.radius, radii)
+        for arr in [prof.h_amp, prof.h_phase, prof.v_amp, prof.v_phase]:
+            assert arr.shape == radii.shape
+        assert np.all(prof.h_amp >= 0)
+        assert np.all(prof.v_amp >= 0)
+
+    # local profiles are the global one with noise, up to a phase factor that
+    # depends on the lattice offset
+    glob_h = _complex(glob.h_amp, glob.h_phase)
+    glob_v = _complex(glob.v_amp, glob.v_phase)
+    assert_allclose(glob.h, glob_h)
+    assert_allclose(glob.v, glob_v)
+    for prof in loc:
+        assert _similarity(glob_h, _complex(prof.h_amp, prof.h_phase)) > 0.95
+        assert _similarity(glob_v, _complex(prof.v_amp, prof.v_phase)) > 0.95
+
+    # the radial template is the normalized global profile if nothing is excluded
+    img_st = tomo.straighten_cylindric(0, radii=(rmin, rmax))
+    tmpl = LatticeAnalyzer(spl.config).estimate_radial_templates(
+        img_st, (rmin + rmax) / 2, [(-2.0, -1.0)], r0=spl.radius
+    )[0]
+    assert_allclose(tmpl.h, glob_h / np.linalg.norm(glob_h), atol=1e-8)
+    assert_allclose(tmpl.v, glob_v / np.linalg.norm(glob_v), atol=1e-8)
+    assert_allclose(tmpl.dr, glob.dr)
+    tmpl_glob = RadialTemplates.from_profiles(glob)
+    for a, b in zip(tmpl, tmpl_glob, strict=True):
+        assert_allclose(a, b, atol=1e-8)
+
+    # with a radial margin, the templates cover one more sample on each side while the
+    # peaks are detected in the original range
+    img_wide = tomo.straighten_cylindric(
+        0, radii=(rmin - tomo.scale, rmax + tomo.scale)
+    )
+    tmpl_m = LatticeAnalyzer(spl.config).estimate_radial_templates(
+        img_wide, (rmin + rmax) / 2, [(-2.0, -1.0)], r0=spl.radius, margin=1
+    )[0]
+    assert_allclose(tmpl_m.dr[1:-1], glob.dr)
+    assert _similarity(tmpl_m.h[1:-1], glob_h) > 0.9999
+    assert _similarity(tmpl_m.v[1:-1], glob_v) > 0.9999
+    with pytest.raises(ValueError):
+        LatticeAnalyzer(spl.config).estimate_radial_templates(
+            img_st, (rmin + rmax) / 2, [(-2.0, -1.0)], margin=3
+        )
+
+    # inverting the spline conjugates the profiles
+    tomo.splines[0] = spl.invert()
+    glob_inv = tomo.global_radial_ft_profiles(i=0)
+    tomo.splines[0] = spl
+    assert _similarity(glob.h.conj(), glob_inv.h) > 0.999
+    assert _similarity(glob.v.conj(), glob_inv.v) > 0.999
+
+    # binned image
+    glob_bin2 = tomo.global_radial_ft_profiles(i=0, binsize=2)
+    loc_bin2 = tomo.local_radial_ft_profiles(i=0, binsize=2)
+    assert_allclose(glob_bin2.radius, radial_grid(rmin, rmax, tomo.scale * 2))
+    for prof in loc_bin2:
+        assert_allclose(prof.radius, glob_bin2.radius)
+        assert_allclose(prof.dr, glob_bin2.dr)
+
+    # multiple splines
+    tomo.add_spline(coords=coords_13pf[:2])
+    tomo.splines[1].radius = spl.radius
+    tomo.make_anchors(i=1, n=2)
+    loc_all = tomo.local_radial_ft_profiles()
+    assert [len(profs) for profs in loc_all] == [spl.anchors.size, 2]
+    glob_all = tomo.global_radial_ft_profiles(i=[0, 1])
+    assert len(glob_all) == 2
+    assert_allclose(glob_all[0].h_amp, glob.h_amp)
+
+    # local radius
+    tomo.local_radii(i=0)
+    loc_r = tomo.local_radial_ft_profiles(i=0, radius="local")
+    for prof, r0 in zip(loc_r, spl.props.get_loc(H.radius), strict=True):
+        assert prof.r0 == pytest.approx(r0)
+        assert_allclose(prof.radius, radial_grid(*spl.radius_range(r0), tomo.scale))
 
 
 def test_global_cft():
@@ -496,12 +805,15 @@ def test_imscale():
     assert res.score_optimal > 0.99
     assert res.scale_optimal == pytest.approx(0.33 * 2 / 2.03, abs=1e-3)
 
+
 def test_multiscale():
     img_orig = ip.lazy.random.random((48, 48, 48), axes="zyx")
     img_b2 = ip.lazy.random.random((24, 24, 24), axes="zyx")
     img_b4 = ip.lazy.random.random((12, 12, 12), axes="zyx")
 
-    tomo = CylTomogram.from_multiscale([(1, img_orig), (2, img_b2), (4, img_b4)], scale=0.5)
+    tomo = CylTomogram.from_multiscale(
+        [(1, img_orig), (2, img_b2), (4, img_b4)], scale=0.5
+    )
     tomo.get_multiscale(2)
     tomo.get_multiscale(4)
     with pytest.raises(ValueError):

@@ -235,20 +235,25 @@ class ManualPicker(ChildWidget):
         )
 
     def _calc_image_slice(self) -> tuple[ip.ImgArray, "Molecules"]:
-        tomo = self._get_main().tomogram
+        main = self._get_main()
+        tomo = main.tomogram
         bsize = self.params.binsize
         if bsize == 0:
-            img = self._get_main()._reserved_layers.image_data
+            img = main._reserved_layers.image_data
             bsize = img.scale.x / tomo.scale
+            tr = main._reserved_layers.translate
         else:
             img = tomo._get_multiscale_or_original(bsize)
+            tr = tomo.multiscale_translation(bsize)
 
-        # Calculate the coordinates
+        # Calculate the coordinates (in the coordinates of the binned image)
         mole = self._molecule_at_pos()
         scale = tomo.scale * bsize
         d_px = roundint(self.params.depth / scale)
         w_px = roundint(self.params.width_ / scale)
-        coords = mole.local_coordinates((w_px, d_px, w_px), scale)
+        coords = mole.translate([-tr, -tr, -tr]).local_coordinates(
+            (w_px, d_px, w_px), scale
+        )
 
         # trasform image
         try:

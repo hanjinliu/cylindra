@@ -31,8 +31,15 @@ class PeakDetector:
         self._img = img
         self._nsamples = nsamples
 
-    def dft(self, key, upsample_factor: int) -> ip.ImgArray:
+    def dft(
+        self,
+        key,
+        upsample_factor: int,
+        radial_weight: NDArray[np.complexfloating] | None = None,
+    ) -> ip.ImgArray:
         """Run discrete Fourier transform on the image with averaging over samples."""
+        if radial_weight is not None:
+            return self._dft_weighted(key, upsample_factor, radial_weight)
         power_spectra = []
         sample_slope = self._img.shape.a / self._nsamples
         for i in range(self._nsamples):
@@ -45,6 +52,32 @@ class PeakDetector:
             power_spectra.append(pw)
         return np.stack(power_spectra, axis=0).mean(axis=0)
 
+    def _dft_weighted(
+        self,
+        key,
+        upsample_factor: list[int],
+        radial_weight: NDArray[np.complexfloating],
+    ) -> ip.ImgArray:
+        weight_conj = np.asarray(radial_weight, dtype=np.complex128).conj()
+        if weight_conj.shape != (self._img.shape.r,):
+            raise ValueError(
+                f"Shape of radial weight {weight_conj.shape} does not match the number "
+                f"of radial samples {self._img.shape.r}."
+            )
+        power_spectra = []
+        sample_slope = self._img.shape.a / self._nsamples
+        for i in range(self._nsamples):
+            img = int_translate(self._img, int(sample_slope * i))
+            coefs = img.local_dft(
+                key=key,
+                upsample_factor=upsample_factor[1:],
+                dims="ya",
+            )
+            coh = np.tensordot(weight_conj, np.asarray(coefs), axes=(0, 0))
+            power_spectra.append(coh.real**2 + coh.imag**2)
+        out = np.stack(power_spectra, axis=0).mean(axis=0)
+        return ip.asarray(out.astype(np.float32), axes="ya")
+
     def get_peak(
         self,
         range_y: tuple[float, float],
@@ -53,6 +86,7 @@ class PeakDetector:
         up_a: int = 1,
         *,
         a_prior_mean_sd: tuple[float, float] | None = None,
+        radial_weight: NDArray[np.complexfloating] | None = None,
     ):
         """Get the peak in the power spectrum of the image in subpixel precision.
 
@@ -69,13 +103,20 @@ class PeakDetector:
             Upsampling factor in y-direction.
         up_a : int, default 1
             Upsampling factor in a-direction.
+        a_prior_mean_sd : (float, float), optional
+            Gaussian prior of the peak position in a-direction.
+        radial_weight : complex array, optional
+            Expected radial profile of the peak. If given, the Fourier coefficients
+            are summed coherently along the radius with this weight.
 
         Returns
         -------
         PeakInfo
             The peak info object.
         """
-        ps, y0, a0 = self._local_ps_and_offset(range_y, range_a, up_y, up_a)
+        ps, y0, a0 = self._local_ps_and_offset(
+            range_y, range_a, up_y, up_a, radial_weight=radial_weight
+        )
         if a_prior_mean_sd is not None:
             # apply prior
             mean, sd = a_prior_mean_sd
@@ -97,9 +138,13 @@ class PeakDetector:
         range_a: tuple[float, float],
         up_y: int = 1,
         up_a: int = 1,
+        *,
+        radial_weight: NDArray[np.complexfloating] | None = None,
     ) -> ip.ImgArray:
         """Get the up-sampled local power spectruc of this peak."""
-        return self._local_ps_and_offset(range_y, range_a, up_y, up_a)[0]
+        return self._local_ps_and_offset(
+            range_y, range_a, up_y, up_a, radial_weight=radial_weight
+        )[0]
 
     def _local_ps_and_offset(
         self,
@@ -107,12 +152,15 @@ class PeakDetector:
         range_a: tuple[float, float],
         up_y: int = 1,
         up_a: int = 1,
+        *,
+        radial_weight: NDArray[np.complexfloating] | None = None,
     ) -> tuple[ip.ImgArray, float, float]:
         y0i, y1i, y_pad0, y_pad1 = _get_boundary(range_y, up_y)
         a0i, a1i, a_pad0, a_pad1 = _get_boundary(range_a, up_a)
         ps0 = self.dft(
             key=ip.slicer.y[y0i:y1i].a[a0i:a1i],
             upsample_factor=[1, up_y, up_a],
+            radial_weight=radial_weight,
         )
         ylen, alen = ps0.shape.y, ps0.shape.a
         ps = ps0[y_pad0 : ylen - y_pad1, a_pad0 : alen - a_pad1]

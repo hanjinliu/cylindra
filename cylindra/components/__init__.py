@@ -1,5 +1,6 @@
 from cylindra.components._base import BaseComponent
 from cylindra.components._cylinder_params import CylinderParameters
+from cylindra.components._ftprops import RadialFTProfiles, RadialTemplates
 from cylindra.components.cylindric import (
     CylinderModel,
     CylindricSliceConstructor,
@@ -27,4 +28,6 @@ __all__ = [
     "CylTomogram",
     "CylinderParameters",
     "CylindricSliceConstructor",
+    "RadialFTProfiles",
+    "RadialTemplates",
 ]

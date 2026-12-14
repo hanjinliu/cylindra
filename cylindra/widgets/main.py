@@ -2517,6 +2517,7 @@ class CylindraMainWidget(MagicTemplate):
         radius: Annotated[Literal["local", "global"], {"widget_type": ToggleButtons}] = "global",
         update_glob: Annotated[bool, {"text": "Also update the global properties"}] = False,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
+        radial_templates: Annotated[Literal[None, "global"], {"label": "Use the global CFT as a radial matched filter"}] = None,
     ):  # fmt: skip
         """Determine local lattice parameters by local cylindric Fourier transformation.
 
@@ -2532,6 +2533,11 @@ class CylindraMainWidget(MagicTemplate):
             If "local", use the local radius for the analysis. If "global", use the
             global radius.
         {update_glob}{monomer_diameter_prior}
+        radial_templates : "global" or None, default None
+            If "global", radial templates will be prepared by global CFT. Radial
+            templates are arrays of complex numbers w(r) that are used for projection of
+            power spectra along the radial direction. If given, projection will be done
+            by `sum(w(r).conj() * F(r))` instead of `sum(abs(F(r))**2)`.
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2554,7 +2560,8 @@ class CylindraMainWidget(MagicTemplate):
                 )
                 tomo.local_cft_params(
                     i=i, depth=depth, binsize=bin_size, radius=radius,
-                    update_glob=update_glob, npf_prior_mean_sd=npf_prior_mean_sd
+                    update_glob=update_glob, npf_prior_mean_sd=npf_prior_mean_sd,
+                    radial_templates=radial_templates,
                 )  # fmt: skip
                 yield _local_cft_analysis_on_yield.with_args(i)
             return tracker.as_undo_callback()

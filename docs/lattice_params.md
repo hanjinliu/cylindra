@@ -183,6 +183,41 @@ curved when it's viewed in the Cartesian coordinate system.
        local radius.
     6. If you want to update all the global properties, check the "Also update the
        global properties" checkbox.
+    7. "monomer diameter prior" is the expected diameter of monomers in nm. It is used
+       as a prior of the number of protofilaments.
+    8. Set "radial_templates" to "global" for precise and noise-robust peak detection.
+
+??? info "Use of radial template"
+
+    By default, the power spectrum of a local CFT is the sum of the power of the
+    Fourier coefficients at each radius, $\sum_r |c(r)|^2$. Because the signal of a
+    lattice peak has a consistent phase along the radius, the coefficients can instead
+    be summed coherently with the expected radial profile $w(r)$ of the peak before
+    taking the power, $|\sum_r w^*(r) c(r)|^2$.
+
+    Profile $w(r)$ can be calculated from the global CFT. Since the filter is made from
+    the same spline, this method may not be optimal for very heterogeneous structures.
+
+??? example "Use your own radial templates"
+
+    From the Python API, a `RadialTemplates` object can be passed instead of
+    `"global"`, for example to use templates averaged over many splines or made from
+    another tomogram. The radii of templates are offsets from the spline radius, so a
+    template is placed at the radius of each anchor, and templates of 13- and
+    14-protofilament microtubules can be compared at the same position of the wall.
+
+    ```python
+    from cylindra.components import RadialTemplates
+
+    tomo = ui.tomogram
+    prof = tomo.global_radial_ft_profiles(i=0)  # radial profiles of the h and v peaks
+    tmpl = RadialTemplates.from_profiles(prof)
+    tomo.local_cft_params(i=1, radial_templates=tmpl)
+    ```
+
+    Templates depend on the direction of the spline. If the target spline has the
+    opposite direction, use `tmpl.invert()`. Radii not covered by the templates are
+    ignored, so the templates should cover the whole radial range of the analysis.
 
 !!! important
 
