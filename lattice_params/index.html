@@ -3052,7 +3052,7 @@ transformation is must faster and more memory efficient.</p>
 </details>
 <p>After the radius is estimated, you can run CFT to measure the lattice parameters.</p>
 <h3 id="local-cft">local-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Local CFT analysis</code></p>
 <p>Local-CFT is a CFT analysis performed by building local cylindric coordinate systems
 along the spline. The local coordinate system is "straight"; the <span class="arithmatex">\(y'\)</span> axis is not
@@ -3072,7 +3072,38 @@ curved when it's viewed in the Cartesian coordinate system.</p>
    local radius.</li>
 <li>If you want to update all the global properties, check the "Also update the
    global properties" checkbox.</li>
+<li>"monomer diameter prior" is the expected diameter of monomers in nm. It is used
+   as a prior of the number of protofilaments.</li>
+<li>Set "radial_templates" to "global" for precise and noise-robust peak detection.</li>
 </ol>
+</details>
+<details class="info">
+<summary>Use of radial template</summary>
+<p>By default, the power spectrum of a local CFT is the sum of the power of the
+Fourier coefficients at each radius, <span class="arithmatex">\(\sum_r |c(r)|^2\)</span>. Because the signal of a
+lattice peak has a consistent phase along the radius, the coefficients can instead
+be summed coherently with the expected radial profile <span class="arithmatex">\(w(r)\)</span> of the peak before
+taking the power, <span class="arithmatex">\(|\sum_r w^*(r) c(r)|^2\)</span>.</p>
+<p>Profile <span class="arithmatex">\(w(r)\)</span> can be calculated from the global CFT. Since the filter is made from
+the same spline, this method may not be optimal for very heterogeneous structures.</p>
+</details>
+<details class="example">
+<summary>Use your own radial templates</summary>
+<p>From the Python API, a <code>RadialTemplates</code> object can be passed instead of
+<code>"global"</code>, for example to use templates averaged over many splines or made from
+another tomogram. The radii of templates are offsets from the spline radius, so a
+template is placed at the radius of each anchor, and templates of 13- and
+14-protofilament microtubules can be compared at the same position of the wall.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cylindra.components</span><span class="w"> </span><span class="kn">import</span> <span class="n">RadialTemplates</span>
+
+<span class="n">tomo</span> <span class="o">=</span> <span class="n">ui</span><span class="o">.</span><span class="n">tomogram</span>
+<span class="n">prof</span> <span class="o">=</span> <span class="n">tomo</span><span class="o">.</span><span class="n">global_radial_ft_profiles</span><span class="p">(</span><span class="n">i</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># radial profiles of the h and v peaks</span>
+<span class="n">tmpl</span> <span class="o">=</span> <span class="n">RadialTemplates</span><span class="o">.</span><span class="n">from_profiles</span><span class="p">(</span><span class="n">prof</span><span class="p">)</span>
+<span class="n">tomo</span><span class="o">.</span><span class="n">local_cft_params</span><span class="p">(</span><span class="n">i</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">radial_templates</span><span class="o">=</span><span class="n">tmpl</span><span class="p">)</span>
+</code></pre></div>
+<p>Templates depend on the direction of the spline. If the target spline has the
+opposite direction, use <code>tmpl.invert()</code>. Radii not covered by the templates are
+ignored, so the templates should cover the whole radial range of the analysis.</p>
 </details>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
