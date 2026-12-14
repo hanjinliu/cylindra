@@ -1005,6 +1005,8 @@ def _simulated_tilt_series(
     # The tomogram is mirrored along the z axis if `tomo_hand=-1`, which inverts the
     # tilt angles. The simulator projects the center of the tomogram to the pixel
     # `(n - 1) / 2` of the tilt images, while the tilt series projects it to `n // 2`.
+    # With the translation, the origin of the tilt series is the center of the
+    # simulated tomogram, which is the default origin of `open_tilt_series`.
     center_shift = np.array([(n - 1) / 2 - n // 2 for n in image_shape]) * scale
     return TiltSeries(
         tilt_angles=-np.asarray(degrees, dtype=np.float64),

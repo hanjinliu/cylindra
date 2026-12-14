@@ -653,7 +653,9 @@ def _new_tilt_series_project(
         reference=reference,
         reference_binsize=ref_binsize,
         reference_shape=ref_shape,
-        tomogram_center=_ts.default_tomogram_center(ref_shape, ref_binsize, scale),
+        # The bin-1 tomogram is the one covered by the reference (no `shape`), and the
+        # origin is at the center voxel of the reference, as in cylindra<=1.3.2.
+        tomogram_center=_ts.reference_tomogram_center(ref_shape, ref_binsize, scale),
         # The centered coordinates of RELION are those of the tilt series, without
         # mirroring the tomogram.
         tomo_hand=1,

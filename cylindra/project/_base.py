@@ -146,6 +146,10 @@ class TiltSeriesInfo(BaseModel):
     """Bin size of the reference tomogram, which can be non-integer."""
     reference_shape: tuple[int, int, int] | None = None
     """Shape of the reference tomogram."""
+    shape: tuple[int, int, int] | None = None
+    """Shape of the bin-1 tomogram. If None (such as in the projects saved by
+    cylindra<=1.3.2), it is the shape of the reference tomogram multiplied by its bin
+    size (see `_tilt_series.reference_tomogram_shape`)."""
     tomogram_center: tuple[float, float, float]
     """Origin of the tomogram space of the tilt series in nm."""
     tomo_hand: int = -1

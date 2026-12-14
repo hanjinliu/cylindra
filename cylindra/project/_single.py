@@ -195,7 +195,9 @@ class CylindraProject(BaseProject):
             )
         # same bin size from the pixel sizes rounded in the script
         reference_scale = round(round(scale, 4) * ts.reference_binsize, 6)
-        if ts.reference_shape:
+        if ts.shape:
+            tomo_height = ts.shape[0] * scale
+        elif ts.reference_shape:
             tomo_height = ts.reference_shape[0] * ts.reference_binsize * scale
         else:
             tomo_height = 300.0
@@ -685,6 +687,11 @@ class CylindraProject(BaseProject):
                     )
                 else:
                     reference = ip.imread(ref_path)
+                if (shape := ts_info.shape) is None:
+                    # saved by older versions, which derived it from the reference
+                    shape = _ts.reference_tomogram_shape(
+                        reference.shape, ts_info.reference_binsize
+                    )
                 tomo = CylTomogram.from_tilt_series(
                     ts_path,
                     reference,
@@ -692,6 +699,7 @@ class CylindraProject(BaseProject):
                     reference_binsize=ts_info.reference_binsize,
                     tomo_hand=ts_info.tomo_hand,
                     binsize=ts_info.binsizes,
+                    shape=shape,
                     tomogram_center=ts_info.tomogram_center,
                     ctf=ts_info.ctf,
                 )
@@ -966,6 +974,7 @@ def _tilt_series_info(
         reference=reference,
         reference_binsize=ts.reference_binsize,
         reference_shape=ts.reference.shape,
+        shape=ts.shape,
         tomogram_center=tuple(float(c) for c in ts.tomogram_center),
         tomo_hand=ts.loader.tomo_hand,
         binsizes=ts.binsizes,
