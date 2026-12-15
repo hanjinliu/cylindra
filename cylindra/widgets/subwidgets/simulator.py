@@ -959,12 +959,17 @@ def _on_radon_finished(
     with _Logger.set_plt():
         n_tilt = len(degrees)
         if n_tilt < 3:
-            deg_indices = range(n_tilt)
+            deg_indices = list(range(n_tilt))
         else:
             deg_indices = [0, n_tilt // 2, -1]
         _, ny, nx = ts.shape
-        ysize = max(4 / nx * ny, 4)
-        _, axes = plt.subplots(nrows=1, ncols=3, figsize=(12, ysize))
+        n_deg = len(deg_indices)
+        if nx < ny:
+            ysize = max(4 / nx * ny, 4)
+            _, axes = plt.subplots(nrows=1, ncols=n_deg, figsize=(12, ysize))
+        else:
+            xsize = max(4 / ny * nx, 4)
+            _, axes = plt.subplots(nrows=n_deg, ncols=1, figsize=(xsize, 12))
         axes: list[plt.Axes]
         for i, idx in enumerate(deg_indices):
             axes[i].imshow(ts[idx], cmap="gray")
