@@ -78,7 +78,6 @@ ui.simulator.simulate_tomogram_and_open(
     nsr=0.1,
     tilt_range=(-60.0, 60.0),
     n_tilt=21,
-    interpolation=1,
 )
 ```
 

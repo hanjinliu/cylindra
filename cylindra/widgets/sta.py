@@ -128,7 +128,6 @@ def _deprecate_mask_params(kwargs: dict):
         p = kwargs.pop("mask_params", None)
         _Logger.warning(
             f"The 'mask_params' argument no longer has any effect (got {p!r})",
-            DeprecationWarning,
         )
     return kwargs
 

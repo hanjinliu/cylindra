@@ -171,8 +171,7 @@ class TemplateImage(ChildWidget):
         ] = 10.5,
         view_in_canvas: bool = True,
     ):
-        """
-        Simulate a cylinder template image from monomeric template image.
+        """Simulate a cylinder template image from monomeric template image.
 
         Parameters
         ----------

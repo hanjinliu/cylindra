@@ -269,3 +269,8 @@ def activate_lateral(
     start: int,
     min_run: int,
 ) -> list[int]: ...
+def extract_central_slices(
+    dft: NDArray[np.complex64],
+    matrices: NDArray[np.float32],
+    origins: NDArray[np.float64],
+) -> NDArray[np.complex64]: ...

@@ -10,6 +10,7 @@ pub mod exceptions;
 pub mod regionprops;
 pub mod hash;
 pub mod cluster;
+pub mod projection;
 
 
 // Python module
@@ -39,6 +40,7 @@ fn _cylindra_ext(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(pyo3::wrap_pyfunction!(array::labels_to_segments, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(cluster::activate_longitudinal, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(cluster::activate_lateral, m)?)?;
+    m.add_function(pyo3::wrap_pyfunction!(projection::extract_central_slices, m)?)?;
 
     Ok(())
 }
