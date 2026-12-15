@@ -33,6 +33,7 @@ from cylindra.utils import (
     map_coordinates_task,
     rotated_auto_zncc,
     rotated_auto_zncc_with_corr,
+    rotational_average,
     roundint,
 )
 
@@ -513,9 +514,14 @@ def refine_shifts_by_layer_line(
     tasks = [
         delayed_translate(powers[_j], shifts_loc[_j]) for _j in np.where(ok)[0].tolist()
     ]
-    template = np.stack(compute(*tasks), axis="p").mean(axis="p")
+    template: ip.ImgArray = np.stack(compute(*tasks), axis="p").mean(axis="p")
     shift = rotated_auto_zncc(template, degrees=degrees, max_shifts=max_shift_px * 2)
     template = template.affine(translation=shift, mode=Mode.constant, cval=0.0)
+
+    # rotationally average template, because the layer-line projection does not create
+    # a clear ring pattern as in typical projection
+    template = rotational_average(template, fold=20)
+
     tasks = [
         delayed_zncc_maximum(powers[_j], template, max_shift_px + 1, twists[_j])
         for _j in np.where(ok)[0].tolist()

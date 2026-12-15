@@ -298,6 +298,19 @@ def test_peak_detector_radial_weight():
         det.dft(key, [1, 3, 3], radial_weight=np.ones(2, dtype=np.complex128))
 
 
+@pytest.mark.parametrize("sigma, width", [(1.2, 1.35), (2.5, 2.7), (4.0, 5.4)])
+def test_find_centroid_peak_subpixel(sigma: float, width: float):
+    from cylindra.components._peak import find_centroid_peak
+
+    # the result should not depend on where the peak falls on the sampling grid
+    x = np.arange(40)
+    for center in np.linspace(20.3, 21.3, 21):
+        prof = np.exp(-((x - center) ** 2) / (2 * sigma**2)) + 0.1
+        assert find_centroid_peak(prof, width, width) == pytest.approx(center, abs=5e-3)
+    with pytest.raises(ValueError):
+        find_centroid_peak(np.full(40, np.nan), width, width)
+
+
 def test_local_cft_radial_templates():
     path = TEST_DIR / "13pf_MT.tif"
     tomo = CylTomogram.imread(path)

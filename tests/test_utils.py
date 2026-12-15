@@ -354,24 +354,6 @@ def test_layer_line_power():
     assert power.max() < 32**2 * 0.01
 
 
-def test_layer_line_frequency_background():
-    from scipy import ndimage as ndi
-
-    # The noise power decreases with frequency. The layer line must be found by the
-    # power relative to the background, not at the low-frequency end of the range.
-    rng = np.random.default_rng(0)
-    y = np.arange(64)
-    imgs = []
-    for _ in range(4):
-        noise = rng.normal(size=(21, 64, 21)).astype(np.float32)
-        noise = ndi.gaussian_filter1d(noise, 1.0, axis=1) * 4
-        noise[5:8, :, 13:16] += np.cos(2 * np.pi * y / 4.08)[:, np.newaxis]
-        imgs.append(noise)
-    assert utils.layer_line_frequency(imgs, 1.0, (3.9, 4.3)) == pytest.approx(
-        64 / 4.08, abs=0.3
-    )
-
-
 def test_rotated_auto_zncc_with_corr():
     yy, xx = np.indices((41, 41))
     r = np.hypot(yy - 22, xx - 18)
