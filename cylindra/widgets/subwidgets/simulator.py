@@ -449,7 +449,7 @@ class Simulator(ChildWidget):
         nsr: _NSRatios = [1.5],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate tomographic images using the current model and save the images.
@@ -528,7 +528,7 @@ class Simulator(ChildWidget):
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         height: Annotated[nm, {"label": "height (nm)"}] = 50,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         invert: bool = False,
     ):  # fmt: skip
@@ -606,7 +606,7 @@ class Simulator(ChildWidget):
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate a tomogram and open the image immediately.
@@ -686,7 +686,7 @@ class Simulator(ChildWidget):
         nsr: _NSRatios = [0],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         light_background: bool = False,
     ):  # fmt: skip
