@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterator, NamedTuple
 import impy as ip
 import numpy as np
 import polars as pl
-from acryo import TomogramSimulator, pipe
+from acryo import pipe
 from acryo.ctf import CTFModel
 from magicclass import (
     abstractapi,
@@ -16,6 +16,7 @@ from magicclass import (
     magicmenu,
     magictoolbar,
     set_design,
+    set_preprocessor,
     setup_function_gui,
     vfield,
 )
@@ -30,6 +31,7 @@ from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
 from cylindra._napari import MoleculesLayer
+from cylindra._projection import project_molecules
 from cylindra.components import (
     CylinderModel,
     CylindricSliceConstructor,
@@ -37,7 +39,7 @@ from cylindra.components import (
     CylTomogram,
     indexer,
 )
-from cylindra.const import INTERPOLATION_CHOICES, PREVIEW_LAYER_NAME, FileFilter, nm
+from cylindra.const import PREVIEW_LAYER_NAME, FileFilter, nm
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import PropertyNames as H
 from cylindra.project._defaults import TOMOGRAM_DEFAULTS_PATH_NAME
@@ -84,6 +86,14 @@ SIMULATION_MODEL_KEY = "simulation-model"
 SIMULATED_IMAGE_NAME = "Simulated tomogram"
 _Logger = getLogger("cylindra")
 _ICON_PATH = Path(__file__).parent.parent / "icons"
+
+
+def _deprecate_interpolation(kwargs: dict[str, Any]) -> dict[str, Any]:
+    # images are projected and back-projected in Fourier space
+    if "interpolation" in kwargs:
+        kwargs.pop("interpolation")
+        _Logger.warning("The 'interpolation' argument no longer has any effect.")
+    return kwargs
 
 
 @magicclass(labels=False, record=False, layout="horizontal")
@@ -174,17 +184,19 @@ class Simulator(ChildWidget):
         self,
         components: list[tuple[str, Path]],
         degrees: NDArray[np.floating],
-        order: int = 3,
     ) -> ip.ImgArray:
-        # noise-free tomogram generation from the current cylinder model
+        # noise-free tilt series of the current cylinder model
         main = self._get_main()
         tomo = main.tomogram
         scale = tomo.scale
-        simulator = TomogramSimulator(order=order, scale=scale)
-        for layer_name, temp_path in components:
-            mole = main.mole_layers[layer_name].molecules
-            simulator.add_molecules(mole, pipe.from_file(temp_path))
-        tilt_series = simulator.simulate_tilt_series(degrees=degrees, shape=tomo.shape)
+        _components = [
+            (
+                main.mole_layers[layer_name].molecules,
+                pipe.from_file(temp_path).provide(scale),
+            )
+            for layer_name, temp_path in components
+        ]
+        tilt_series = project_molecules(_components, degrees, tomo.shape, scale)
         tilt_series = ip.asarray(
             tilt_series, axes=["degree", "y", "x"], name="Simulated"
         )
@@ -429,6 +441,7 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress()
+    @set_preprocessor(_deprecate_interpolation)
     def simulate_tomogram(
         self,
         components: Annotated[Any, {"bind": _get_components}],
@@ -437,7 +450,6 @@ class Simulator(ChildWidget):
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
-        interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate tomographic images using the current model and save the images.
@@ -463,8 +475,6 @@ class Simulator(ChildWidget):
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
-        interpolation : int
-            Interpolation method used during the simulation.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -476,7 +486,7 @@ class Simulator(ChildWidget):
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         _ctf = _CTFInputTuple.from_dict(ctf)
-        ts = self._prep_radon(components, degrees, order=interpolation)
+        ts = self._prep_radon(components, degrees)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
             f"Back-projection of 0/{N}-th image"
@@ -510,6 +520,7 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
+    @set_preprocessor(_deprecate_interpolation)
     def simulate_tomogram_from_tilt_series(
         self,
         path: Path.Read[FileFilter.IMAGE],
@@ -518,7 +529,6 @@ class Simulator(ChildWidget):
         tilt_range: _TiltRange = (-60.0, 60.0),
         height: Annotated[nm, {"label": "height (nm)"}] = 50,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
-        interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         invert: bool = False,
     ):
@@ -546,9 +556,6 @@ class Simulator(ChildWidget):
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
-        interpolation : int
-            Not used, as the tomogram is reconstructed in Fourier space. Kept for the
-            compatibility of the scripts.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -591,6 +598,7 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
+    @set_preprocessor(_deprecate_interpolation)
     def simulate_tomogram_and_open(
         self,
         components: Annotated[Any, {"bind": _get_components}],
@@ -599,7 +607,6 @@ class Simulator(ChildWidget):
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
-        interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate a tomogram and open the image immediately.
@@ -624,8 +631,6 @@ class Simulator(ChildWidget):
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
-        interpolation : int
-            Interpolation method used during the simulation.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -636,7 +641,7 @@ class Simulator(ChildWidget):
         mole_layers = [main.mole_layers[layer_name] for layer_name, _ in components]
         sources = [layer.source_spline for layer in mole_layers]
         yield thread_worker.callback().with_desc("Simulating projections")
-        ts = self._prep_radon(components, degrees, order=interpolation)
+        ts = self._prep_radon(components, degrees)
         _ctf = _CTFInputTuple.from_dict(ctf)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
@@ -673,6 +678,7 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress(desc="Simulating tilt series...")
+    @set_preprocessor(_deprecate_interpolation)
     def simulate_tilt_series(
         self,
         components: Annotated[Any, {"bind": _get_components}],
@@ -680,7 +686,6 @@ class Simulator(ChildWidget):
         nsr: _NSRatios = [0],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         light_background: bool = False,
@@ -710,8 +715,6 @@ class Simulator(ChildWidget):
             Minimum and maximum tilt angles in degree.
         n_tilt : int
             Number of tilt angles between minimum and maximum angles.
-        interpolation : int
-            Interpolation method used during the simulation.
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
@@ -729,7 +732,7 @@ class Simulator(ChildWidget):
         _ctf = _CTFInputTuple.from_dict(ctf)
         scale = self._get_main().tomogram.scale
         yield on_ctf_finished.with_args(_ctf.ctf_model, scale=scale)
-        ts = self._prep_radon(components, degrees, order=interpolation)
+        ts = self._prep_radon(components, degrees)
         _Logger.print(
             f"Tilt series simulated. Shape: {ts.shape}, size: {ts.nbytes / 2**20:.2f} MB"
         )
@@ -988,7 +991,7 @@ def _simulated_tilt_series(
     image_shape: tuple[int, int],
     ctf: "TiltSeriesCTF | None" = None,
 ) -> "TiltSeries":
-    """The tilt series of the projections of `TomogramSimulator.simulate_tilt_series`.
+    """The tilt series of the projections of `project_molecules`.
 
     The tilt series reproduces the simulated tomogram if opened with `tomo_hand=-1`.
     """
@@ -1017,10 +1020,10 @@ def _back_project(
 ) -> ip.ImgArray:
     """Reconstruct the tomogram from the projections of the simulator.
 
-    The tilt images must be projected around the y axis as in
-    `TomogramSimulator.simulate_tilt_series`. The tomogram is reconstructed by direct
-    Fourier inversion (`acryo.projection.reconstruct_tomogram`), and its voxel `i` is
-    at `i * scale` in the simulated tomogram for any shape.
+    The tilt images must be projected around the y axis as in `project_molecules`.
+    The tomogram is reconstructed by direct Fourier inversion
+    (`acryo.projection.reconstruct_tomogram`), and its voxel `i` is at `i * scale` in
+    the simulated tomogram for any shape.
     """
     from acryo.projection import reconstruct_tomogram
 

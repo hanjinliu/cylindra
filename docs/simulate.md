@@ -122,6 +122,10 @@ automatically be rescaled to the pixel scale of the tomogram.
 
 There are several methods to simulate images from molecules.
 
+!!! warning title="Change in v1.4.0"
+    Projection and back-projection are now performed in Fourier space. Results may
+    differ from previous versions that performed projection in real space.
+
 ### 1. Simulate tomograms and save as image files
 
 :material-arrow-right-thin-circle-outline: API: [`simulate_tomogram`][cylindra.widgets.subwidgets.Simulator.simulate_tomogram]
