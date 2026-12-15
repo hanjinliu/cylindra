@@ -1226,7 +1226,7 @@ def test_simulate_tomogram(ui: CylindraMainWidget, tmpdir):
         "components": [(ui.mole_layers.last().name, TEST_DIR / "beta-tubulin.mrc")],
         "tilt_range": (-60.0, 60.0),
         "n_tilt": 11,
-        "interpolation": 1,
+        "interpolation": 1,  # deprecated
         "seed": 0,
     }
     tmpdir = Path(tmpdir)
@@ -1279,7 +1279,6 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
         save_dir=tmpdir,
         nsr=[0],
         n_tilt=11,
-        interpolation=1,
     )
     img = ip.imread(tmpdir / "image-0.mrc")
     assert img.shape == shape
@@ -1299,7 +1298,7 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     )
     ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
     components = [(ui.mole_layers.last().name, TEST_DIR / "beta-tubulin.mrc")]
-    kwargs = {"tilt_range": (-50.0, 60.0), "n_tilt": 11, "interpolation": 1}
+    kwargs = {"tilt_range": (-50.0, 60.0), "n_tilt": 11}
     tmpdir = Path(tmpdir)
     ui.simulator.simulate_tilt_series(
         components=components,

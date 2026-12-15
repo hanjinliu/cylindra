@@ -1485,7 +1485,6 @@ def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path
         nsr=[0],
         tilt_range=(-60.0, 60.0),
         n_tilt=11,
-        interpolation=1,
         light_background=True,
     )
     ui.open_tilt_series(
