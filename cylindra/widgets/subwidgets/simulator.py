@@ -436,7 +436,7 @@ class Simulator(ChildWidget):
         nsr: _NSRatios = [1.5],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
@@ -517,11 +517,11 @@ class Simulator(ChildWidget):
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         height: Annotated[nm, {"label": "height (nm)"}] = 50,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
-        interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
+        interpolation: Annotated[int, {"bind": 3}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         invert: bool = False,
-    ):
+    ):  # fmt: skip
         """Simulate tomographic images using a tilt series.
 
         The tilt series must be projected around the y axis, as the tilt series
@@ -547,8 +547,7 @@ class Simulator(ChildWidget):
             Parameters to construct a CTF (Contrast Transfer Function) model that will
             be applied to the projections.
         interpolation : int
-            Not used, as the tomogram is reconstructed in Fourier space. Kept for the
-            compatibility of the scripts.
+            Deprecated.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -598,7 +597,7 @@ class Simulator(ChildWidget):
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
@@ -681,7 +680,7 @@ class Simulator(ChildWidget):
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
         interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 3,
-        ctf: Annotated[CTFDict, {"widget_type": CTFParams}] = None,
+        ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         light_background: bool = False,
     ):  # fmt: skip

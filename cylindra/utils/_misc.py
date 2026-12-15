@@ -182,8 +182,7 @@ def layer_line_frequency(
     The length of a subtomogram is usually not a multiple of the axial spacing, so the
     layer line is generally between the bins of the FFT. The power spectrum along the
     y axis is calculated with zero padding, summed over all the subtomograms and all
-    the (z, x) positions, and its maximum in the spacing range is searched after
-    dividing it by the background trend (the power usually decreases with frequency).
+    the (z, x) positions, and its maximum in the spacing range is searched.
 
     Parameters
     ----------
@@ -202,6 +201,21 @@ def layer_line_frequency(
         Frequency of the layer line in cycles per subtomogram length, which can be a
         non-integer.
     """
+    total, ny = _collect_images_for_layer_line(imgs, upsample)
+    freq = np.arange(total.size) / upsample
+    length = ny * scale
+    f0 = length / max(spacing_range)
+    f1 = length / min(spacing_range)
+    in_band = (freq >= f0) & (freq <= f1)
+    if not in_band.any():
+        return float(min(max((f0 + f1) / 2, 1.0), ny / 2))
+    return float(freq[in_band][np.argmax(total[in_band])])
+
+
+def _collect_images_for_layer_line(
+    imgs: Iterable[NDArray[np.float32]],
+    upsample: int = 10,
+) -> tuple[NDArray[np.float64], int]:
     total: NDArray[np.float64] | None = None
     ny = 0
     for img in imgs:
@@ -213,20 +227,7 @@ def layer_line_frequency(
         total = pw if total is None else total + pw
     if total is None:
         raise ValueError("No image is given.")
-    freq = np.arange(total.size) / upsample
-    length = ny * scale
-    f0 = length / max(spacing_range)
-    f1 = length / min(spacing_range)
-    in_band = (freq >= f0) & (freq <= f1)
-    if not in_band.any():
-        return float(min(max((f0 + f1) / 2, 1.0), ny / 2))
-    margin = f1 - f0 + 2
-    bg = ~in_band & (freq >= max(f0 - margin, 1.0)) & (freq <= f1 + margin)
-    score = total
-    if bg.sum() >= 2:
-        coef = np.polyfit(freq[bg], np.log(total[bg] + 1e-12), 1)
-        score = total / np.exp(np.polyval(coef, freq))
-    return float(freq[in_band][np.argmax(score[in_band])])
+    return total, ny
 
 
 def layer_line_power(
