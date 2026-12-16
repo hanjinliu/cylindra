@@ -316,7 +316,7 @@ class ProjectSequence(MutableSequence[CylindraProject]):
         for idx, prj in enumerate(self._projects):
             with prj.open_project() as dir:
                 path = prj._globalprops_path(dir)
-                if path is None:
+                if not path.exists():
                     if not allow_none:
                         raise ValueError(
                             f"Globalprops not found in project at {prj.project_path}."
