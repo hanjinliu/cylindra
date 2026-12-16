@@ -6176,7 +6176,10 @@
 <span class="normal">3210</span>
 <span class="normal">3211</span>
 <span class="normal">3212</span>
-<span class="normal">3213</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="normal">3213</span>
+<span class="normal">3214</span>
+<span class="normal">3215</span>
+<span class="normal">3216</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="nd">@_shared_doc</span><span class="o">.</span><span class="n">update_cls</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SubtomogramAveraging</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Widget for subtomogram averaging."""</span>
@@ -8215,18 +8218,21 @@
         <span class="n">mole</span> <span class="o">=</span> <span class="n">_concat_molecules</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span>
         <span class="n">loader</span> <span class="o">=</span> <span class="n">tomo</span><span class="o">.</span><span class="n">get_subtomogram_loader</span><span class="p">(</span><span class="n">mole</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span><span class="p">)</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Creating template of </span><span class="si">{</span><span class="n">_avg_name</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="n">template</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">average</span><span class="p">(</span><span class="n">wedge_weighting</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">fsc</span><span class="p">,</span> <span class="n">avg</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">fsc_with_average</span><span class="p">(</span><span class="n">wedge_weighting</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_Logger</span><span class="o">.</span><span class="n">set_plt</span><span class="p">():</span>
+            <span class="n">widget_utils</span><span class="o">.</span><span class="n">plot_projections</span><span class="p">(</span><span class="n">avg</span><span class="p">)</span>
         <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Refining the tilt series using </span><span class="si">{</span><span class="n">mole</span><span class="o">.</span><span class="n">count</span><span class="p">()</span><span class="si">}</span><span class="s2"> molecules ..."</span><span class="p">)</span>
         <span class="n">old</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">tilt_series</span>
         <span class="n">loader</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">get_loader</span><span class="p">(</span><span class="n">Molecules</span><span class="o">.</span><span class="n">empty</span><span class="p">(),</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span><span class="p">)</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"Running tilt series refinement"</span><span class="p">)</span>
         <span class="n">new</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">refine_tilt_series</span><span class="p">(</span>
-            <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">template</span><span class="p">)],</span>
+            <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">avg</span><span class="p">)],</span>
             <span class="n">max_shift</span><span class="o">=</span><span class="n">max_shift</span><span class="p">,</span>
             <span class="n">grid_shape</span><span class="o">=</span><span class="n">grid_shape</span><span class="p">,</span>
             <span class="n">smoothness</span><span class="o">=</span><span class="n">smoothness</span><span class="p">,</span>
             <span class="n">rotation</span><span class="o">=</span><span class="n">rotation</span><span class="p">,</span>
             <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
+            <span class="n">freq_weight</span><span class="o">=</span><span class="n">fsc</span><span class="p">,</span>
         <span class="p">)</span><span class="o">.</span><span class="n">tilt_series</span>
         <span class="k">if</span> <span class="n">update_coarse_tomogram</span><span class="p">:</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"Reconstructing coarse tomogram"</span><span class="p">)</span>
@@ -11869,10 +11875,7 @@ the aligned tilt series.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2748</span>
-<span class="normal">2749</span>
-<span class="normal">2750</span>
-<span class="normal">2751</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2751</span>
 <span class="normal">2752</span>
 <span class="normal">2753</span>
 <span class="normal">2754</span>
@@ -12053,7 +12056,10 @@ the aligned tilt series.</p>
 <span class="normal">2929</span>
 <span class="normal">2930</span>
 <span class="normal">2931</span>
-<span class="normal">2932</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
+<span class="normal">2932</span>
+<span class="normal">2933</span>
+<span class="normal">2934</span>
+<span class="normal">2935</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Aligning the tilt series"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">align_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16203,10 +16209,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3036</span>
-<span class="normal">3037</span>
-<span class="normal">3038</span>
-<span class="normal">3039</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3039</span>
 <span class="normal">3040</span>
 <span class="normal">3041</span>
 <span class="normal">3042</span>
@@ -16226,7 +16229,10 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3056</span>
 <span class="normal">3057</span>
 <span class="normal">3058</span>
-<span class="normal">3059</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3059</span>
+<span class="normal">3060</span>
+<span class="normal">3061</span>
+<span class="normal">3062</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_mask</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16374,10 +16380,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3061</span>
-<span class="normal">3062</span>
-<span class="normal">3063</span>
-<span class="normal">3064</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3064</span>
 <span class="normal">3065</span>
 <span class="normal">3066</span>
 <span class="normal">3067</span>
@@ -16407,7 +16410,10 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3091</span>
 <span class="normal">3092</span>
 <span class="normal">3093</span>
-<span class="normal">3094</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3094</span>
+<span class="normal">3095</span>
+<span class="normal">3096</span>
+<span class="normal">3097</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_subtomograms</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16463,16 +16469,16 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3025</span>
-<span class="normal">3026</span>
-<span class="normal">3027</span>
-<span class="normal">3028</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3028</span>
 <span class="normal">3029</span>
 <span class="normal">3030</span>
 <span class="normal">3031</span>
 <span class="normal">3032</span>
 <span class="normal">3033</span>
-<span class="normal">3034</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3034</span>
+<span class="normal">3035</span>
+<span class="normal">3036</span>
+<span class="normal">3037</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_template</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">template_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -16880,7 +16886,10 @@ the refined tilt series.</p>
 <span class="normal">2743</span>
 <span class="normal">2744</span>
 <span class="normal">2745</span>
-<span class="normal">2746</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
+<span class="normal">2746</span>
+<span class="normal">2747</span>
+<span class="normal">2748</span>
+<span class="normal">2749</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
 <span class="nd">@dask_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Refining the tilt series"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">refine_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16935,18 +16944,21 @@ the refined tilt series.</p>
     <span class="n">mole</span> <span class="o">=</span> <span class="n">_concat_molecules</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span>
     <span class="n">loader</span> <span class="o">=</span> <span class="n">tomo</span><span class="o">.</span><span class="n">get_subtomogram_loader</span><span class="p">(</span><span class="n">mole</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Creating template of </span><span class="si">{</span><span class="n">_avg_name</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">template</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">average</span><span class="p">(</span><span class="n">wedge_weighting</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">fsc</span><span class="p">,</span> <span class="n">avg</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">fsc_with_average</span><span class="p">(</span><span class="n">wedge_weighting</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">_Logger</span><span class="o">.</span><span class="n">set_plt</span><span class="p">():</span>
+        <span class="n">widget_utils</span><span class="o">.</span><span class="n">plot_projections</span><span class="p">(</span><span class="n">avg</span><span class="p">)</span>
     <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Refining the tilt series using </span><span class="si">{</span><span class="n">mole</span><span class="o">.</span><span class="n">count</span><span class="p">()</span><span class="si">}</span><span class="s2"> molecules ..."</span><span class="p">)</span>
     <span class="n">old</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">tilt_series</span>
     <span class="n">loader</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">get_loader</span><span class="p">(</span><span class="n">Molecules</span><span class="o">.</span><span class="n">empty</span><span class="p">(),</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"Running tilt series refinement"</span><span class="p">)</span>
     <span class="n">new</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">refine_tilt_series</span><span class="p">(</span>
-        <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">template</span><span class="p">)],</span>
+        <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">avg</span><span class="p">)],</span>
         <span class="n">max_shift</span><span class="o">=</span><span class="n">max_shift</span><span class="p">,</span>
         <span class="n">grid_shape</span><span class="o">=</span><span class="n">grid_shape</span><span class="p">,</span>
         <span class="n">smoothness</span><span class="o">=</span><span class="n">smoothness</span><span class="p">,</span>
         <span class="n">rotation</span><span class="o">=</span><span class="n">rotation</span><span class="p">,</span>
         <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
+        <span class="n">freq_weight</span><span class="o">=</span><span class="n">fsc</span><span class="p">,</span>
     <span class="p">)</span><span class="o">.</span><span class="n">tilt_series</span>
     <span class="k">if</span> <span class="n">update_coarse_tomogram</span><span class="p">:</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"Reconstructing coarse tomogram"</span><span class="p">)</span>
@@ -17855,16 +17867,16 @@ Larger value will prefer longer distances between molecules. 0.25 - 0.5 is usual
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2944</span>
-<span class="normal">2945</span>
-<span class="normal">2946</span>
-<span class="normal">2947</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2947</span>
 <span class="normal">2948</span>
 <span class="normal">2949</span>
 <span class="normal">2950</span>
 <span class="normal">2951</span>
 <span class="normal">2952</span>
-<span class="normal">2953</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
+<span class="normal">2953</span>
+<span class="normal">2954</span>
+<span class="normal">2955</span>
+<span class="normal">2956</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">save_last_average</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">IMAGE</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""Save the lastly generated average image."""</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
