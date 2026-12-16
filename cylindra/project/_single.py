@@ -178,7 +178,8 @@ class CylindraProject(BaseProject):
             path = Path(self.image).as_posix()
             bin_size = self.multiscales
             tilt_range = self.missing_wedge.as_param()
-            return f"ui.open_image({path=}, {scale=:.4f}, {bin_size=}, {tilt_range=})"
+            invert = self.invert
+            return f"ui.open_image({path=}, {scale=:.4f}, {bin_size=}, {tilt_range=}, {invert=})"
         path = Path(ts.path).as_posix()
         tomo_hand = ts.tomo_hand
         bin_size = ts.binsizes
