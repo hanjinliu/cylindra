@@ -2695,18 +2695,21 @@ class SubtomogramAveraging(ChildWidget):
         mole = _concat_molecules(layers)
         loader = tomo.get_subtomogram_loader(mole, shape, binsize=bin_size)
         yield thread_worker.description(f"Creating template of {_avg_name(layers)}")
-        template = loader.average(wedge_weighting=True)
+        fsc, avg = loader.fsc_with_average(wedge_weighting=True)
+        with _Logger.set_plt():
+            widget_utils.plot_projections(avg)
         _Logger.print(f"Refining the tilt series using {mole.count()} molecules ...")
         old = src.tilt_series
         loader = src.get_loader(Molecules.empty(), binsize=bin_size)
         yield thread_worker.description("Running tilt series refinement")
         new = loader.refine_tilt_series(
-            [(mole, template)],
+            [(mole, avg)],
             max_shift=max_shift,
             grid_shape=grid_shape,
             smoothness=smoothness,
             rotation=rotation,
             ctf=ctf,
+            freq_weight=fsc,
         ).tilt_series
         if update_coarse_tomogram:
             yield thread_worker.description("Reconstructing coarse tomogram")

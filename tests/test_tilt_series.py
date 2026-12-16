@@ -809,7 +809,7 @@ def test_refine_tilt_series_of_layers(
     all_expected = Molecules.concat(moles)
     np.testing.assert_allclose(all_mole.pos, all_expected.pos)
     loader = ui.tomogram.get_subtomogram_loader(all_expected, (12.0,) * 3)
-    expected = loader.average(wedge_weighting=True)
+    expected = loader.fsc_with_average(wedge_weighting=True)[1]
     np.testing.assert_allclose(template, expected, rtol=1e-5, atol=1e-6)
     ui.tomogram.tilt_series.release_cache()
 

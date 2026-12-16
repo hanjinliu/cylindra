@@ -476,8 +476,8 @@ class PlaneClip(MagicTemplate):
 
         if len(self.layer.experimental_clipping_planes) == 6:
             self.x = self.xmin_plane.position[2], self.xmax_plane.position[2]
-            self.x = self.ymin_plane.position[1], self.ymax_plane.position[1]
-            self.x = self.zmin_plane.position[0], self.zmax_plane.position[0]
+            self.y = self.ymin_plane.position[1], self.ymax_plane.position[1]
+            self.z = self.zmin_plane.position[0], self.zmax_plane.position[0]
 
         else:
             self.x = xmin, xmax
