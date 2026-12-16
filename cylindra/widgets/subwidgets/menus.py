@@ -904,6 +904,17 @@ class AnalysisMenu(ChildWidget):
                 _Logger.print_html(f"Spline {i}: Handedness {_is_correct}")
                 yield
 
+        @set_design(text=capitalize)
+        @do_not_record
+        def open_plane_clipper(self):
+            """Open the plane clipper widget."""
+            from cylindra.widgets.subwidgets.plane_clip import TomogramPlaneClip
+
+            main = self._get_main()
+
+            clip = TomogramPlaneClip(main)
+            main.parent_viewer.window.add_dock_widget(clip, name="Tomogram plane clip")
+
     sep3 = Separator
 
     @set_design(text=capitalize)
