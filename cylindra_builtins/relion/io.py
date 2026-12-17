@@ -10,6 +10,7 @@ from magicclass.types import Optional, Path
 from magicclass.utils import thread_worker
 from magicclass.widgets import ConsoleTextEdit
 
+from cylindra._io import split_half_paths
 from cylindra.const import FileFilter, nm
 from cylindra.core import ACTIVE_WIDGETS
 from cylindra.plugin import register_function
@@ -51,6 +52,7 @@ BINNING = "rlnTomoTomogramBinning"
 OPTICS_GROUP = "rlnOpticsGroup"
 REC_TOMO_PATH = "rlnTomoReconstructedTomogram"
 REC_TOMO_HALF1_PATH = "rlnTomoReconstructedTomogramHalf1"
+REC_TOMO_HALF2_PATH = "rlnTomoReconstructedTomogramHalf2"
 REC_TOMO_DENOISED_PATH = "rlnTomoReconstructedTomogramDenoised"
 TILT_STAR = "rlnTomoTiltSeriesStarFile"
 TILT_ANGLE = "rlnTomoNominalStageTiltAngle"
@@ -139,7 +141,7 @@ def save_molecules(
     save_path = Path(save_path)
     layers = assert_list_of_layers(layers, ui.parent_viewer)
     tomo_name = tomo_name_override or _relion_utils.strip_relion5_prefix(
-        ui.tomogram.image.name
+        _tomogram_file_name(ui.tomogram)
     )
     df = _mole_to_star_df(
         [layer.molecules for layer in layers],
@@ -300,7 +302,7 @@ def _iter_dataframe_from_path_sets(
             )
             center_zyx = ts_info.tomogram_center
         else:
-            tomo_name = _relion_utils.strip_relion5_prefix(path_info.image.stem)
+            tomo_name = _image_path_to_tomo_name(path_info.image)
             img = path_info.lazy_imread()
             tomo = CylTomogram.from_image(
                 img,
@@ -360,7 +362,7 @@ def save_splines(
     orig = ui.tomogram.origin
     if not shift_by_origin:
         orig = type(orig)(0.0, 0.0, 0.0)
-    tomo_name = tomo_name_override or ui.tomogram.image.name
+    tomo_name = tomo_name_override or _tomogram_file_name(ui.tomogram)
     centerz, centery, centerx = _relion_center_zyx(ui.tomogram)
     for i, spl in enumerate(ui.splines):
         num = int(spl.length() / interval)
@@ -417,6 +419,10 @@ def open_relion_job(
     classification and 3D refinement jobs are supported. Tilt series alignment jobs
     are also supported, which always create projects from the tilt series.
 
+    If the half tomograms are reconstructed ("Generate tomograms for denoising?" is
+    "Yes" in the RELION job), both of them are opened. The sum of the half tomograms is
+    used as the tomogram.
+
     Parameters
     ----------
     path : path-like
@@ -451,8 +457,9 @@ def open_relion_job(
         pixel size of the tilt series. The coarse tomogram is reconstructed from the
         tilt series when the project is opened, and saved when the project is saved. If
         None, the RELION tomograms are used as the coarse tomograms. If the RELION
-        tomograms are not available, the coarse tomograms are reconstructed with the
-        pixel size of the RELION tomograms, or 2.0 nm for jobs without tomograms.
+        tomograms are not available or only the half tomograms are available, the coarse
+        tomograms are reconstructed with the pixel size of the RELION tomograms, or 2.0
+        nm for jobs without tomograms.
     tomo_height : nm, default 300.0
         Height (thickness along z) of the coarse tomograms reconstructed from the tilt
         series in nm, used only for jobs without the tomogram size (such as tilt series
@@ -467,17 +474,21 @@ def open_relion_job(
             )
             for tomo in job.tomograms
         ]
+        names = [tomo.name for tomo in job.tomograms]
     else:
-        projects = None
+        projects = [
+            _new_tomogram_project(tomo, scale_override, bin_size, invert)
+            for tomo in job.tomograms
+        ]
+        names = [tomo.file_stem for tomo in job.tomograms]
     moles = None
     if job.has_particles:
         moles = list[dict[str, Molecules]]()
-        for i, (tomo, particles) in enumerate(
-            zip(job.tomograms, job.particles, strict=True)
+        for prj, tomo, particles in zip(
+            projects, job.tomograms, job.particles, strict=True
         ):
-            if projects is not None:
+            if use_tilt_series:
                 # centered coordinates are in the tomogram space of the tilt series
-                prj = projects[i]
                 center, scale = prj.tilt_series.tomogram_center, prj.scale
             else:
                 scale = tomo.scale
@@ -494,33 +505,12 @@ def open_relion_job(
         if moles is None:
             raise ValueError(f"Job {path} has no particles to join.")
         moles, splines, molecule_sources = _match_molecules(moles, path_sets)
-    if projects is not None:
-        ui.batch._add_new_projects(
-            [
-                (prj, tomo.name)
-                for prj, tomo in zip(projects, job.tomograms, strict=True)
-            ],
-            save_root=job.project_root,
-            splines=splines,
-            molecules=moles,
-            molecule_sources=molecule_sources,
-        )
-        return
-    paths = [tomo.require_tomo_path() for tomo in job.tomograms]
-    if scale_override is not None:
-        scales = [scale_override] * len(paths)
-    else:
-        scales = [tomo.scale for tomo in job.tomograms]
-    ui.batch._new_projects_from_table(
-        paths,
+    ui.batch._add_new_projects(
+        list(zip(projects, names, strict=True)),
         save_root=job.project_root,
         splines=splines,
-        scale=scales,
-        invert=[invert] * len(paths),
         molecules=moles,
         molecule_sources=molecule_sources,
-        bin_size=[bin_size] * len(paths),
-        tilt_model=[tomo.tilt_model for tomo in job.tomograms],
     )
 
 
@@ -561,10 +551,10 @@ def _preview_open_relion_job(
                 f"{ref_scale:.4f} nm/px, shape {ts_info.reference_shape})"
             )
         else:
-            tomo_path = tomo.require_tomo_path()
+            tomo_paths = tomo.require_tomo_paths()
             scale = scale_override if scale_override is not None else tomo.scale
-            lines.append(f"{_num}{tomo_path.name}")
-            lines.append(f"{_indent}at: {tomo_path.as_posix()}")
+            lines.append(_num + " + ".join(p.name for p in tomo_paths))
+            lines.extend(f"{_indent}at: {p.as_posix()}" for p in tomo_paths)
         binned_scales = ", ".join(f"{scale * b:.4f}" for b in bin_size)
         lines.append(
             f"{_indent}scale: {scale:.4f} nm/px -> {binned_scales} nm/px (binned)"
@@ -593,6 +583,26 @@ def _setup_open_relion_job(ui: "CylindraMainWidget", fgui):
         fgui.tomo_height.enabled = use_tilt_series and not use_relion_tomo
 
     _on_param_changed()
+
+
+def _new_tomogram_project(
+    tomo: "RelionTomogram",
+    scale_override: nm | None,
+    bin_size: list[int],
+    invert: bool,
+) -> "CylindraProject":
+    """Create a new project of the (half) tomograms reconstructed in RELION."""
+    from cylindra.project import CylindraProject
+
+    tomo.require_tomo_paths()
+    return CylindraProject.new(
+        tomo.tomo_path,
+        scale=scale_override if scale_override is not None else tomo.scale,
+        multiscales=bin_size,
+        missing_wedge=tomo.tilt_model,
+        invert=invert,
+        image_halves=tomo.half_paths,
+    )
 
 
 # Pixel size (nm) of the coarse tomograms for the jobs without tomograms, same as the
@@ -684,7 +694,7 @@ class RelionJob:
     @property
     def has_tomograms(self) -> bool:
         """True if the tomograms are reconstructed in RELION."""
-        return all(tomo.tomo_path is not None for tomo in self.tomograms)
+        return all(tomo.has_tomogram for tomo in self.tomograms)
 
     @property
     def has_particles(self) -> bool:
@@ -726,7 +736,7 @@ def _parse_relion_job_by_type(path: Path, jobtype: str):
             )
         tomograms = TomogramStar(star_path).list_tomograms(rln_project_path)
         for tomo in tomograms:
-            tomo.tomo_path = None
+            tomo.tomo_path = tomo.half_paths = None
         particles = [None] * len(tomograms)
     elif jobtype in ("relion.picktomo", "relion.pseudosubtomo"):
         if not (opt_star_path := job_dir_path / "optimisation_set.star").exists():
@@ -795,7 +805,7 @@ def _match_molecules(
         if prj.tilt_series is not None:
             tomo_name = _tilt_series_tomo_name(prj)
         else:
-            tomo_name = _relion_utils.strip_relion5_prefix(prj.image.stem)
+            tomo_name = _image_path_to_tomo_name(prj._batch_image_path())
         mole_dict = {}
         mole_source = {}
         for molecule_id, mole in enumerate(
@@ -838,6 +848,8 @@ class RelionTomogram:
     """Name of the tomogram (rlnTomoName)."""
     tomo_path: Path | None
     """Path to the reconstructed tomogram, if any."""
+    half_paths: tuple[Path, Path] | None
+    """Paths to the half tomograms, if they are used instead of `tomo_path`."""
     tilt_series_path: Path | None
     """Path to the STAR file of the tilt series, if any."""
     pixel_size: nm
@@ -862,16 +874,31 @@ class RelionTomogram:
         binning = self.binning or 1.0
         return tuple(s / binning for s in self.size)
 
-    def require_tomo_path(self) -> Path:
-        """Path to the reconstructed tomogram, or raise an error if not available."""
-        if self.tomo_path is None:
-            raise ValueError(
-                f"Tomogram {self.name!r} is not reconstructed. Expected either "
-                f"{REC_TOMO_DENOISED_PATH!r}, {REC_TOMO_PATH!r} or "
-                f"{REC_TOMO_HALF1_PATH!r} column in the STAR file. Create the projects "
-                "from the tilt series instead."
-            )
-        return self.tomo_path
+    @property
+    def has_tomogram(self) -> bool:
+        """True if the tomogram or the half tomograms are reconstructed."""
+        return self.tomo_path is not None or self.half_paths is not None
+
+    @property
+    def file_stem(self) -> str:
+        """Stem of the tomogram file, without the half suffix for half tomograms."""
+        stem = self.require_tomo_paths()[0].stem
+        if self.half_paths is not None:
+            stem = _relion_utils.strip_half_suffix(stem)
+        return stem
+
+    def require_tomo_paths(self) -> tuple[Path, ...]:
+        """Path(s) to the tomogram or the two half tomograms, or raise an error."""
+        if self.half_paths is not None:
+            return self.half_paths
+        if self.tomo_path is not None:
+            return (self.tomo_path,)
+        raise ValueError(
+            f"Tomogram {self.name!r} is not reconstructed. Expected either "
+            f"{REC_TOMO_DENOISED_PATH!r}, {REC_TOMO_PATH!r} or both of "
+            f"{REC_TOMO_HALF1_PATH!r} and {REC_TOMO_HALF2_PATH!r} columns in the STAR "
+            "file. Create the projects from the tilt series instead."
+        )
 
 
 class TomogramStar:
@@ -879,16 +906,32 @@ class TomogramStar:
 
     def __init__(self, path: Path):
         self.df = starfile_rs.read_star(path).first().to_polars()
+        self._job_dir = Path(path).parent.resolve()
 
     @property
     def tomo_names(self) -> pl.Series:
         return self.df[TOMO_NAME]
 
-    def _tomo_path_column(self) -> str | None:
-        for col in [REC_TOMO_DENOISED_PATH, REC_TOMO_PATH, REC_TOMO_HALF1_PATH]:
-            if col in self.df.columns:
-                return col
-        return None
+    def _get_tomo_paths(self, row: dict[str, Any], project_dir: Path) -> list[Path]:
+        """Path(s) to the tomogram (one path) or the half tomograms (two paths).
+
+        RELION reconstructs either the full tomogram or the half tomograms in a job. The
+        columns in the input STAR file are kept in the output, so tomograms of this job
+        are prioritized over those of the other jobs.
+        """
+        candidates = [
+            [project_dir / str(row[col]) for col in cols]
+            for cols in [
+                (REC_TOMO_DENOISED_PATH,),
+                (REC_TOMO_HALF1_PATH, REC_TOMO_HALF2_PATH),
+                (REC_TOMO_PATH,),
+            ]
+            if all(row.get(col) is not None for col in cols)
+        ]
+        for paths in candidates:
+            if all(p.resolve().is_relative_to(self._job_dir) for p in paths):
+                return paths
+        return candidates[0] if candidates else []
 
     def iter_tilt_models(self, project_dir: Path) -> Iterator[dict | None]:
         if TILT_STAR not in self.df.columns:
@@ -907,7 +950,6 @@ class TomogramStar:
     def list_tomograms(self, project_dir: Path) -> list[RelionTomogram]:
         """List all the tomograms. Relative paths are resolved in `project_dir`."""
         columns = self.df.columns
-        tomo_col = self._tomo_path_column()
         has_size = all(c in columns for c in TOMO_SIZE)
         out = list[RelionTomogram]()
         for row, tilt_model in zip(
@@ -915,10 +957,7 @@ class TomogramStar:
             self.iter_tilt_models(project_dir),
             strict=True,
         ):
-            if tomo_col is not None and row[tomo_col] is not None:
-                tomo_path = project_dir / str(row[tomo_col])
-            else:
-                tomo_path = None
+            tomo_paths = self._get_tomo_paths(row, project_dir)
             if TILT_STAR in columns and row[TILT_STAR] is not None:
                 ts_path = project_dir / str(row[TILT_STAR])
             else:
@@ -931,7 +970,8 @@ class TomogramStar:
             out.append(
                 RelionTomogram(
                     name=str(row[TOMO_NAME]),
-                    tomo_path=tomo_path,
+                    tomo_path=tomo_paths[0] if len(tomo_paths) == 1 else None,
+                    half_paths=tuple(tomo_paths) if len(tomo_paths) == 2 else None,
                     tilt_series_path=ts_path,
                     pixel_size=float(row[PIXEL_SIZE]) / 10,
                     binning=float(binning) if binning is not None else None,
@@ -986,6 +1026,24 @@ def _relion_center_zyx(tomo: "CylTomogram") -> np.ndarray:
         # centered coordinates of RELION are those of the tilt series
         return np.asarray(ts.tomogram_center)
     return _relion_utils.shape_to_center_zyx(tomo.shape, tomo.scale)
+
+
+def _tomogram_file_name(tomo: "CylTomogram") -> str:
+    """File name of the tomogram, without the half suffix for half tomograms."""
+    if tomo.image_halves is not None and tomo.image.source is None:
+        # the sum of the half tomograms, which does not have the file name
+        path1 = Path(tomo.image_halves[0].source)
+        return _relion_utils.strip_half_suffix(path1.stem)
+    return tomo.image.name
+
+
+def _image_path_to_tomo_name(path: Path) -> str:
+    """The tomogram name (rlnTomoName) from the path of the (half) tomograms."""
+    if (halves := split_half_paths(path)) is not None:
+        stem = _relion_utils.strip_half_suffix(halves[0].stem)
+    else:
+        stem = Path(path).stem
+    return _relion_utils.strip_relion5_prefix(stem)
 
 
 def _tilt_series_tomo_name(prj: "CylindraProject") -> str:

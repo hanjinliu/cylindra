@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -61,6 +62,11 @@ def read_loop_block(path: Path, block_name: str = "particles") -> pl.DataFrame:
 
 def shape_to_center_zyx(shape: tuple[int, int, int], scale: float) -> np.ndarray:
     return (np.array(shape) / 2 - 1) * scale
+
+
+def strip_half_suffix(name: str) -> str:
+    """Strip the RELION 5.0 "_half1" or "_half2" suffix from the file stem."""
+    return re.sub(r"_half[12]$", "", name)
 
 
 def strip_relion5_prefix(name: str):

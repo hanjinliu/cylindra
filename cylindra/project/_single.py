@@ -11,6 +11,7 @@ import polars as pl
 from pydantic import ConfigDict, Field
 
 from cylindra import _config
+from cylindra._io import join_half_paths
 from cylindra.const import ImageFilter, cast_dataframe, get_versions
 from cylindra.const import PropertyNames as H
 from cylindra.project._base import (
@@ -104,27 +105,33 @@ class CylindraProject(BaseProject):
         project_path: Path | None = None,
         invert_reference: bool = False,
         tilt_series: TiltSeriesInfo | None = None,
+        image_halves: tuple[PathLike, PathLike] | None = None,
     ):
         """Create a new project.
 
         If `tilt_series` is given, the tomogram is opened from the tilt series, and
-        `image` can be None.
+        `image` can be None. `image` can also be None if `image_halves` is given, in
+        which case the tomogram is the sum of the half tomograms.
         """
         from cylindra import _io
 
         _versions = get_versions()
-        if image is None and tilt_series is None:
+        if image is None and tilt_series is None and image_halves is None:
             raise ValueError("image must not be None.")
         if scale is None:
-            if image is None:
+            if image is not None:
+                header = _io.read_header(image)
+            elif image_halves is not None:
+                header = _io.read_header(image_halves[0])
+            else:
                 raise ValueError("scale must be given for a tilt series.")
-            header = _io.read_header(image)
             scale = header.scale["x"]
         return CylindraProject(
             datetime=datetime.now().strftime("%Y/%m/%d %H:%M:%S"),
             version=_versions.pop("cylindra", "unknown"),
             dependency_versions=_versions,
             image=image,
+            image_halves=image_halves,
             image_reference=image_reference,
             scale=scale,
             multiscales=list(multiscales),
@@ -149,7 +156,6 @@ class CylindraProject(BaseProject):
 
         with _prep_save_dir(project_dir) as results_dir:
             expr_open = parse(self._open_image_script(), squeeze=False)
-            # TODO: consider half tomos
             expr = as_main_function(expr_open)
             self._script_py_path(results_dir).write_text(expr)
             self_copy = self.model_copy()
@@ -175,7 +181,7 @@ class CylindraProject(BaseProject):
         """The script that opens the tomogram of this new project."""
         scale = self.scale
         if (ts := self.tilt_series) is None:
-            path = Path(self.image).as_posix()
+            path = self._batch_image_path().as_posix()
             bin_size = self.multiscales
             tilt_range = self.missing_wedge.as_param()
             invert = self.invert
@@ -787,13 +793,35 @@ class CylindraProject(BaseProject):
 
         For a tomogram opened from a tilt series, it is the path of the tilt series,
         which may be a file in the project (or in the tar or zip file of the project).
+        For a tomogram that only has the half tomograms, it is the joined path of them,
+        which can be read by `lazy_imread`.
         """
         if (ts_info := self.tilt_series) is None:
-            return None if self.image is None else Path(self.image)
+            if self.image is not None:
+                return Path(self.image)
+            if self.image_halves is not None:
+                return join_half_paths(*self.image_halves)
+            return None
         path = Path(ts_info.path)
         if not path.is_absolute() and self.project_path is not None:
             path = Path(self.project_path) / path
         return path
+
+    def _find_image_path(self) -> Path | None:
+        """Path of the existing tomogram that can be read by `lazy_imread`.
+
+        This is the joined path of the half tomograms if the project only has them, and
+        None if the tomogram is not found or is opened from a tilt series.
+        """
+        if self.image is not None:
+            if Path(self.image).exists():
+                return Path(self.image)
+            return self._try_resolve_image_relative()
+        if self.image_halves is not None and all(
+            Path(p).exists() for p in self.image_halves
+        ):
+            return join_half_paths(*self.image_halves)
+        return None
 
     def load_tilt_series_loader(self) -> "BackProjectionLoader":
         """Create the loader that reconstructs subtomograms from the tilt series."""

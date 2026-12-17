@@ -109,9 +109,9 @@ class ComponentsViewer(MagicTemplate):
             self.components._add_layer(layer, info.visible)
 
         # draw edge
-        if project.image is None or not project.image.exists():
+        if (img_path := project._find_image_path()) is None:
             return
-        img = lazy_imread(project.image)
+        img = lazy_imread(img_path)
         nz, ny, nx = img.shape
         for z in [0, nz]:
             arr = (
@@ -205,7 +205,9 @@ class ProjectViewer(MagicTemplate):
         """Preview the tomogram image."""
         from cylindra._previews import view_image
 
-        return view_image(self._project.image, parent=self)
+        if (img_path := self._project._find_image_path()) is None:
+            raise ValueError("Image file not found.")
+        return view_image(img_path, parent=self)
 
     @set_design(text="Close", location=Menu)
     def close_window(self):

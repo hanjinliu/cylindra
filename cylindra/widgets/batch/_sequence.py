@@ -24,7 +24,7 @@ from magicgui.types import Separator
 from magicgui.widgets import ComboBox, Container, Widget
 
 from cylindra._config import get_config
-from cylindra._io import lazy_imread
+from cylindra._io import lazy_imread_float
 from cylindra.const import FileFilter
 from cylindra.core import ACTIVE_WIDGETS
 from cylindra.project import CylindraProject, get_project_file
@@ -270,11 +270,13 @@ class Project(MagicTemplate):
             return project.load_tilt_series_loader().replace(
                 molecules=Molecules.concat(molecules), order=order
             )
-        img = lazy_imread(project.image, chunks=get_config().dask_chunk).value
-        if project.invert:
-            img = -img
+        img = lazy_imread_float(
+            project._batch_image_path(),
+            chunks=get_config().dask_chunk,
+            invert=project.invert,
+        )
         return SubtomogramLoader(
-            img,
+            img.value,
             molecules=Molecules.concat(molecules),
             order=order,
             scale=project.scale,
@@ -287,13 +289,8 @@ class Project(MagicTemplate):
         if project.tilt_series is not None:
             # the tilt series is read from the project when the loader is created
             img_path = project._batch_image_path()
-        elif project.image is None or not Path(project.image).exists():
-            if rpath := project._try_resolve_image_relative():
-                img_path = rpath
-            else:
-                raise ValueError("No image path found in the project.")
-        else:
-            img_path = Path(project.image)
+        elif (img_path := project._find_image_path()) is None:
+            raise ValueError("No image path found in the project.")
         mole_paths = [mole.line.value for mole in self.molecules if mole.check]
         return img_path, mole_paths, prj_path
 
