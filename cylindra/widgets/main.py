@@ -380,8 +380,9 @@ class CylindraMainWidget(MagicTemplate):
             prefix="cylindra",
         )
 
-    def _apply_app_config(self):
+    def _apply_app_config(self, viewer: "napari.Viewer | None" = None):
         cfg = _config.get_config()
+        viewer = viewer or self.parent_viewer
 
         # dask worker number
         if cfg.default_dask_n_workers is not None:
@@ -392,9 +393,9 @@ class CylindraMainWidget(MagicTemplate):
 
         match cfg.camera_orientation_style:
             case "napari":
-                self.parent_viewer.scene.camera.orientation2d = ("down", "right")
+                viewer.scene.camera.orientation2d = ("down", "right")
             case "3dmod":
-                self.parent_viewer.scene.camera.orientation2d = ("up", "right")
+                viewer.scene.camera.orientation2d = ("up", "right")
 
         self._reserved_layers.set_light_background(cfg.use_light_background_colormap)
 
