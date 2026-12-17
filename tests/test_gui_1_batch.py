@@ -8,6 +8,7 @@ from magicclass import testing as mcls_testing
 from magicgui.application import use_app
 
 from cylindra.components.landscape import Landscape
+from cylindra.project import CylindraProject
 from cylindra.widgets import CylindraMainWidget
 from cylindra.widgets.sta import MaskChoice
 
@@ -117,6 +118,42 @@ def test_project_io(ui: CylindraMainWidget, tmpdir):
         save_root=root / "new_projects",
         ref_paths=[TEST_DIR / "13pf_MT.tif", TEST_DIR / "14pf_MT.tif"],
     )
+
+
+def test_project_io_inverted(ui: CylindraMainWidget, tmp_path: Path):
+    # the second image needs inversion
+    image_path = TEST_DIR / "13pf_MT.tif"
+    mole = CylindraProject.from_file(PROJECT_DIR_13PF).load_molecules("Mole-0")
+    paths = []
+    for i, invert in enumerate([False, True]):
+        prj = CylindraProject.new(image_path, scale=1.052, invert=invert)
+        prj.save(tmp_path / f"prj-{i}", molecules={"Mole-0": mole})
+        paths.append((image_path, ["Mole-0.csv"], tmp_path / f"prj-{i}"))
+    ui.batch.construct_loader(paths=paths, name="Loader")
+    ui.batch.sta.filter_loader("Loader", "pl.col('image-id') == 1")
+    ui.batch.sta.split_loader("Loader", by="image-id")
+    names = ["Loader", "Loader-Filt", "Loader_0", "Loader_1"]
+
+    def _averages() -> dict[int, np.ndarray]:
+        assert [info.name for info in ui.batch.loader_infos] == names
+        out = {}
+        for name in names:
+            loader = ui.batch.sta.get_loader(name).replace(output_shape=(9, 9, 9))
+            for image_id, each in loader.groupby("image-id"):
+                out[name, image_id] = np.asarray(each.average())
+        return out
+
+    old = _averages()
+    assert len(old) == 5
+    np.testing.assert_allclose(old["Loader", 1], -old["Loader", 0], rtol=1e-4)
+    ui.batch.save_batch_project(tmp_path / "batch")
+    ui.batch.load_batch_project(tmp_path / "batch")
+    new = _averages()
+    assert new.keys() == old.keys()
+    for key in old:
+        np.testing.assert_allclose(new[key], old[key], rtol=1e-4, err_msg=str(key))
+    assert ui.batch.loader_infos["Loader"].invert == {0: False, 1: True}
+    assert ui.batch.loader_infos["Loader-Filt"].invert == {1: True}
 
 
 def test_view(ui: CylindraMainWidget):

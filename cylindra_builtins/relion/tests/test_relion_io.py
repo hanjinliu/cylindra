@@ -21,6 +21,7 @@ from cylindra_builtins import relion
 from cylindra_builtins.relion._relion_utils import read_loop_block
 from cylindra_builtins.relion.io import (
     POS_CENTERED,
+    TomogramStar,
     _mole_to_star_df,
     _particles_to_molecules,
     _preview_open_relion_job,
@@ -28,6 +29,7 @@ from cylindra_builtins.relion.io import (
 
 TEST_JOB_DIR = Path(__file__).parent / "test_jobs"
 JOB_TOMO_DIR = TEST_JOB_DIR / "Tomograms" / "job_tomo"
+JOB_TOMO_HALFS_DIR = TEST_JOB_DIR / "Tomograms" / "job_tomo_halfs"
 JOB_PICK_DIR = TEST_JOB_DIR / "Picks" / "job_picks"
 JOB_CLASS3D_DIR = TEST_JOB_DIR / "Class3D" / "job_class3d"
 JOB_REFINE_DIR = TEST_JOB_DIR / "Refine3D" / "job_refine"
@@ -119,16 +121,22 @@ def test_particles_to_molecules_not_centered(ui: CylindraMainWidget):
     assert_allclose(mole_new.rotator.as_matrix(), mole.rotator.as_matrix(), atol=1e-5)
 
 
+def _prep_job_tomograms() -> list[Path]:
+    """Create the tomograms of the test jobs if they do not exist yet."""
+    tomo_dir = JOB_TOMO_DIR / "tomograms"
+    tomo_dir.mkdir(exist_ok=True)
+    paths = []
+    for stem in ["13pf_MT", "14pf_MT"]:
+        path = tomo_dir / f"{stem}.mrc"
+        if not path.exists():
+            ip.imread(TEST_DIR / f"{stem}.tif").imsave(path)
+        paths.append(path)
+    return paths
+
+
 def test_opening_jobs(ui: CylindraMainWidget, tmpdir):
     tmpdir = Path(tmpdir)
-    path_13pf = JOB_TOMO_DIR.joinpath("tomograms", "13pf_MT.mrc")
-    path_14pf = JOB_TOMO_DIR.joinpath("tomograms", "14pf_MT.mrc")
-    if not (tomo_dir := JOB_TOMO_DIR.joinpath("tomograms")).exists():
-        tomo_dir.mkdir()
-    if not path_13pf.exists():
-        ip.imread(TEST_DIR / "13pf_MT.tif").imsave(path_13pf)
-    if not path_14pf.exists():
-        ip.imread(TEST_DIR / "14pf_MT.tif").imsave(path_14pf)
+    _prep_job_tomograms()
     relion.open_relion_job(ui, JOB_TOMO_DIR / "job.star")
     assert len(ui.batch.constructor.projects) == 2
     ui.batch.constructor.projects[0].send_to_viewer()
@@ -189,6 +197,31 @@ def test_opening_jobs(ui: CylindraMainWidget, tmpdir):
         path_sets=ui.batch._get_loader_paths(),
     )
     _preview_open_relion_job(ui, JOB_REFINE_DIR / "job.star")
+
+
+def test_opening_half_tomogram_job(ui: CylindraMainWidget):
+    # the same tomogram is used for both of the half tomograms in this job
+    paths = _prep_job_tomograms()
+    _preview_open_relion_job(ui, JOB_TOMO_HALFS_DIR / "job.star")
+    relion.open_relion_job(ui, JOB_TOMO_HALFS_DIR / "job.star")
+    assert len(ui.batch.constructor.projects) == 2
+    tilt_ranges = [(-60.1, 59.9), (-60.0, 60.0)]
+    for prj_widget, path, tilt_range in zip(
+        ui.batch.constructor.projects, paths, tilt_ranges, strict=True
+    ):
+        prj = prj_widget.project
+        assert Path(prj_widget.path) == JOB_TOMO_HALFS_DIR / "cylindra" / path.stem
+        assert prj.image is None
+        assert tuple(Path(p) for p in prj.image_halves) == (path, path)
+
+        prj_widget.send_to_viewer()
+        assert not ui.tomogram.is_dummy
+        assert ui.tomogram.has_halves
+        assert ui.tomogram.scale == pytest.approx(1.052)
+        assert ui.tomogram.tilt_model.tilt_range == pytest.approx(tilt_range)
+        # sum of the half tomograms, inverted by default
+        img = np.asarray(ip.imread(path)).astype(np.float32)
+        assert_allclose(ui.tomogram.image.compute(), -2 * img, rtol=1e-5)
 
 
 TS_SCALE = 1.052  # nm/pixel of the tilt series
@@ -525,3 +558,177 @@ def test_open_relion_job_from_tilt_series(
         ui, jobs.align / "job.star", reference_scale=TS_SCALE * 2, tomo_height=42.0
     )
     _preview_open_relion_job(ui, jobs.tomo / "job.star", use_tilt_series=True)
+
+
+class RelionHalfTomogramJobs(NamedTuple):
+    tomo: Path  # Reconstruct tomograms job directory
+    pick: Path  # Pick job directory
+    halves: tuple[Path, Path]  # half tomograms of TS_01
+    particles_zyx: np.ndarray  # centered coordinates of the particles in Angstrom
+
+
+HALF_TOMO_COLUMNS = {
+    "rlnTomoName": ["TS_01"],
+    "rlnTomoTiltSeriesPixelSize": [TS_SCALE * 10],
+    "rlnTomoTomogramBinning": [1.0],
+    "rlnTomoSizeX": [84],
+    "rlnTomoSizeY": [136],
+    "rlnTomoSizeZ": [36],
+}
+
+
+@pytest.fixture
+def relion_half_tomogram_jobs(tmp_path: Path):
+    """A RELION project with "Generate tomograms for denoising?" set to "Yes"."""
+    rln_dir = tmp_path / "relion"
+    tomo_dir = rln_dir / "Tomograms" / "job006"
+    tomo_dir.joinpath("tomograms").mkdir(parents=True)
+    img = ip.imread(TEST_DIR / "13pf_MT.tif").as_float()
+    rng = np.random.default_rng(0)
+    halves = []
+    for i in [1, 2]:
+        path = tomo_dir / "tomograms" / f"rec_TS_01_half{i}.mrc"
+        noise = rng.normal(scale=img.std(), size=img.shape).astype(np.float32)
+        (img + noise).imsave(path)
+        halves.append(path)
+    nz, ny, nx = img.shape
+    columns = HALF_TOMO_COLUMNS | {
+        "rlnTomoSizeX": [nx],
+        "rlnTomoSizeY": [ny],
+        "rlnTomoSizeZ": [nz],
+        # RELION does not write the rlnTomoReconstructedTomogram column in this case
+        "rlnTomoReconstructedTomogramHalf1": [
+            "Tomograms/job006/tomograms/rec_TS_01_half1.mrc"
+        ],
+        "rlnTomoReconstructedTomogramHalf2": [
+            "Tomograms/job006/tomograms/rec_TS_01_half2.mrc"
+        ],
+    }
+    _write_star(tomo_dir / "tomograms.star", "global", columns)
+    _write_job_star(tomo_dir, "relion.reconstructtomograms")
+
+    pick_dir = rln_dir / "Picks" / "job007"
+    particles_zyx = np.array([[0.0, 0.0, 0.0], [10.0, -100.0, 50.0]])
+    _write_star(
+        pick_dir / "particles.star",
+        "particles",
+        {
+            "rlnTomoName": ["TS_01"] * 2,
+            "rlnTomoParticleName": ["TS_01/1", "TS_01/2"],
+            "rlnCenteredCoordinateXAngst": particles_zyx[:, 2].tolist(),
+            "rlnCenteredCoordinateYAngst": particles_zyx[:, 1].tolist(),
+            "rlnCenteredCoordinateZAngst": particles_zyx[:, 0].tolist(),
+        },
+    )
+    _write_star(
+        pick_dir / "optimisation_set.star",
+        "optimisation_set",
+        {
+            "rlnTomoTomogramsFile": ["Tomograms/job006/tomograms.star"],
+            "rlnTomoParticlesFile": ["Picks/job007/particles.star"],
+        },
+        loop=False,
+    )
+    _write_job_star(pick_dir, "relion.picktomo")
+    return RelionHalfTomogramJobs(tomo_dir, pick_dir, tuple(halves), particles_zyx)
+
+
+def test_open_relion_job_half_tomograms(
+    ui: CylindraMainWidget,
+    relion_half_tomogram_jobs: RelionHalfTomogramJobs,
+    tmp_path: Path,
+):
+    jobs = relion_half_tomogram_jobs
+    img_sum = sum(np.asarray(ip.imread(p)) for p in jobs.halves)
+
+    _preview_open_relion_job(ui, jobs.tomo / "job.star")
+    relion.open_relion_job(ui, jobs.tomo / "job.star")
+    assert len(ui.batch.constructor.projects) == 1
+    prj = _batch_project(ui)
+    assert prj.project_path.stem == "rec_TS_01"
+    assert prj.image is None
+    assert tuple(Path(p) for p in prj.image_halves) == jobs.halves
+    assert prj.scale == pytest.approx(TS_SCALE)
+    assert prj.invert
+    script = prj._script_py_path(prj.project_path).read_text()
+    assert "rec_TS_01_half1.mrc;" in script
+
+    # both of the half tomograms are opened (and inverted)
+    ui.batch.constructor.projects[0].send_to_viewer()
+    assert not ui.tomogram.is_dummy
+    assert ui.tomogram.has_halves
+    assert_allclose(ui.tomogram.image.compute(), -img_sum, rtol=1e-5)
+    for half, path in zip(ui.tomogram.image_halves, jobs.halves, strict=True):
+        assert_allclose(half.compute(), -np.asarray(ip.imread(path)), rtol=1e-5)
+    ui.save_project(tmp_path / "saved")
+    prj = CylindraProject.from_file(tmp_path / "saved")
+    assert prj.image is None
+    assert tuple(Path(p) for p in prj.image_halves) == jobs.halves
+
+    # particles
+    relion.open_relion_job(ui, jobs.pick / "job.star")
+    prj = _batch_project(ui)
+    assert tuple(Path(p) for p in prj.image_halves) == jobs.halves
+    path_sets = ui.batch._get_loader_paths()
+    relion.save_molecules_for_import(ui, tmp_path / "import.star", path_sets)
+    df = read_loop_block(tmp_path / "import_particles" / "TS_01_particles.star")
+    assert df["rlnTomoName"].to_list() == ["TS_01"] * 2
+    assert_allclose(df.select(POS_CENTERED).to_numpy(), jobs.particles_zyx, atol=1e-3)
+    relion.open_relion_job(
+        ui,
+        jobs.pick / "job.star",
+        project_root=tmp_path / "pick-joined",
+        join_molecules_by_id=True,
+        path_sets=path_sets,
+    )
+    mole = _batch_project(ui).load_molecules("Mole-0")
+    assert_allclose(mole.pos, prj.load_molecules("Mole-0").pos, atol=1e-4)
+
+    ui.batch.constructor.projects[0].send_to_viewer()
+    relion.save_molecules(ui, tmp_path / "mole.star", list(ui.mole_layers))
+    df = read_loop_block(tmp_path / "mole.star")
+    assert df["rlnTomoName"].to_list() == ["TS_01"] * 2
+
+    # subtomograms are loaded from the sum of the half tomograms
+    ui.batch.construct_loader(ui.batch._get_loader_paths(), name="Loader")
+
+    def _average():
+        loader = ui.batch.loader_infos["Loader"].loader
+        return np.asarray(loader.replace(output_shape=(9, 9, 9)).average())
+
+    avg = _average()
+    single = ui.batch.constructor.projects[0].get_loader()
+    assert_allclose(avg, single.replace(output_shape=(9, 9, 9)).average(), rtol=1e-4)
+    center = tuple(int(round(c)) for c in mole.pos[0] / TS_SCALE)
+    sub = single.replace(molecules=mole.subset([0]), output_shape=(1, 1, 1), order=0)
+    assert sub.average().item() == pytest.approx(-img_sum[center], rel=1e-4)
+
+    # both of the half tomograms are restored in the batch project
+    ui.batch.save_batch_project(tmp_path / "batch")
+    ui.batch.load_batch_project(tmp_path / "batch")
+    assert_allclose(_average(), avg, rtol=1e-4)
+
+
+def test_tomogram_star_prioritizes_this_job(tmp_path: Path):
+    # columns of the input STAR file are kept in the output of RELION
+    full, half1, half2, denoised = (
+        f"rlnTomoReconstructedTomogram{s}" for s in ["", "Half1", "Half2", "Denoised"]
+    )
+
+    def _list_files(job: str, columns: dict[str, str]) -> list[str]:
+        path = tmp_path / "Tomograms" / job / "tomograms.star"
+        paths = {k: [f"Tomograms/{v}"] for k, v in columns.items()}
+        _write_star(path, "global", HALF_TOMO_COLUMNS | paths)
+        (tomo,) = TomogramStar(path).list_tomograms(tmp_path)
+        return [p.name for p in tomo.require_tomo_paths()]
+
+    halves = {half1: "job2/h1.mrc", half2: "job2/h2.mrc"}
+    all_columns = {full: "job1/f.mrc", denoised: "job3/d.mrc"} | halves
+    assert _list_files("job1", all_columns) == ["f.mrc"]
+    assert _list_files("job2", all_columns) == ["h1.mrc", "h2.mrc"]
+    assert _list_files("job3", all_columns) == ["d.mrc"]
+    # tomograms of the other jobs
+    assert _list_files("job4", all_columns) == ["d.mrc"]
+    assert _list_files("job4", {full: "job1/f.mrc"} | halves) == ["h1.mrc", "h2.mrc"]
+    with pytest.raises(ValueError, match="not reconstructed"):
+        _list_files("job2", {half1: "job2/h1.mrc"})

@@ -226,9 +226,9 @@ class BatchSubtomogramAveraging(MagicTemplate):
         for _key, loader in batch_loader.groupby(by):
             existing_id = set(loader.features[Mole.image])
             image_paths = {
-                k: v for k, v in batch_info.image_paths.items() if v in existing_id
+                k: v for k, v in batch_info.image_paths.items() if k in existing_id
             }
-            invert = {k: v for k, v in batch_info.invert.items() if v in existing_id}
+            invert = {k: v for k, v in batch_info.invert.items() if k in existing_id}
             parent._add_loader(loader, f"{loader_name}_{_key}", image_paths, invert)
 
         if delete_old:
@@ -267,8 +267,8 @@ class BatchSubtomogramAveraging(MagicTemplate):
         loaderlist.add_loader(
             new,
             name=f"{info.name}-Filt",
-            image_paths={k: v for k, v in info.image_paths.items() if v in existing_id},
-            invert={k: v for k, v in info.invert.items() if v in existing_id},
+            image_paths={k: v for k, v in info.image_paths.items() if k in existing_id},
+            invert={k: v for k, v in info.invert.items() if k in existing_id},
         )
         return None
 

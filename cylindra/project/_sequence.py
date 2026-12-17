@@ -200,7 +200,7 @@ class ProjectSequence(MutableSequence[CylindraProject]):
                 return True
 
         for idx, prj in enumerate(self._projects):
-            if prj.image is None or not prj.image.exists():
+            if (img_path := prj._find_image_path()) is None:
                 if not allow_no_image:
                     raise ValueError(
                         f"Image file not found in project at {prj.project_path}."
@@ -209,7 +209,7 @@ class ProjectSequence(MutableSequence[CylindraProject]):
 
                 img = np.zeros((0, 0, 0), dtype=np.float32)  # dummy
             else:
-                img = lazy_imread(prj.image, chunks=get_config().dask_chunk).value
+                img = lazy_imread(img_path, chunks=get_config().dask_chunk).value
             with prj.open_project() as dir:
                 for info, mole in prj.iter_load_molecules(dir):
                     if not name_filter(info.stem):

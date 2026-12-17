@@ -6,7 +6,7 @@ import macrokit as mk
 from pydantic import BaseModel, Field
 
 from cylindra._config import get_config
-from cylindra._io import lazy_imread
+from cylindra._io import lazy_imread_float, split_half_paths
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import get_versions, nm
 from cylindra.project._base import BaseProject, PathLike, resolve_path
@@ -81,6 +81,8 @@ class CylindraBatchProject(BaseProject):
     ) -> "CylindraBatchProject":
         def as_relative(p: Path):
             assert isinstance(p, Path)
+            if split_half_paths(p) is not None:
+                return p  # two half tomograms, not a single relative path
             try:
                 out = p.relative_to(project_dir)
             except Exception:
@@ -213,7 +215,11 @@ class CylindraBatchProject(BaseProject):
             mole_dict = dict(Molecules.from_file(lmodel.molecule).groupby(Mole.image))
             for imginfo in lmodel.images:
                 loader.add_tomogram(
-                    image=lazy_imread(imginfo.image, chunks=get_config().dask_chunk)
+                    image=lazy_imread_float(
+                        imginfo.image,
+                        chunks=get_config().dask_chunk,
+                        invert=imginfo.invert,
+                    )
                     .set_scale(zyx=imginfo.scale)
                     .value,
                     molecules=mole_dict[imginfo.id],

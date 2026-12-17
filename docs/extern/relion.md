@@ -24,6 +24,10 @@ contains the description of the job. Currently, following RELION jobs are suppor
 - 3D initial reference
 - 3D auto-refine
 
+If "Generate tomograms for denoising?" is set to "Yes" in the reconstruction job, RELION
+only creates the half tomograms. In this case, both of the half tomograms are opened, and
+the sum of them is used as the tomogram.
+
 ### Save Pick Results for Import to RELION
 
 :material-arrow-right-thin-circle-outline: API: [`cylindra_builtins.relion.save_molecules_for_import`][cylindra_builtins.relion.save_molecules_for_import]
