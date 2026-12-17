@@ -349,13 +349,6 @@ class CylindraMainWidget(MagicTemplate):
         # setup auto saver
         self._auto_saver = AutoSaver(self, sec=cfg.autosave_interval)
 
-        # dask worker number
-        if cfg.default_dask_n_workers is not None:
-            if cfg.default_dask_n_workers <= 0:
-                _Logger.warning("Invalid dask worker number. Set to default.")
-            else:
-                self.OthersMenu.configure_dask(cfg.default_dask_n_workers)
-
         @self.macro.on_appended.append
         def _on_appended(expr: mk.Expr):
             self._need_save = not str(expr).startswith(_OPEN_IMAGE_PREFIXES)
@@ -386,6 +379,24 @@ class CylindraMainWidget(MagicTemplate):
             filter=_sw.menus._command_palette_filter,
             prefix="cylindra",
         )
+
+    def _apply_app_config(self):
+        cfg = _config.get_config()
+
+        # dask worker number
+        if cfg.default_dask_n_workers is not None:
+            if cfg.default_dask_n_workers <= 0:
+                _Logger.warning("Invalid dask worker number. Set to default.")
+            else:
+                self.OthersMenu.configure_dask(cfg.default_dask_n_workers)
+
+        match cfg.camera_orientation_style:
+            case "napari":
+                self.parent_viewer.scene.camera.orientation2d = ("down", "right")
+            case "3dmod":
+                self.parent_viewer.scene.camera.orientation2d = ("up", "right")
+
+        self._reserved_layers.set_light_background(cfg.use_light_background_colormap)
 
     @property
     def events(self) -> MainWidgetEvents:

@@ -28,8 +28,11 @@ class ReservedLayers:
     """A class that stores layers reserved for a cylindra session."""
 
     def __init__(self):
+        self.set_light_background(False)
         self.image = Image(
             ip.zeros((1, 1, 1), axes="zyx"),
+            colormap=self._default_cmap,
+            rendering=self._default_3d_rendering,
             units=["nm"] * 3,
             projection_mode="none",
         )
@@ -75,6 +78,8 @@ class ReservedLayers:
         """Reset the reserved image layer"""
         self.image = Image(
             img,
+            colormap=self._default_cmap,
+            rendering=self._default_3d_rendering,
             scale=list(img.scale.values()),
             name=img.name,
             translate=[tr, tr, tr],
@@ -86,6 +91,15 @@ class ReservedLayers:
         self.image.bounding_box.points = False
         self.image.bounding_box.line_color = "#a0a0a0"
         self.image.locked = True
+
+    def set_light_background(self, is_light_background: bool):
+        """Set whether to use a light background colormap."""
+        if is_light_background:
+            self._default_cmap = "gray_r"
+            self._default_3d_rendering = "minip"
+        else:
+            self._default_cmap = "gray"
+            self._default_3d_rendering = "mip"
 
     def highlight_spline(self, i: int):
         """Highlight the current spline."""

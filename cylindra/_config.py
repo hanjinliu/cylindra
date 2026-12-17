@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from functools import wraps
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Literal
 
 from platformdirs import user_cache_dir, user_config_dir
 
@@ -47,6 +47,8 @@ class AppConfig:
     default_dask_n_workers: int | None = None
     use_gpu: bool = True
     tomogram_cache_dir: str = CACHE_DIR.as_posix()
+    camera_orientation_style: Literal["napari", "3dmod"] = "napari"
+    use_light_background_colormap: bool = False
 
     @classmethod
     def from_user_dir(cls, ignore_error: bool = False) -> AppConfig:
