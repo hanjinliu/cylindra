@@ -406,6 +406,7 @@ class CylTomogram(Tomogram):
                     i=i, binsize=binsize, nsamples=1, update=False
                 )
         else:
+            LOGGER.info(" >> Using existing global properties.")
             gprops = spl.props.glob.select(_required)
         gdict = {k: float(gprops[k][0]) for k in _required}
         ancs = spl.prep_anchor_positions(max_interval=max_interval)

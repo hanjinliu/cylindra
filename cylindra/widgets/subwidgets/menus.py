@@ -906,7 +906,7 @@ class AnalysisMenu(ChildWidget):
 
         @set_design(text=capitalize)
         @do_not_record
-        def open_plane_clipper(self):
+        def open_tomogram_plane_clipper(self):
             """Open the plane clipper widget."""
             from cylindra.widgets.subwidgets.plane_clip import TomogramPlaneClip
 
@@ -1163,6 +1163,8 @@ class OthersMenu(ChildWidget):
         default_dask_n_workers: Optional[Annotated[int, {"min": 1, "value": 3}]] = _AppCfg.default_dask_n_workers,
         use_gpu: Annotated[bool, {"label": "use GPU"}] = _AppCfg.use_gpu,
         tomogram_cache_dir: Annotated[Path, {"mode": "d"}] = _AppCfg.tomogram_cache_dir,
+        camera_orientation_style: Literal["napari", "3dmod"] = "napari",
+        use_light_background_colormap: bool = False,
     ):  # fmt: skip
         """Configure cylindra application global parameters.
 
@@ -1184,6 +1186,15 @@ class OthersMenu(ChildWidget):
             (currently does no effect)
         tomogram_cache_dir : Path, optional
             Directory to store cached tomogram files (the scratch directory).
+        camera_orientation_style : str, optional
+            Camera orientation style. The napari-style and 3dmod-style look inverted in
+            y-axis. Camera orientation is only used for displaying the object, so it
+            does not affect the downstream analysis.
+        use_light_background_colormap : bool, optional
+            Whether to use a light background colormap. Cylindra assumes positive signal
+            values, but cryo-EM images are typically negative. Enabling this option
+            will make tomograms appear light-backgrounded (thus more intuitive for
+            cryo-EM images). This does not affect the downstream analysis.
         """
         if not isinstance(molecules_color, str):
             molecules_color = str_color(molecules_color)
@@ -1198,6 +1209,10 @@ class OthersMenu(ChildWidget):
         cfg.default_dask_n_workers = default_dask_n_workers
         cfg.use_gpu = use_gpu
         cfg.tomogram_cache_dir = Path(tomogram_cache_dir).as_posix()
+        cfg.camera_orientation_style = camera_orientation_style
+        cfg.use_light_background_colormap = use_light_background_colormap
+
+        self._get_main()._apply_app_config()
 
     @set_design(text=capitalize, location=Help)
     @do_not_record

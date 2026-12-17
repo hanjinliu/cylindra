@@ -120,7 +120,7 @@ def start(
         # napari-console disables calltips by default. It's better to enable it.
         viewer.window._qt_viewer.console.enable_calltips = True
 
-    viewer.camera.orientation = ("away", "down", "right")
+    viewer.scene.camera.orientation = ("away", "down", "right")
 
     @viewer.bind_key("J", overwrite=True)
     def _focus_up(v: napari.Viewer):
@@ -135,6 +135,7 @@ def start(
         v.layers.selection = {ui._reserved_layers.work}
         ui._reserved_layers.work.mode = "add"
 
+    ui._apply_app_config(viewer)
     ui.show(run=run)
     if add_main_widget:
         try:  # Just in case
