@@ -36,6 +36,11 @@ class TomogramPlaneClip(MagicTemplate):
         self,
         width: Annotated[float, {"label": "Width (nm)"}] = 400,
     ):
+        """Build a plane clip based on the selected points.
+
+        Put at least three points in "Drawing Layer" to define a plane. Clipping planes
+        will be created parallel to the defined plane.
+        """
         points = self._ui._reserved_layers.work.data
         if points.shape[0] < 3:
             raise ValueError("Insufficient points to build a plane.")

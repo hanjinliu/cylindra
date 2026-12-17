@@ -906,7 +906,7 @@ class AnalysisMenu(ChildWidget):
 
         @set_design(text=capitalize)
         @do_not_record
-        def open_plane_clipper(self):
+        def open_tomogram_plane_clipper(self):
             """Open the plane clipper widget."""
             from cylindra.widgets.subwidgets.plane_clip import TomogramPlaneClip
 

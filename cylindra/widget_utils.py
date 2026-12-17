@@ -330,6 +330,7 @@ def plot_signal_noise_profile(df: pl.DataFrame):
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(ncols=2, figsize=(8.4, 3.2))
+    axes: Sequence[plt.Axes]
     axes[0].hist(df["profile_signal"], alpha=0.4, label="signal", color="blue")
     axes[0].hist(df["profile_noise"], alpha=0.4, label="noise", color="gray")
     axes[0].set_xlabel("Energy")

@@ -70,6 +70,21 @@ series.
     than half of the period (about 2 nm for the 4-nm repeat of tubulin), otherwise the
     tilt images may be aligned to the neighboring repeat.
 
+!!! danger
+    Do not measure lattice parameters after refining the tilt series with local
+    alignment (`grid_shape > (1, 1)`), as tilt series will be overfitted to the initial
+    position of molecules. For example, if molecules are created using global-CFT
+    parameters with the default setting of [`map_monomers`](../molecules/spline_to_molecules.md#molecules-on-the-cylinder-surface),
+    molecules are initialized with the equal spacing along the spline, so the tilt
+    series refinement will be biased towards the homogeneous lattice.
+
+    - If you are to measure lattice parameters after tilt series refinement, set
+      `grid_shape` to `(1, 1)`.
+    - If you need local alignment before measuring lattice parameters, use independent
+      molecules. For example, use splines 0, 2, 3 to create molecules for local
+      alignment, and then measure the lattice parameters on spline 1.
+    - Local alignment can be combined with averaging-based methods, such as seam-search.
+
 The refined tilt series alignment (and the reconstructed coarse tomogram, if checked in
 the dialog) are saved in the project directory (`tilt_series.json` and `coarse_tomogram.mrc`)
 when the project is saved.
