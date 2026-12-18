@@ -352,14 +352,3 @@ def test_layer_line_power():
     img[5, :, 15] = np.cos(2 * np.pi * y / 8.0)
     power = utils.layer_line_power(img, 1.0, (3.9, 4.3), sigma=0.0, freq=64 / 4.1)
     assert power.max() < 32**2 * 0.01
-
-
-def test_rotated_auto_zncc_with_corr():
-    yy, xx = np.indices((41, 41))
-    r = np.hypot(yy - 22, xx - 18)
-    img = ip.asarray(np.exp(-((r - 8) ** 2) / 4), axes="zx")
-    degrees = np.linspace(-10, 10, 3) + 180
-    shift, corr = utils.rotated_auto_zncc_with_corr(img, degrees, max_shifts=8)
-    assert_allclose(shift, [2, -2], atol=0.2)
-    assert corr > 0.95
-    assert_allclose(utils.rotated_auto_zncc(img, degrees, max_shifts=8), shift)

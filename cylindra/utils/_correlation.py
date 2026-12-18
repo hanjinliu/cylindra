@@ -53,15 +53,6 @@ def rotated_auto_zncc(
     degrees: Iterable[float],
     max_shifts: tuple[float, float, float] | None = None,
 ) -> NDArray[np.floating]:
-    return rotated_auto_zncc_with_corr(img0, degrees, max_shifts)[0]
-
-
-def rotated_auto_zncc_with_corr(
-    img0: ip.ImgArray,
-    degrees: Iterable[float],
-    max_shifts: tuple[float, float, float] | None = None,
-) -> tuple[NDArray[np.floating], float]:
-    """Return the center offset and the maximum ZNCC with the rotated images."""
     results = list[tuple[np.ndarray, float, float]]()
     for deg in degrees:
         img1 = img0.rotate(deg, mode=Mode.constant, dims=2)
@@ -69,13 +60,13 @@ def rotated_auto_zncc_with_corr(
             (*ip.zncc_maximum_with_corr(img0, img1, max_shifts=max_shifts), deg)
         )
 
-    shift, corr, optimal_deg = max(results, key=lambda x: x[1])
+    shift, _, optimal_deg = max(results, key=lambda x: x[1])
 
     rad = np.deg2rad(optimal_deg - 180.0) / 2
     cos, sin = np.cos(rad), np.sin(rad)
     rot = np.array([[cos, sin], [-sin, cos]], dtype=np.float32)
 
-    return shift @ rot / (2 * cos), float(corr)
+    return shift @ rot / (2 * cos)
 
 
 def angle_corr(
