@@ -1231,9 +1231,12 @@ def test_simulate_tomogram(ui: CylindraMainWidget, tmpdir):
     }
     tmpdir = Path(tmpdir)
     assert len(list(tmpdir.glob("*"))) == 0
+    # the definition of the noise changed
+    with pytest.raises(TypeError, match="noise_sd_relative"):
+        ui.simulator.simulate_tomogram(**kwargs, nsr=[0.5], save_dir=tmpdir)
     ui.simulator.simulate_tomogram(
         **kwargs,
-        nsr=[0.5, 2.0],
+        noise_sd_relative=[7.5, 30.0],
         save_dir=tmpdir,
         ctf={
             "kv": 300,
@@ -1246,7 +1249,7 @@ def test_simulate_tomogram(ui: CylindraMainWidget, tmpdir):
     ui.load_project(tmpdir / "simulation-project.tar", filter=None)
     ui.simulator.simulate_tomogram_and_open(
         **kwargs,
-        nsr=1.2,
+        noise_sd_relative=18.0,
         ctf={
             "kv": 300,
             "spherical_aberration": 2.7,
@@ -1277,7 +1280,7 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     ui.simulator.simulate_tomogram(
         components=[(layer.name, template)],
         save_dir=tmpdir,
-        nsr=[0],
+        noise_sd_relative=[0],
         n_tilt=11,
     )
     img = ip.imread(tmpdir / "image-0.mrc")
@@ -1293,6 +1296,14 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
 
 @pytest_group("simulate", maxfail=1)
 def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
+    from acryo import pipe
+
+    from cylindra._projection import mean_projection_max
+    from cylindra.widgets.subwidgets.simulator import (
+        _noise_sd,
+        _read_template_2d_intensity,
+    )
+
     ui.simulator.create_image_with_straight_line(
         25, (40, 42, 42), scale=0.5, yxrotation=10
     )
@@ -1303,13 +1314,14 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     ui.simulator.simulate_tilt_series(
         components=components,
         save_dir=tmpdir / "dark",
-        nsr=[0],
+        noise_sd_relative=[0, 2.0],
+        seed=0,
         **kwargs,
     )
     ui.simulator.simulate_tilt_series(
         components=components,
         save_dir=tmpdir / "light",
-        nsr=[0],
+        noise_sd_relative=[0],
         ctf={
             "kv": 300,
             "spherical_aberration": 2.7,
@@ -1328,7 +1340,65 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     assert ts_json["image_path"] == "image-0.mrc"
     assert ts_json["ctf"] is not None
 
-    ui.simulator.simulate_tomogram_from_tilt_series(tmpdir / "dark" / "image-0.mrc")
+    # the noise is relative to the 2D intensity of the template per 1 A/pixel, which is
+    # computed at 0.5 nm/pixel
+    intensity = mean_projection_max(pipe.from_file(components[0][1]).provide(0.5)) * 5
+    noise = ip.imread(tmpdir / "dark" / "image-1.mrc") - img_dark
+    assert noise.std() == pytest.approx(2.0 * intensity * (0.1 / 0.5) ** 2, rel=0.02)
+    # the same electron dose at any pixel size
+    assert _noise_sd(intensity, 2.0, 0.1) == pytest.approx(2.0 * intensity)
+    assert _noise_sd(intensity, 2.0, 1.0) == pytest.approx(0.02 * intensity)
+
+    # the information of the simulation is saved
+    info = json.loads((tmpdir / "dark" / "simulation-info.json").read_text())
+    assert info["scale"] == pytest.approx(0.5)
+    assert info["template_2d_intensity"] == pytest.approx(intensity)
+    assert info["template_2d_intensity_scale"] == pytest.approx(0.1)
+    assert info["components"] == [
+        {
+            "layer": components[0][0],
+            "template": components[0][1].as_posix(),
+            "count": ui.mole_layers.last().molecules.count(),
+            "template_2d_intensity": pytest.approx(intensity),
+        }
+    ]
+    assert info["images"] == {
+        "image-0.mrc": {"noise_sd_relative": 0.0},
+        "image-1.mrc": {"noise_sd_relative": 2.0},
+    }
+    assert info["seed"] == 0
+    assert info["ctf"] is None
+    assert not info["light_background"]
+    info = json.loads((tmpdir / "light" / "simulation-info.json").read_text())
+    assert info["ctf"]["defocus"] == -3.0
+    assert info["light_background"]
+
+    # the template 2D intensity is read from the information
+    path_dark = tmpdir / "dark" / "image-0.mrc"
+    assert _read_template_2d_intensity(path_dark) == pytest.approx(intensity)
+    ui.simulator.simulate_tomogram_from_tilt_series(path_dark)
+    ui.simulator.simulate_tomogram_from_tilt_series(
+        path_dark, template_2d_intensity=intensity
+    )
+    (tmpdir / "dark" / "other.mrc").write_bytes(path_dark.read_bytes())
+    with pytest.raises(ValueError, match="not saved by the simulation"):
+        _read_template_2d_intensity(tmpdir / "dark" / "other.mrc")
+    (tmpdir / "copied").mkdir()
+    path_copied = tmpdir / "copied" / "image-0.mrc"
+    path_copied.write_bytes(path_dark.read_bytes())
+    with pytest.raises(ValueError, match="does not exist"):
+        _read_template_2d_intensity(path_copied)
+    info["template_2d_intensity_scale"] = 0.5  # another definition
+    (tmpdir / "copied" / "simulation-info.json").write_text(json.dumps(info))
+    with pytest.raises(ValueError, match="defined at 0.5 nm/pixel"):
+        _read_template_2d_intensity(path_copied)
+    (tmpdir / "copied" / "simulation-info.json").unlink()
+    # not needed without noise
+    ui.simulator.simulate_tomogram_from_tilt_series(path_copied, noise_sd_relative=0)
+    with pytest.raises(ValueError, match="template_2d_intensity"):
+        _noise_sd(0.0, 1.0, 0.5)
+    with pytest.raises(ValueError, match="non-negative"):
+        _noise_sd(intensity, -1.0, 0.5)
 
     # the default settings determined by the simulation are scanned
     dialog = ui.FileMenu.open_tilt_series_loader()

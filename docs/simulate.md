@@ -111,7 +111,7 @@ and the preview is also available.
 
 Once the molecules are ready, you have to assign a template image to each molecules
 layer for simulation. In this method, you can select image files and assign them to one
-of the molecules layers in the viewer. The image don't have to be scaled; it will
+of the molecules layers in the viewer. The image doesn't need to be scaled; it will
 automatically be rescaled to the pixel scale of the tomogram.
 
 !!! warning
@@ -122,9 +122,14 @@ automatically be rescaled to the pixel scale of the tomogram.
 
 There are several methods to simulate images from molecules.
 
-!!! warning title="Change in v1.4.0"
-    Projection and back-projection are now performed in Fourier space. Results may
-    differ from previous versions that performed projection in real space.
+!!! warning "Change in v1.4.0"
+    1. Projection and back-projection are now performed in Fourier space. Results may
+       differ from previous versions that performed projection in real space.
+    2. The noise-to-signal ratio `nsr` was replaced by `noise_sd_relative`, which is
+       relative to the [2D intensity of the templates](#template-2d-intensity)
+       normalized by the pixel size. Therefore, same value can be used for different
+       pixel size in the future. For microtubules, `noise_sd_relative = 30 × nsr × (pixel size in nm)` roughly gives the same noise as `nsr` of the previous
+       versions.
 
 ### 1. Simulate tomograms and save as image files
 
@@ -141,17 +146,9 @@ This method is composed of following steps:
    series images, if CTF parameters are specified. If specified, the simulated CTF will
    be plotted in the logger.
 3. **Add white Gaussian noise** *(optional)*: White Gaussian noise is added to the tilt
-   series images. Noise is defined by noise-to-signal ratio (NSR), where the "signal" is
-   the maximum intensity of the tilt series. You can specify multiple NSRs, as they use
-   the same tilt series prepared in the previous steps
-
-    ??? note "Why the maximum intensity?"
-        The maximum intensity is used to normalize the noise level for consistency
-        between different type of input densities. You may think of using the mean
-        intensity of the input density, but it will be affected by the size of the image;
-        if you padded the image with zeros, the resulting tilt series is exactly the same
-        but the noise level will be different.
-
+   series images. The standard deviation of the noise is `noise_sd_relative` times the
+   [2D intensity of the templates](#template-2d-intensity). You can specify multiple
+   values, as they use the same tilt series prepared in the previous steps.
 4. **Simulate CTF correction** *(optional)*: In the daily cryo-ET analysis, CTF
    correction is usually performed on the tilt series images. You can simulate this step
    by setting the `correct` parameter.
@@ -164,6 +161,28 @@ This method is composed of following steps:
 6. **Save as image files**: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a [project](project_io.md).
 
+#### Template 2D intensity
+
+The template 2D intensity is the mean of the maximum values of the projections of a
+template, over (almost) uniformly distributed projection directions, in-plane rotations
+and subpixel shifts (`cylindra._projection.mean_projection_max`), per 1 Å/pixel. If there are multiple components, the values of the
+templates are averaged with the number of molecules as weights.
+
+The standard deviation of the noise added to the tilt series of pixel size $p$ is
+
+$$
+\sigma = \mathrm{noise\_sd\_relative} \times I_{2D} \times
+\left( \frac{1\ \mathrm{Å}}{p} \right)^2
+$$
+
+where $I_{2D}$ is the template 2D intensity. Because a projection is the sum of the
+voxel values along the beam, the signal per pixel is proportional to $1/p$, while the
+same electron dose gives the noise per pixel proportional to $1/p^2$ in this unit.
+Therefore, the same `noise_sd_relative` gives the same electron dose at any pixel size.
+At 1 Å/pixel, `noise_sd_relative` is roughly the ratio of the noise SD to the maximum of
+the projections of the template. The template 2D intensity is computed at a fixed pixel
+size, because the maximum values of the projections are lowered by a coarse pixel size.
+
 ### 2. Simulate a tomogram and open it in the viewer
 
 :material-arrow-right-thin-circle-outline: API: [`simulate_tomogram_and_open`][cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open]
@@ -172,7 +191,7 @@ This method is composed of following steps:
 
 This method is similar to the [previous one](#1-simulate-tomograms-and-save-as-image-files),
 but the simulated tomogram is immediately opened in the viewer. Because only one
-tomogram can be opened at a time, only one NSR can be specified.
+tomogram can be opened at a time, only one `noise_sd_relative` can be specified.
 
 ### 3. Simulate tilt series
 
@@ -191,7 +210,9 @@ written to the JSON file and the CTF is corrected when the tilt series is opened
 [`.cylindra-defaults.toml`](open_image.md#directory-specific-defaults) file is also
 saved in the directory, so that the "Scan" button of the dialog fills in the parameters
 determined by the simulation (pixel size, `tomo_hand = -1` and the height of the
-simulated tomogram).
+simulated tomogram). The information of the simulation (the pixel size, the
+[template 2D intensity](#template-2d-intensity) of each component, the noise level of
+each tilt series, the CTF parameters and so on) is saved as `simulation-info.json`.
 
 Because `open_tilt_series` expects the tilt series to be light-background, as in the
 cryo-EM images, set `light_background=True` to invert the intensity of the tilt series
@@ -213,3 +234,10 @@ axis is always the y-axis. If the tilt series is generated by
 [the previous method](#3-simulate-tilt-series), you can directly pass the file to this
 method. If you want to use the tilt series generated outside `cylindra`, it must be
 correctly aligned.
+
+To add noise, the [template 2D intensity](#template-2d-intensity) is needed. If
+`template_2d_intensity` is not given, it is read from `simulation-info.json` saved by
+`simulate_tilt_series` in the same directory as the tilt series. For the tilt series
+generated in other ways, give `template_2d_intensity` explicitly. Because the template
+2D intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
+series. It is not used if `noise_sd_relative` is zero.

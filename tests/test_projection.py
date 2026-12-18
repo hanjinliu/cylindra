@@ -1,3 +1,5 @@
+from math import erf
+
 import numpy as np
 import pytest
 from acryo import Molecules
@@ -5,7 +7,11 @@ from numpy.testing import assert_allclose, assert_array_equal
 from scipy.spatial.transform import Rotation
 
 from cylindra._cylindra_ext import extract_central_slices
-from cylindra._projection import project_molecules
+from cylindra._projection import (
+    mean_projection_max,
+    project_molecules,
+    projection_samples,
+)
 
 SIGMA = 1.2  # pixel
 
@@ -87,6 +93,59 @@ def test_project_molecules_components():
     ]
     ts_sum = project_molecules(components, [0, 30], shape, 0.5)
     assert_allclose(ts_sum, ts, atol=ts.max() * 1e-5)
+
+
+def test_projection_samples():
+    n = 1000
+    matrices, shifts = projection_samples(n)
+    assert matrices.shape == (n, 3, 3)
+    assert shifts.shape == (n, 2)
+    assert_allclose(np.linalg.det(matrices), 1.0)
+    assert_allclose(
+        matrices.transpose(0, 2, 1) @ matrices,
+        np.tile(np.eye(3), (n, 1, 1)),
+        atol=1e-12,
+    )
+    # uniform projection directions: E[d] = 0, E[d d^T] = I / 3
+    directions = matrices[:, :, 0]
+    assert_allclose(directions.mean(axis=0), 0.0, atol=1e-3)
+    assert_allclose(directions.T @ directions / n, np.eye(3) / 3, atol=2e-3)
+    # uniform rotations: E[R] = 0
+    assert_allclose(matrices.mean(axis=0), 0.0, atol=1e-2)
+    # uniform shifts in a pixel
+    assert np.all((-0.5 <= shifts) & (shifts < 0.5))
+    assert_allclose(shifts.mean(axis=0), 0.0, atol=3e-3)
+    assert_allclose(shifts.var(axis=0), 1 / 12, atol=1e-3)
+    # deterministic
+    matrices2, shifts2 = projection_samples(n)
+    assert_array_equal(matrices2, matrices)
+    assert_array_equal(shifts2, shifts)
+
+
+@pytest.mark.parametrize("shape", [(25, 25, 25), (24, 24, 24)])
+def test_mean_projection_max_gaussian(shape):
+    template = _make_template(np.zeros((1, 3)), shape)
+    # The projection is a 2D Gaussian of amplitude sqrt(2 pi) sigma. Its maximum is at
+    # the pixel nearest to the center, which is off by a shift uniform in a pixel.
+    amp = np.sqrt(2 * np.pi) * SIGMA
+    mean_1d = np.sqrt(2 * np.pi) * SIGMA * erf(0.5 / (np.sqrt(2) * SIGMA))
+    expected = amp * mean_1d**2
+    assert mean_projection_max(template, nsamples=500) == pytest.approx(
+        expected, rel=2e-3
+    )
+
+
+def test_mean_projection_max():
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    value = mean_projection_max(template, nsamples=500)
+    # unique, and close to the limit of many samples
+    assert mean_projection_max(template, nsamples=500) == value
+    assert mean_projection_max(template, nsamples=5000) == pytest.approx(
+        value, rel=1e-2
+    )
+    assert mean_projection_max(template * 2, nsamples=500) == pytest.approx(value * 2)
+    with pytest.raises(ValueError):
+        mean_projection_max(template, nsamples=0)
 
 
 def test_extract_central_slices_errors():

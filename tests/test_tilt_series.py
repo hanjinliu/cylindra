@@ -1482,7 +1482,7 @@ def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path
     ui.simulator.simulate_tilt_series(
         components=[(layer.name, template)],
         save_dir=tmp_path,
-        nsr=[0],
+        noise_sd_relative=[0],
         tilt_range=(-60.0, 60.0),
         n_tilt=11,
         light_background=True,
