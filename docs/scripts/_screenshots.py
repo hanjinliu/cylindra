@@ -266,7 +266,7 @@ def main(ui: CylindraMainWidget):
     mole_layer = ui.mole_layers[-1]  # the just added molecules layer
     ui.simulator.simulate_tomogram_and_open(
         components=[(mole_layer, PATH_TEMP)],
-        nsr=0.1,
+        noise_sd_relative=3.0,
         tilt_range=(-60.0, 60.0),
         n_tilt=21,
         interpolation=1,

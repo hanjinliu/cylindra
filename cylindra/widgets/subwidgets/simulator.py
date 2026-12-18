@@ -1,3 +1,4 @@
+import json
 import weakref
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterator, NamedTuple
 
@@ -31,7 +32,7 @@ from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
 from cylindra._napari import MoleculesLayer
-from cylindra._projection import project_molecules
+from cylindra._projection import mean_projection_max, project_molecules
 from cylindra.components import (
     CylinderModel,
     CylindricSliceConstructor,
@@ -52,6 +53,7 @@ from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
     import napari
+    from acryo import Molecules
     from acryo.ctf import TiltSeriesCTF
     from acryo.projection import TiltSeries
     from napari.layers import Layer
@@ -66,12 +68,15 @@ _TiltRange = Annotated[
     },
 ]
 
-_NSRatio = Annotated[
-    float, {"label": "N/S ratio", "min": 0.0, "max": 10.0, "step": 0.1}
+_NoiseSD = Annotated[
+    float, {"label": "Relative noise S.D.", "min": 0.0, "max": 1000.0, "step": 0.1}
 ]
-_NSRatios = Annotated[
+_NoiseSDs = Annotated[
     list[float],
-    {"label": "N/S ratio", "options": {"min": 0.0, "max": 10.0, "step": 0.1}},
+    {
+        "label": "Relative noise S.D.",
+        "options": {"min": 0.0, "max": 1000.0, "step": 0.1},
+    },
 ]
 _ImageSize = Annotated[
     tuple[nm, nm, nm],
@@ -82,17 +87,33 @@ _Point3D = Annotated[
     {"label": "coordinates of Z, Y, X (nm)", "options": {"max": 10000.0}},
 ]
 PROJECT_NAME = "simulation-project.tar"
+SIMULATION_INFO_NAME = "simulation-info.json"
+# The pixel size (nm) at which the template 2D intensity is defined. The noise SD is
+# scaled by (TEMPLATE_2D_INTENSITY_SCALE / pixel size)**2 so that the same relative
+# noise SD gives the same electron dose at any pixel size.
+TEMPLATE_2D_INTENSITY_SCALE = 0.1  # 1 A/pixel
+# The pixel size (nm) at which the template 2D intensity is actually computed. The
+# value is converted to TEMPLATE_2D_INTENSITY_SCALE assuming that it is inversely
+# proportional to the pixel size, because the noise level is calibrated anyway.
+_TEMPLATE_2D_INTENSITY_COMPUTE_SCALE = 0.5
 SIMULATION_MODEL_KEY = "simulation-model"
 SIMULATED_IMAGE_NAME = "Simulated tomogram"
 _Logger = getLogger("cylindra")
 _ICON_PATH = Path(__file__).parent.parent / "icons"
 
 
-def _deprecate_interpolation(kwargs: dict[str, Any]) -> dict[str, Any]:
+def _check_removed_args(kwargs: dict[str, Any]) -> dict[str, Any]:
     # images are projected and back-projected in Fourier space
     if "interpolation" in kwargs:
         kwargs.pop("interpolation")
         _Logger.warning("The 'interpolation' argument no longer has any effect.")
+    if "nsr" in kwargs:
+        raise TypeError(
+            "The 'nsr' argument was replaced by 'noise_sd_relative', whose definition "
+            "is different. Now the same value gives the same electron dose at any "
+            "pixel size. For microtubules, noise_sd_relative = 30 * nsr * (pixel size "
+            "in nm) gives roughly the same noise as before."
+        )
     return kwargs
 
 
@@ -184,23 +205,35 @@ class Simulator(ChildWidget):
         self,
         components: list[tuple[str, Path]],
         degrees: NDArray[np.floating],
-    ) -> ip.ImgArray:
-        # noise-free tilt series of the current cylinder model
+    ) -> "tuple[ip.ImgArray, float, list[_ComponentInfo]]":
+        """The noise-free tilt series, the template 2D intensity and the components."""
         main = self._get_main()
         tomo = main.tomogram
         scale = tomo.scale
-        _components = [
-            (
-                main.mole_layers[layer_name].molecules,
-                pipe.from_file(temp_path).provide(scale),
+        _components = list[tuple["Molecules", NDArray[np.float32]]]()
+        infos = list[_ComponentInfo]()
+        for layer_name, temp_path in components:
+            mole = main.mole_layers[layer_name].molecules
+            template = pipe.from_file(temp_path).provide(scale)
+            _components.append((mole, template))
+            infos.append(
+                _ComponentInfo(
+                    layer=layer_name,
+                    template=Path(temp_path),
+                    count=mole.count(),
+                    template_2d_intensity=_template_2d_intensity_of(temp_path),
+                )
             )
-            for layer_name, temp_path in components
-        ]
+        intensity = _template_2d_intensity(infos)
+        _Logger.print(
+            f"Template 2D intensity: {intensity:.4g} (per "
+            f"{TEMPLATE_2D_INTENSITY_SCALE} nm/pixel)"
+        )
         tilt_series = project_molecules(_components, degrees, tomo.shape, scale)
         tilt_series = ip.asarray(
             tilt_series, axes=["degree", "y", "x"], name="Simulated"
         )
-        return tilt_series.set_scale(y=scale, x=scale)
+        return tilt_series.set_scale(y=scale, x=scale), intensity, infos
 
     def _get_proper_molecules_layers(self, *_):
         out = list[MoleculesLayer]()
@@ -441,14 +474,14 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress()
-    @set_preprocessor(_deprecate_interpolation)
+    @set_preprocessor(_check_removed_args)
     def simulate_tomogram(
         self,
         components: Annotated[Any, {"bind": _get_components}],
         save_dir: Annotated[Path.Save, {"label": "Save at"}],
-        nsr: _NSRatios = [1.5],
+        noise_sd_relative: _NoiseSDs = [10.0],
         tilt_range: _TiltRange = (-60.0, 60.0),
-        n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
+        n_tilt: Annotated[int, {"label": "Number of tilts"}] = 41,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
@@ -463,11 +496,12 @@ class Simulator(ChildWidget):
             List of tuples of layer name and path to the template image.
         save_dir : Path
             Path to the directory where the images will be saved.
-        nsr : list of float
-            Noise-to-signal ratio. It is defined by N/S, where S is the maximum
-            value of the true monomer density and N is the standard deviation of
-            the Gaussian noise. Duplicate values are allowed, which is useful
-            for simulation of multiple images with the same noise level.
+        noise_sd_relative : list of float
+            Standard deviation of the Gaussian noise added to the tilt series, relative
+            to the average 2D max intensity of the templates. The noise SD is scaled by
+            1 A/pixel, so that the same value gives the same electron dose at any pixel
+            size. Duplicate values are allowed, which is useful for simulation of
+            multiple images with the same noise level.
         tilt_range : tuple of float
             Minimum and maximum tilt angles in degree.
         n_tilt : int
@@ -480,31 +514,32 @@ class Simulator(ChildWidget):
         """
         save_dir = _norm_save_dir(save_dir)
         components = _norm_components(components)
-        nsr = [round(float(_nsr), 4) for _nsr in nsr]
-        N = len(nsr)
+        noise_sd_relative = [round(float(sd), 4) for sd in noise_sd_relative]
+        N = len(noise_sd_relative)
         yield thread_worker.callback().with_desc("Simulating projections")
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         _ctf = _CTFInputTuple.from_dict(ctf)
-        ts = self._prep_radon(components, degrees)
+        ts, ref, _ = self._prep_radon(components, degrees)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
             f"Back-projection of 0/{N}-th image"
         )
 
         rng = ip.random.default_rng(seed)
-        imax = ts.max()
         ts_conv = _ctf.convolve(ts)
-        for i, nsr_val in enumerate(nsr):
+        for i, sd in enumerate(noise_sd_relative):
             rec = _back_project(
-                _ctf.recover(_add_noise(ts_conv, imax * nsr_val, rng)),
+                _ctf.recover(
+                    _add_noise(ts_conv, _noise_sd(ref, sd, main.tomogram.scale), rng)
+                ),
                 degrees,
                 scale=main.tomogram.scale,
                 height=main.tomogram.shape[0],
             )
             yield (
                 _on_back_projection_finished.with_args(
-                    rec.mean("z"), f"N/S = {nsr_val:.1f}"
+                    rec.mean("z"), _noise_title(sd)
                 ).with_desc(f"Back-projection of {i + 1}/{N}-th image")
             )
 
@@ -520,11 +555,12 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
-    @set_preprocessor(_deprecate_interpolation)
+    @set_preprocessor(_check_removed_args)
     def simulate_tomogram_from_tilt_series(
         self,
         path: Path.Read[FileFilter.IMAGE],
-        nsr: _NSRatio = 1.5,
+        template_2d_intensity: Annotated[Optional[float], {"options": {"value": 1.0, "max": 1e8}}] = None,
+        noise_sd_relative: _NoiseSD = 10.0,
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         height: Annotated[nm, {"label": "height (nm)"}] = 50,
@@ -543,10 +579,18 @@ class Simulator(ChildWidget):
         ----------
         path : Path
             Path to the tilt series image.
-        nsr : float
-            Noise-to-signal ratio. It is defined by N/S, where S is the maximum
-            value of the tilt series. If the input image is already noisy, you
-            can set this value to zero to avoid adding more noises.
+        template_2d_intensity : float, optional
+            2D intensity of the templates, the mean of the maximum values of the
+            projections of the templates per 0.1 nm/pixel, whatever the pixel size of
+            the tilt series is. If not given, the value saved by `simulate_tilt_series`
+            in "simulation-info.json" next to the tilt series is used. Not used if
+            `noise_sd_relative` is zero.
+        noise_sd_relative : list of float
+            Standard deviation of the Gaussian noise added to the tilt series, relative
+            to the average 2D max intensity of the templates. The noise SD is scaled by
+            1 A/pixel, so that the same value gives the same electron dose at any pixel
+            size. Duplicate values are allowed, which is useful for simulation of
+            multiple images with the same noise level.
         bin_size : list of int
             Bin sizes used to create multi-scaled images from the simulated image.
         tilt_range : tuple of float
@@ -565,24 +609,29 @@ class Simulator(ChildWidget):
         scale = ts.scale.x
         if ts.ndim != 3:
             raise ValueError("Input image must be a 3D image.")
+        if template_2d_intensity is None:
+            if noise_sd_relative > 0:
+                template_2d_intensity = _read_template_2d_intensity(path)
+            else:
+                template_2d_intensity = 0.0  # not used
+        noise_sd = _noise_sd(template_2d_intensity, noise_sd_relative, scale)
         _ctf = _CTFInputTuple.from_dict(ctf)
         degrees = np.linspace(*tilt_range, ts.shape[0])
         rng = ip.random.default_rng(seed)
-        imax = ts.max()
         yield (
             on_ctf_finished.with_args(_ctf.ctf_model, scale=ts.scale.x).with_desc(
                 "(1/3) Back-projection"
             )
         )
         rec = _back_project(
-            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng)),
+            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sd, rng)),
             degrees,
             scale=scale,
             height=roundint(height / scale),
         )
         yield (
             _on_back_projection_finished.with_args(
-                rec.mean("z"), f"N/S = {nsr:.1f}"
+                rec.mean("z"), _noise_title(noise_sd_relative)
             ).with_desc("(2/3) Reading tomogram")
         )
         rec.name = SIMULATED_IMAGE_NAME
@@ -598,11 +647,11 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
-    @set_preprocessor(_deprecate_interpolation)
+    @set_preprocessor(_check_removed_args)
     def simulate_tomogram_and_open(
         self,
         components: Annotated[Any, {"bind": _get_components}],
-        nsr: _NSRatio = 1.5,
+        noise_sd_relative: _NoiseSD = 10.0,
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
@@ -618,10 +667,12 @@ class Simulator(ChildWidget):
         ----------
         components : list of (str, Path)
             List of tuples of layer name and path to the template image.
-        nsr : float
-            Noise-to-signal ratio. It is defined by N/S, where S is the maximum
-            value of the true monomer density and N is the standard deviation of
-            the Gaussian noise.
+        noise_sd_relative : float
+            Standard deviation of the Gaussian noise added to the tilt series, relative
+            to the average 2D max intensity of the templates. The noise SD is scaled by
+            1 A/pixel, so that the same value gives the same electron dose at any pixel
+            size. Duplicate values are allowed, which is useful for simulation of
+            multiple images with the same noise level.
         bin_size : list of int
             Bin sizes used to create multi-scaled images from the simulated image.
         tilt_range : tuple of float
@@ -634,14 +685,14 @@ class Simulator(ChildWidget):
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
-        nsr = round(float(nsr), 4)
+        noise_sd_relative = round(float(noise_sd_relative), 4)
         components = _norm_components(components)
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         mole_layers = [main.mole_layers[layer_name] for layer_name, _ in components]
         sources = [layer.source_spline for layer in mole_layers]
         yield thread_worker.callback().with_desc("Simulating projections")
-        ts = self._prep_radon(components, degrees)
+        ts, ref, _ = self._prep_radon(components, degrees)
         _ctf = _CTFInputTuple.from_dict(ctf)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
@@ -649,14 +700,21 @@ class Simulator(ChildWidget):
         )
 
         rng = ip.random.default_rng(seed)
-        imax = ts.max()
         rec = _back_project(
-            _ctf.recover(_add_noise(_ctf.convolve(ts), imax * nsr, rng)),
+            _ctf.recover(
+                _add_noise(
+                    _ctf.convolve(ts),
+                    _noise_sd(ref, noise_sd_relative, ts.scale.x),
+                    rng,
+                )
+            ),
             degrees,
             scale=ts.scale.x,
             height=main.tomogram.shape[0],
         )
-        yield _on_back_projection_finished.with_args(rec.mean("z"), f"N/S = {nsr:.1f}")
+        yield _on_back_projection_finished.with_args(
+            rec.mean("z"), _noise_title(noise_sd_relative)
+        )
 
         rec.name = SIMULATED_IMAGE_NAME
         tomo = CylTomogram.from_image(
@@ -678,12 +736,12 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress(desc="Simulating tilt series...")
-    @set_preprocessor(_deprecate_interpolation)
+    @set_preprocessor(_check_removed_args)
     def simulate_tilt_series(
         self,
         components: Annotated[Any, {"bind": _get_components}],
         save_dir: Annotated[Path.Save, {"label": "Save at"}],
-        nsr: _NSRatios = [0],
+        noise_sd_relative: _NoiseSDs = [0],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
@@ -699,7 +757,10 @@ class Simulator(ChildWidget):
         correction, its parameters are written to the JSON file so that the CTF can be
         corrected when the tilt series is opened. The default settings to open the tilt
         series (pixel size, `tomo_hand=-1` and the height of the simulated tomogram) are
-        also saved as ".cylindra-defaults.toml" in the directory.
+        also saved as ".cylindra-defaults.toml" in the directory. The information of the
+        simulation, such as the template 2D intensity and the noise level of each tilt
+        series, is saved as "simulation-info.json", which is used by
+        `simulate_tomogram_from_tilt_series` to add noise.
 
         Parameters
         ----------
@@ -707,10 +768,12 @@ class Simulator(ChildWidget):
             List of tuples of layer name and path to the template image.
         save_dir : Path
             Directory path where the tilt series will be saved.
-        nsr : list of float
-            Noise-to-signal ratio. It is defined by N/S, where S is the maximum
-            value of the true monomer density and N is the standard deviation of
-            the Gaussian noise. A tilt series is saved for each value.
+        noise_sd_relative : list of float
+            Standard deviation of the Gaussian noise added to the tilt series, relative
+            to the average 2D max intensity of the templates. The noise SD is scaled by
+            1 A/pixel, so that the same value gives the same electron dose at any pixel
+            size. Duplicate values are allowed, which is useful for simulation of
+            multiple images with the same noise level.
         tilt_range : tuple of float
             Minimum and maximum tilt angles in degree.
         n_tilt : int
@@ -732,24 +795,26 @@ class Simulator(ChildWidget):
         _ctf = _CTFInputTuple.from_dict(ctf)
         scale = self._get_main().tomogram.scale
         yield on_ctf_finished.with_args(_ctf.ctf_model, scale=scale)
-        ts = self._prep_radon(components, degrees)
+        ts, ref, infos = self._prep_radon(components, degrees)
         _Logger.print(
             f"Tilt series simulated. Shape: {ts.shape}, size: {ts.nbytes / 2**20:.2f} MB"
         )
 
         # apply CTF and noise
         rng = ip.random.default_rng(seed)
-        imax = ts.max()
         _Logger.print("Convolving CTF ...")
         ts_conv = _ctf.convolve(ts)
         tilt_series = _simulated_tilt_series(
             degrees, scale, ts.shape[1:], ctf=_ctf.remaining_ctf(n_tilt)
         )
-        for i, nsr_val in enumerate(nsr):
-            ts_noise = _ctf.recover(_add_noise(ts_conv, imax * nsr_val, rng))
+        image_names = list[str]()
+        for i, sd in enumerate(noise_sd_relative):
+            noise_sd = _noise_sd(ref, sd, scale)
+            ts_noise = _ctf.recover(_add_noise(ts_conv, noise_sd, rng))
             if light_background:
                 ts_noise = -ts_noise
             save_path = save_dir / f"image-{i}.mrc"
+            image_names.append(save_path.name)
             ts_noise.set_axes("zyx").set_scale(zyx=scale, unit="nm").imsave(save_path)
             json_path = save_path.with_suffix(".json")
             # relative to the JSON file
@@ -760,6 +825,16 @@ class Simulator(ChildWidget):
             )
         main = self._get_main()
         _write_tilt_series_defaults(save_dir, scale, main.tomogram.shape[0] * scale)
+        _write_simulation_info(
+            save_dir,
+            scale=scale,
+            components=infos,
+            images=dict(zip(image_names, noise_sd_relative, strict=True)),
+            tilt_range=tilt_range,
+            ctf=ctf,
+            seed=seed,
+            light_background=light_background,
+        )
         main.save_project(save_dir / PROJECT_NAME, molecules_ext=".parquet")
 
     @set_design(icon=_ICON_PATH / "expand.svg", location=SimulatorTools)
@@ -939,6 +1014,149 @@ def _norm_components(components) -> list[tuple[str, Path]]:
             raise ValueError(f"Invalid component type: {obj}")
         out.append((name, Path(path)))
     return out
+
+
+class _ComponentInfo(NamedTuple):
+    """A component of the simulation."""
+
+    layer: str
+    template: Path
+    count: int
+    template_2d_intensity: float  # see `_template_2d_intensity_of`
+
+
+def _template_2d_intensity_of(path: str | Path) -> float:
+    """The 2D intensity of a template.
+
+    The mean of the maximum values of the projections of the template (see
+    `mean_projection_max`) per `TEMPLATE_2D_INTENSITY_SCALE` nm/pixel. It is computed
+    at `_TEMPLATE_2D_INTENSITY_COMPUTE_SCALE` nm/pixel and converted assuming that it
+    is inversely proportional to the pixel size, because the computation at 0.1
+    nm/pixel takes a few seconds even for a template of 10 nm.
+    """
+    template = pipe.from_file(path).provide(_TEMPLATE_2D_INTENSITY_COMPUTE_SCALE)
+    factor = _TEMPLATE_2D_INTENSITY_COMPUTE_SCALE / TEMPLATE_2D_INTENSITY_SCALE
+    return mean_projection_max(template) * factor
+
+
+def _template_2d_intensity(components: list[_ComponentInfo]) -> float:
+    """The template 2D intensity of the simulation, the unit of the noise.
+
+    The 2D intensities of the templates weighted by the number of the molecules.
+    """
+    counts = np.array([c.count for c in components], dtype=np.float64)
+    if counts.sum() == 0:
+        raise ValueError("No molecule to simulate.")
+    values = np.array([c.template_2d_intensity for c in components])
+    return float(np.dot(counts, values) / counts.sum())
+
+
+def _write_simulation_info(
+    save_dir: Path,
+    *,
+    scale: nm,
+    components: list[_ComponentInfo],
+    images: dict[str, float],
+    tilt_range: tuple[float, float],
+    ctf: "CTFDict | None",
+    seed: int | None,
+    light_background: bool,
+) -> Path:
+    """Write the information of the simulated tilt series.
+
+    `images` is the mapping from the image file names to the relative noise SDs.
+    """
+    from cylindra import __version__
+
+    info = {
+        "cylindra_version": __version__,
+        "scale": float(scale),
+        "template_2d_intensity": _template_2d_intensity(components),
+        "template_2d_intensity_scale": TEMPLATE_2D_INTENSITY_SCALE,
+        "components": [
+            {
+                "layer": c.layer,
+                "template": c.template.as_posix(),
+                "count": int(c.count),
+                "template_2d_intensity": float(c.template_2d_intensity),
+            }
+            for c in components
+        ],
+        "tilt_range": [float(t) for t in tilt_range],
+        "ctf": None if ctf is None else {k: _as_builtin(v) for k, v in ctf.items()},
+        "seed": None if seed is None else int(seed),
+        "light_background": bool(light_background),
+        "images": {
+            name: {"noise_sd_relative": float(sd)} for name, sd in images.items()
+        },
+    }
+    path = save_dir / SIMULATION_INFO_NAME
+    path.write_text(json.dumps(info, indent=2))
+    return path
+
+
+def _as_builtin(value: Any) -> Any:
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def _read_template_2d_intensity(path: str | Path) -> float:
+    """Read the template 2D intensity of a tilt series saved by `simulate_tilt_series`.
+
+    The value is read from "simulation-info.json" in the same directory, which must
+    list the tilt series image. The template 2D intensity does not depend on the pixel
+    size of the tilt series, so the value can also be used for binned images.
+    """
+    path = Path(path)
+    info_path = path.parent / SIMULATION_INFO_NAME
+    if not info_path.exists():
+        raise ValueError(
+            f"{info_path.as_posix()} does not exist, so the template 2D intensity of "
+            f"{path.name} is unknown. Please give `template_2d_intensity`."
+        )
+    info = json.loads(info_path.read_text())
+    if path.name not in info.get("images", {}):
+        raise ValueError(
+            f"{path.name} was not saved by the simulation described in "
+            f"{info_path.as_posix()}. Please give `template_2d_intensity`."
+        )
+    ref_scale = info.get("template_2d_intensity_scale")
+    if ref_scale is None or not np.isclose(ref_scale, TEMPLATE_2D_INTENSITY_SCALE):
+        raise ValueError(
+            f"The template 2D intensity in {info_path.as_posix()} is defined at "
+            f"{ref_scale} nm/pixel, not at {TEMPLATE_2D_INTENSITY_SCALE} nm/pixel. "
+            "Please give `template_2d_intensity`."
+        )
+    value = float(info["template_2d_intensity"])
+    _Logger.print(f"Template 2D intensity: {value:.4g} (from {info_path.name})")
+    return value
+
+
+def _noise_sd(
+    template_2d_intensity: float, noise_sd_relative: float, scale: nm
+) -> float:
+    """Absolute standard deviation of the noise in the tilt series of pixel size `scale`.
+
+    A projection is the sum of the voxel values along the beam, so the signal per pixel
+    is proportional to `1 / scale`. For the same electron dose, the SD of the white
+    noise per pixel is proportional to `1 / scale**2`.
+    """
+    if noise_sd_relative < 0:
+        raise ValueError(
+            f"noise_sd_relative must be non-negative, got {noise_sd_relative}."
+        )
+    if noise_sd_relative > 0 and not template_2d_intensity > 0:
+        raise ValueError(
+            "template_2d_intensity must be positive to add noise, got "
+            f"{template_2d_intensity}."
+        )
+    factor = (TEMPLATE_2D_INTENSITY_SCALE / scale) ** 2
+    return template_2d_intensity * noise_sd_relative * factor
+
+
+def _noise_title(noise_sd_relative: float) -> str:
+    return f"Relative noise S.D. = {noise_sd_relative:.2f}"
 
 
 def _add_noise(ts: ip.ImgArray, sd: float, rng: ip.random.ImageGenerator):
