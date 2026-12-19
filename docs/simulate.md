@@ -181,38 +181,35 @@ This method is composed of following steps:
 #### B-factor
 
 The B-factor $B$ is the decay of the signal at high resolution. The projections are
-multiplied by $e^{-B k^2 / 4}$ in Fourier space, where $k$ is the spatial frequency. The
-B-factor of each tilt image is
+multiplied by $e^{-B k^2 / 4}$ in Fourier space, where $k$ is the spatial frequency.
+Using the provided B-factor `bfactor` as $B_0$ and `bfactor_increment` as $\Delta B$, the
+B-factor of each tilt image is given by
 
 $$
-B = \mathrm{bfactor} + \mathrm{bfactor\_increment} \times r
+B = B_0 + \Delta B r
 $$
 
 where $r$ is the order of the acquisition, from 0 (the first image) to 1 (the last
-image). `bfactor_increment` simulates the radiation damage, which is accumulated during
-the acquisition of the tilt series. It is 100 nm<sup>2</sup> by default.
+image). $\Delta B$ simulates the radiation damage, which is accumulated during the
+acquisition of the tilt series.
 
-The order is determined from the tilt angles, supposing the dose-symmetric scheme. It
-starts from the image closest to 0° and proceeds to the higher tilt angles on both
-sides, switching the side every two images. For example, the tilt angles of -6°, -3°, 0°,
-3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and 1,
-respectively. The B-factor does not affect the noise.
+The order is determined from the tilt angles. For example, the tilt angles of -6°, -3°,
+0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and 1.
 
 #### Noise level
 
 `noise_sd_relative` is the standard deviation of the noise relative to the
 [2D intensity of the templates](#template-2d-intensity). All the tilt images have the
-same noise level. Because the 2D intensity is that of the original templates, the noise
-level does not depend on the CTF and the [B-factor](#b-factor), which only weaken the
-signal. To lower the signal-to-noise ratio of the images taken later, use
-`bfactor_increment`.
+same noise level, but the signal decreases at higher tilt angles, resulting in a lower
+S/N ratio.
 
 #### Template 2D intensity
 
 The template 2D intensity is the mean of the maximum values of the projections of a
 template, over (almost) uniformly distributed projection directions, in-plane rotations
-and subpixel shifts (`cylindra._projection.mean_projection_max`), per 1 Å/pixel. If there are multiple components, the values of the
-templates are averaged with the number of molecules as weights.
+and subpixel shifts (`cylindra._projection.mean_projection_max`), per 1 Å/pixel. If
+there are multiple components, the values of the templates are averaged with the number
+of molecules as weights.
 
 The standard deviation of the noise added to the tilt images of pixel size $p$ is
 
@@ -221,14 +218,9 @@ $$
 \left( \frac{1\ \mathrm{Å}}{p} \right)^2
 $$
 
-where $I_{2D}$ is the template 2D intensity. Because a projection is the sum of the voxel
-values along the beam, the signal per pixel is proportional to $1/p$, while the same
-electron dose gives the noise per pixel proportional to $1/p^2$ in this unit.
-Therefore, the same `noise_sd_relative` gives the same electron dose at any pixel size.
-At 1 Å/pixel, `noise_sd_relative` is roughly the ratio of the noise SD to the maximum of
-the projections of the template. The template 2D intensity is computed at a
-fixed pixel size, because the maximum values of the projections are lowered by a coarse
-pixel size.
+where $I_{2D}$ is the template 2D intensity. The same `noise_sd_relative` gives the same
+electron dose at any pixel size. At 1 Å/pixel, `noise_sd_relative` is roughly the ratio
+of the noise SD to the maximum of the projections of the template.
 
 ### 2. Simulate a tomogram and open it in the viewer
 
@@ -299,8 +291,9 @@ series. It is not used if `noise_sd_relative` is zero.
 
 :material-arrow-right-thin-circle-outline: GUI: `Simulator widget > Simulate > Estimate noise from tilt series`
 
-This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` of an actual
-tilt series, so that you can simulate images of similar quality.
+This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` using a
+experimentally acquired tilt series, so that you can simulate images of similar quality
+and frequency profile.
 
 1. Open the raw (not CTF-corrected) tilt series with
    [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
@@ -314,42 +307,20 @@ tilt series, so that you can simulate images of similar quality.
 4. Run this method. The results are shown in the logger.
 
 The templates are projected to the raw tilt images at the positions of the molecules,
-with the CTF at the defocus of each molecule. Each tilt image $I_t$ around the molecules
-is then described by the projection $P_t$ in Fourier space as
+with the CTF at the defocus of each molecule. Using parameters $a_t$ and $\Delta B$,
+each tilt image $I_t$ around the molecules is then described by the projection $P_t$ in
+Fourier space as
 
 $$
 I_t(k) = a_t \, e^{-B_t k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise})
 $$
 
-within `resolution_range`. The [B-factor](#b-factor) of each tilt is
-
-$$
-B_t = \mathrm{bfactor} + \mathrm{bfactor\_increment} \times r_t
-$$
-
-where $r_t$ is the order of the acquisition determined from the tilt angles.
+within `resolution_range`.
 
 The line is fitted to all the tilt images at once by the maximum likelihood, together
 with the amplitudes $a_t$ and the standard deviation of the noise $\sigma_t$. The slope
-of the line is `bfactor_increment`. On the other hand, the intercept is not reliable as
-`bfactor`, because the difference between the templates and the actual structures also
-looks like a B-factor, which is common to all the tilt images.
-
-Therefore, `bfactor` is measured from the Thon rings of the tilt image closest to 0°,
-without using the templates. The rotational average of the power spectrum is described as
-
-$$
-S(k) = N(k) \, (1 + A \, e^{-B k^2 / 2} \, \mathrm{CTF}(k)^2)
-$$
-
-where $N$ is the smooth background. The defocus is refined within 20% for this purpose.
-If the Thon rings are not detected, for example in a simulated tilt series, the
-intercept is used as `bfactor`.
-
-The noise level of each tilt is $\sigma_t / a_t$, converted to the unit of
-`noise_sd_relative`. Because the simulated tilt images have the same
-[noise level](#noise-level), `noise_sd_relative` is determined by averaging the noise
-levels of all the tilts with the weights by their errors.
+of the line is `bfactor_increment`. On the other hand, `bfactor` is measured from the
+Thon rings of the tilt image closest to 0°, without using the templates.
 
 The logger also shows
 
