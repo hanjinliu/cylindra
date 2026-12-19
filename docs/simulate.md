@@ -128,8 +128,11 @@ There are several methods to simulate images from molecules.
     2. The noise-to-signal ratio `nsr` was replaced by `noise_sd_relative`, which is
        relative to the [2D intensity of the templates](#template-2d-intensity)
        normalized by the pixel size. Therefore, same value can be used for different
-       pixel size in the future. For microtubules, `noise_sd_relative = 30 × nsr × (pixel size in nm)` roughly gives the same noise as `nsr` of the previous
-       versions.
+       pixel size in the future. For microtubules, `noise_sd_relative = 30 × nsr × (pixel size in nm)` with `dose_compensated=True` roughly gives the same
+       noise as `nsr` of the previous versions.
+    3. The noise is now larger at higher tilt angles by default. Set
+       `dose_compensated=True` to use the same noise level for all the tilt angles, as
+       in the previous versions. See [Noise level](#noise-level) for the details.
 
 ### 1. Simulate tomograms and save as image files
 
@@ -146,9 +149,9 @@ This method is composed of following steps:
    series images, if CTF parameters are specified. If specified, the simulated CTF will
    be plotted in the logger.
 3. **Add white Gaussian noise** *(optional)*: White Gaussian noise is added to the tilt
-   series images. The standard deviation of the noise is `noise_sd_relative` times the
-   [2D intensity of the templates](#template-2d-intensity). You can specify multiple
-   values, as they use the same tilt series prepared in the previous steps.
+   series images. The [noise level](#noise-level) is specified by `noise_sd_relative`
+   and `dose_compensated`. You can specify multiple values for `noise_sd_relative`, as
+   they use the same tilt series prepared in the previous steps.
 4. **Simulate CTF correction** *(optional)*: In the daily cryo-ET analysis, CTF
    correction is usually performed on the tilt series images. You can simulate this step
    by setting the `correct` parameter.
@@ -161,6 +164,21 @@ This method is composed of following steps:
 6. **Save as image files**: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a [project](project_io.md).
 
+#### Noise level
+
+`noise_sd_relative` is the standard deviation of the noise **at the tilt angle of 0°**,
+relative to the [2D intensity of the templates](#template-2d-intensity). The noise level
+of the other tilt images depends on `dose_compensated`.
+
+- `dose_compensated=False` (default): the standard deviation of the noise is proportional
+  to $1/\cos\theta$, where $\theta$ is the tilt angle. This approximates the tilt series
+  taken with the same electron dose for all the tilt angles, in which the images of
+  higher tilt angles are noisier because the sample is thicker along the beam. The noise
+  of the ±60° images is twice as large as that of the 0° image.
+- `dose_compensated=True`: all the tilt images have the same noise level. This is the
+  case where the electron dose is increased at higher tilt angles to compensate the
+  thickness of the sample.
+
 #### Template 2D intensity
 
 The template 2D intensity is the mean of the maximum values of the projections of a
@@ -168,20 +186,23 @@ template, over (almost) uniformly distributed projection directions, in-plane ro
 and subpixel shifts (`cylindra._projection.mean_projection_max`), per 1 Å/pixel. If there are multiple components, the values of the
 templates are averaged with the number of molecules as weights.
 
-The standard deviation of the noise added to the tilt series of pixel size $p$ is
+The standard deviation of the noise added to the 0° tilt image of pixel size $p$ is
 
 $$
-\sigma = \mathrm{noise\_sd\_relative} \times I_{2D} \times
+\sigma_0 = \mathrm{noise\_sd\_relative} \times I_{2D} \times
 \left( \frac{1\ \mathrm{Å}}{p} \right)^2
 $$
 
-where $I_{2D}$ is the template 2D intensity. Because a projection is the sum of the
-voxel values along the beam, the signal per pixel is proportional to $1/p$, while the
-same electron dose gives the noise per pixel proportional to $1/p^2$ in this unit.
+where $I_{2D}$ is the template 2D intensity. The standard deviation at the tilt angle
+$\theta$ is $\sigma_0 / \cos\theta$, or $\sigma_0$ if `dose_compensated=True`. Because a
+projection is the sum of the voxel values along the beam, the signal per pixel is
+proportional to $1/p$, while the same electron dose gives the noise per pixel
+proportional to $1/p^2$ in this unit.
 Therefore, the same `noise_sd_relative` gives the same electron dose at any pixel size.
-At 1 Å/pixel, `noise_sd_relative` is roughly the ratio of the noise SD to the maximum of
-the projections of the template. The template 2D intensity is computed at a fixed pixel
-size, because the maximum values of the projections are lowered by a coarse pixel size.
+At 1 Å/pixel, `noise_sd_relative` is roughly the ratio of the noise SD at 0° to the
+maximum of the projections of the template. The template 2D intensity is computed at a
+fixed pixel size, because the maximum values of the projections are lowered by a coarse
+pixel size.
 
 ### 2. Simulate a tomogram and open it in the viewer
 
@@ -235,9 +256,60 @@ axis is always the y-axis. If the tilt series is generated by
 method. If you want to use the tilt series generated outside `cylindra`, it must be
 correctly aligned.
 
-To add noise, the [template 2D intensity](#template-2d-intensity) is needed. If
+To add noise, the tilt angles must be correctly given by `tilt_range` unless
+`dose_compensated=True`, because the [noise level](#noise-level) depends on them. The
+[template 2D intensity](#template-2d-intensity) is also needed. If
 `template_2d_intensity` is not given, it is read from `simulation-info.json` saved by
 `simulate_tilt_series` in the same directory as the tilt series. For the tilt series
 generated in other ways, give `template_2d_intensity` explicitly. Because the template
 2D intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
 series. It is not used if `noise_sd_relative` is zero.
+
+## Estimate the Noise Level of Real Data
+
+:material-arrow-right-thin-circle-outline: API: [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series]
+
+:material-arrow-right-thin-circle-outline: GUI: `Simulator widget > Simulate > Estimate noise from tilt series`
+
+This method estimates `noise_sd_relative` of an actual tilt series, so that you can
+simulate images of similar signal-to-noise ratio.
+
+1. Open the raw (not CTF-corrected) tilt series with
+   [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+   with the CTF parameters.
+2. Prepare molecules that are aligned to the structures in the tomogram, for example by
+   mapping monomers and running
+   [`align_averaged`][cylindra.widgets.sta.SubtomogramAveraging.align_averaged].
+3. [Assign the template images](#asign-density-to-molecules) to the molecules, in the
+   same way as the simulation. Use the same templates as those used for the simulation,
+   because the noise level is relative to the template.
+4. Run this method with the B-factor you will use for the simulation (`bfactor`). The
+   results are shown in the logger.
+
+The templates are projected to the raw tilt images at the positions of the molecules,
+with the CTF at the defocus of each molecule. Each tilt image $I_t$ around the molecules
+is then described by the projection $P_t$ in Fourier space as
+
+$$
+I_t(k) = a_t \, e^{-B k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise})
+$$
+
+where $B$ is the given B-factor. The amplitudes $a_t$ and the standard deviation of the
+noise $\sigma_t$ are determined within `resolution_range`. The noise level of each tilt is
+$\sigma_t / a_t$, converted to the unit of `noise_sd_relative`. Because
+`noise_sd_relative` is the [noise level at 0°](#noise-level), it is determined by fitting
+the noise levels of all the tilts to
+
+$$
+\frac{\sigma_t}{a_t} = \frac{\mathrm{noise\_sd\_relative}}{\cos\theta_t}
+$$
+
+where $\theta_t$ is the tilt angle. The logger also shows the noise level of each tilt
+with the fitted curve, and the decay of the signal with the curve of the given B-factor.
+
+To simulate images of similar quality, set `noise_sd_relative` and the **same B-factor**
+in the CTF parameters, and keep `dose_compensated=False`.
+
+!!! note
+    The noise levels do not follow $1/\cos\theta$ if the tilt series is taken with the
+    electron dose compensated. Check the plot of the noise levels in the logger.

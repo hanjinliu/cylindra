@@ -1295,12 +1295,86 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
 
 
 @pytest_group("simulate", maxfail=1)
+def test_estimate_noise_from_tilt_series(ui: CylindraMainWidget, tmpdir):
+    from cylindra.widgets.subwidgets.simulator import _estimate_noise
+
+    ui.simulator.create_image_with_straight_line(
+        70, (40, 80, 50), scale=0.5, yxrotation=10
+    )
+    ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
+    mole = ui.mole_layers.last().molecules
+    template = TEST_DIR / "beta-tubulin.mrc"
+    tmpdir = Path(tmpdir)
+    ui.simulator.simulate_tilt_series(
+        components=[(ui.mole_layers.last().name, template)],
+        save_dir=tmpdir,
+        noise_sd_relative=[4.0],
+        tilt_range=(-60.0, 50.0),
+        n_tilt=12,
+        ctf={
+            "kv": 300,
+            "spherical_aberration": 2.7,
+            "defocus": -3.0,
+            "bfactor": 10.0,
+            "correct": "none",
+        },
+        seed=0,
+        light_background=True,
+    )
+    ui.open_tilt_series(
+        tmpdir / "image-0.json", tomo_hand=-1, tomo_height=40.0, bin_size=[1]
+    )
+    layer = ui.add_molecules(mole, name="Mole")
+    components = [(layer.name, template)]
+    source = ui.tomogram.tilt_series
+
+    def _estimate(layer_name: str, bfactor: float = 10.0, **kwargs):
+        _components = ui.simulator._read_components([(layer_name, template)])
+        return _estimate_noise(source, *_components, bfactor=bfactor, **kwargs)
+
+    info = _estimate(layer.name)
+    assert 0 < info.noise_sd_relative_error < 0.4
+    assert info.noise_sd_relative == pytest.approx(4.0, abs=0.6)
+    assert info.bfactor == 10.0
+    # the noise is proportional to 1/cos
+    cos = np.cos(np.deg2rad(np.linspace(-60.0, 50.0, 12)))
+    assert_allclose(np.cos(np.deg2rad(info.tilt_angles)), cos, atol=1e-5)
+    assert info.noise_sd_relative_per_tilt.shape == (12,)
+    ratio = info.noise_sd_relative_per_tilt * cos / info.noise_sd_relative
+    assert np.nanmean(ratio) == pytest.approx(1.0, abs=0.2)
+    assert info.has_ctf
+    assert info.is_light_background
+    # the signal decays by the given B-factor
+    assert info.signal_decay.shape == info.freq.shape
+    expected = np.exp(-info.bfactor * info.freq**2 / 4)
+    weight = 1 / info.signal_decay_error**2
+    diff = np.sum((info.signal_decay - expected) * weight) / np.sum(weight)
+    assert abs(diff) < 0.1
+    ui.simulator.estimate_noise_from_tilt_series(components, bfactor=10.0)
+
+    with pytest.raises(ValueError, match="Resolution must be positive"):
+        _estimate(layer.name, resolution_range=(0.0, 20.0))
+    with pytest.raises(ValueError, match="B-factor must be non-negative"):
+        _estimate(layer.name, bfactor=-1.0)
+    # molecules are not aligned to the structures
+    layer = ui.add_molecules(mole.translate([0, 2, 15]), name="Mole-misaligned")
+    with pytest.raises(ValueError, match="not detected"):
+        _estimate(layer.name)
+    # molecules are not in the images
+    layer = ui.add_molecules(mole.translate([0, 1000, 0]), name="Mole-out")
+    with pytest.raises(ValueError, match="No molecule is in the tilt images"):
+        _estimate(layer.name)
+    source.release_cache()
+
+
+@pytest_group("simulate", maxfail=1)
 def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     from acryo import pipe
 
     from cylindra._projection import mean_projection_max
     from cylindra.widgets.subwidgets.simulator import (
         _noise_sd,
+        _noise_sd_per_tilt,
         _read_template_2d_intensity,
     )
 
@@ -1316,6 +1390,14 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
         save_dir=tmpdir / "dark",
         noise_sd_relative=[0, 2.0],
         seed=0,
+        **kwargs,
+    )
+    ui.simulator.simulate_tilt_series(
+        components=components,
+        save_dir=tmpdir / "compensated",
+        noise_sd_relative=[2.0],
+        seed=0,
+        dose_compensated=True,
         **kwargs,
     )
     ui.simulator.simulate_tilt_series(
@@ -1343,8 +1425,14 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     # the noise is relative to the 2D intensity of the template per 1 A/pixel, which is
     # computed at 0.5 nm/pixel
     intensity = mean_projection_max(pipe.from_file(components[0][1]).provide(0.5)) * 5
-    noise = ip.imread(tmpdir / "dark" / "image-1.mrc") - img_dark
-    assert noise.std() == pytest.approx(2.0 * intensity * (0.1 / 0.5) ** 2, rel=0.02)
+    noise_sd = 2.0 * intensity * (0.1 / 0.5) ** 2  # at 0 degree
+    noise = np.asarray(ip.imread(tmpdir / "dark" / "image-1.mrc") - img_dark)
+    cos = np.cos(np.deg2rad(np.linspace(-50.0, 60.0, 11)))
+    assert_allclose(noise.std(axis=(1, 2)) * cos, noise_sd, rtol=0.05)
+    noise = np.asarray(ip.imread(tmpdir / "compensated" / "image-0.mrc") - img_dark)
+    assert_allclose(noise.std(axis=(1, 2)), noise_sd, rtol=0.05)
+    with pytest.raises(ValueError, match="90 degrees"):
+        _noise_sd_per_tilt(1.0, np.array([-90.0, 0.0, 90.0]), dose_compensated=False)
     # the same electron dose at any pixel size
     assert _noise_sd(intensity, 2.0, 0.1) == pytest.approx(2.0 * intensity)
     assert _noise_sd(intensity, 2.0, 1.0) == pytest.approx(0.02 * intensity)
@@ -1369,6 +1457,9 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     assert info["seed"] == 0
     assert info["ctf"] is None
     assert not info["light_background"]
+    assert not info["dose_compensated"]
+    info = json.loads((tmpdir / "compensated" / "simulation-info.json").read_text())
+    assert info["dose_compensated"]
     info = json.loads((tmpdir / "light" / "simulation-info.json").read_text())
     assert info["ctf"]["defocus"] == -3.0
     assert info["light_background"]

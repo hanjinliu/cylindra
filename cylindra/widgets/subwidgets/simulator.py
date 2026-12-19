@@ -32,6 +32,12 @@ from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
 from cylindra._napari import MoleculesLayer
+from cylindra._noise_estimation import (
+    RingStatistics,
+    TiltNoiseEstimate,
+    estimate_noise,
+    ring_statistics,
+)
 from cylindra._projection import mean_projection_max, project_molecules
 from cylindra.components import (
     CylinderModel,
@@ -58,6 +64,8 @@ if TYPE_CHECKING:
     from acryo.projection import TiltSeries
     from napari.layers import Layer
 
+    from cylindra.components.tomogram._tilt_series import TiltSeriesSource
+
 _TiltRange = Annotated[
     tuple[float, float],
     {
@@ -78,6 +86,7 @@ _NoiseSDs = Annotated[
         "options": {"min": 0.0, "max": 1000.0, "step": 0.1},
     },
 ]
+_DoseCompensated = Annotated[bool, {"label": "Dose compensated"}]
 _ImageSize = Annotated[
     tuple[nm, nm, nm],
     {"label": "image size of Z, Y, X (nm)", "options": {"max": 10000.0}},
@@ -112,7 +121,7 @@ def _check_removed_args(kwargs: dict[str, Any]) -> dict[str, Any]:
             "The 'nsr' argument was replaced by 'noise_sd_relative', whose definition "
             "is different. Now the same value gives the same electron dose at any "
             "pixel size. For microtubules, noise_sd_relative = 30 * nsr * (pixel size "
-            "in nm) gives roughly the same noise as before."
+            "in nm) with dose_compensated=True gives roughly the same noise as before."
         )
     return kwargs
 
@@ -188,6 +197,8 @@ class Simulator(ChildWidget):
         simulate_tomogram_from_tilt_series = abstractapi()
         simulate_tomogram_and_open = abstractapi()
         simulate_tilt_series = abstractapi()
+        sep0 = Separator
+        estimate_noise_from_tilt_series = abstractapi()
 
     @magictoolbar
     class SimulatorTools(ChildWidget):
@@ -207,9 +218,26 @@ class Simulator(ChildWidget):
         degrees: NDArray[np.floating],
     ) -> "tuple[ip.ImgArray, float, list[_ComponentInfo]]":
         """The noise-free tilt series, the template 2D intensity and the components."""
-        main = self._get_main()
-        tomo = main.tomogram
+        tomo = self._get_main().tomogram
         scale = tomo.scale
+        _components, infos = self._read_components(components)
+        intensity = _template_2d_intensity(infos)
+        _Logger.print(
+            f"Template 2D intensity: {intensity:.4g} (per "
+            f"{TEMPLATE_2D_INTENSITY_SCALE} nm/pixel)"
+        )
+        tilt_series = project_molecules(_components, degrees, tomo.shape, scale)
+        tilt_series = ip.asarray(
+            tilt_series, axes=["degree", "y", "x"], name="Simulated"
+        )
+        return tilt_series.set_scale(y=scale, x=scale), intensity, infos
+
+    def _read_components(
+        self, components: list[tuple[str, Path]]
+    ) -> "tuple[list[tuple[Molecules, NDArray[np.float32]]], list[_ComponentInfo]]":
+        """Molecules and templates in the pixel size of the tomogram, and their info."""
+        main = self._get_main()
+        scale = main.tomogram.scale
         _components = list[tuple["Molecules", NDArray[np.float32]]]()
         infos = list[_ComponentInfo]()
         for layer_name, temp_path in components:
@@ -224,16 +252,7 @@ class Simulator(ChildWidget):
                     template_2d_intensity=_template_2d_intensity_of(temp_path),
                 )
             )
-        intensity = _template_2d_intensity(infos)
-        _Logger.print(
-            f"Template 2D intensity: {intensity:.4g} (per "
-            f"{TEMPLATE_2D_INTENSITY_SCALE} nm/pixel)"
-        )
-        tilt_series = project_molecules(_components, degrees, tomo.shape, scale)
-        tilt_series = ip.asarray(
-            tilt_series, axes=["degree", "y", "x"], name="Simulated"
-        )
-        return tilt_series.set_scale(y=scale, x=scale), intensity, infos
+        return _components, infos
 
     def _get_proper_molecules_layers(self, *_):
         out = list[MoleculesLayer]()
@@ -484,6 +503,7 @@ class Simulator(ChildWidget):
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 41,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
+        dose_compensated: _DoseCompensated = False,
     ):  # fmt: skip
         """Simulate tomographic images using the current model and save the images.
 
@@ -497,11 +517,12 @@ class Simulator(ChildWidget):
         save_dir : Path
             Path to the directory where the images will be saved.
         noise_sd_relative : list of float
-            Standard deviation of the Gaussian noise added to the tilt series, relative
-            to the average 2D max intensity of the templates. The noise SD is scaled by
-            1 A/pixel, so that the same value gives the same electron dose at any pixel
-            size. Duplicate values are allowed, which is useful for simulation of
-            multiple images with the same noise level.
+            Standard deviation of the Gaussian noise added to the 0-degree tilt image,
+            relative to the average 2D max intensity of the templates. The noise SD is
+            scaled by 1 A/pixel, so that the same value gives the same electron dose at
+            any pixel size. See `dose_compensated` for the noise of the other tilts.
+            Duplicate values are allowed, which is useful for simulation of multiple
+            images with the same noise level.
         tilt_range : tuple of float
             Minimum and maximum tilt angles in degree.
         n_tilt : int
@@ -511,6 +532,10 @@ class Simulator(ChildWidget):
             be applied to the projections.
         seed : int, optional
             Random seed used for the Gaussian noise.
+        dose_compensated : bool, default False
+            Whether the electron dose is increased at high tilt angles to compensate the
+            thickness of the sample. If true, all the tilt images have the same noise
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
         """
         save_dir = _norm_save_dir(save_dir)
         components = _norm_components(components)
@@ -529,10 +554,10 @@ class Simulator(ChildWidget):
         rng = ip.random.default_rng(seed)
         ts_conv = _ctf.convolve(ts)
         for i, sd in enumerate(noise_sd_relative):
+            noise_sd = _noise_sd(ref, sd, main.tomogram.scale)
+            noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
             rec = _back_project(
-                _ctf.recover(
-                    _add_noise(ts_conv, _noise_sd(ref, sd, main.tomogram.scale), rng)
-                ),
+                _ctf.recover(_add_noise(ts_conv, noise_sds, rng)),
                 degrees,
                 scale=main.tomogram.scale,
                 height=main.tomogram.shape[0],
@@ -567,6 +592,7 @@ class Simulator(ChildWidget):
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         invert: bool = False,
+        dose_compensated: _DoseCompensated = False,
     ):  # fmt: skip
         """Simulate tomographic images using a tilt series.
 
@@ -585,12 +611,11 @@ class Simulator(ChildWidget):
             the tilt series is. If not given, the value saved by `simulate_tilt_series`
             in "simulation-info.json" next to the tilt series is used. Not used if
             `noise_sd_relative` is zero.
-        noise_sd_relative : list of float
-            Standard deviation of the Gaussian noise added to the tilt series, relative
-            to the average 2D max intensity of the templates. The noise SD is scaled by
-            1 A/pixel, so that the same value gives the same electron dose at any pixel
-            size. Duplicate values are allowed, which is useful for simulation of
-            multiple images with the same noise level.
+        noise_sd_relative : float
+            Standard deviation of the Gaussian noise added to the 0-degree tilt image,
+            relative to the average 2D max intensity of the templates. The noise SD is
+            scaled by 1 A/pixel, so that the same value gives the same electron dose at
+            any pixel size. See `dose_compensated` for the noise of the other tilts.
         bin_size : list of int
             Bin sizes used to create multi-scaled images from the simulated image.
         tilt_range : tuple of float
@@ -602,6 +627,12 @@ class Simulator(ChildWidget):
             be applied to the projections.
         seed : int, optional
             Random seed used for the Gaussian noise.
+        invert : bool, default False
+            If true, the intensity of the simulated tomogram is inverted.
+        dose_compensated : bool, default False
+            Whether the electron dose is increased at high tilt angles to compensate the
+            thickness of the sample. If true, all the tilt images have the same noise
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
         """
         main = self._get_main()
         yield thread_worker.callback().with_desc("(0/3) Reading tilt series")
@@ -617,6 +648,7 @@ class Simulator(ChildWidget):
         noise_sd = _noise_sd(template_2d_intensity, noise_sd_relative, scale)
         _ctf = _CTFInputTuple.from_dict(ctf)
         degrees = np.linspace(*tilt_range, ts.shape[0])
+        noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
         rng = ip.random.default_rng(seed)
         yield (
             on_ctf_finished.with_args(_ctf.ctf_model, scale=ts.scale.x).with_desc(
@@ -624,7 +656,7 @@ class Simulator(ChildWidget):
             )
         )
         rec = _back_project(
-            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sd, rng)),
+            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sds, rng)),
             degrees,
             scale=scale,
             height=roundint(height / scale),
@@ -657,6 +689,7 @@ class Simulator(ChildWidget):
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 21,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
+        dose_compensated: _DoseCompensated = False,
     ):  # fmt: skip
         """Simulate a tomogram and open the image immediately.
 
@@ -668,11 +701,10 @@ class Simulator(ChildWidget):
         components : list of (str, Path)
             List of tuples of layer name and path to the template image.
         noise_sd_relative : float
-            Standard deviation of the Gaussian noise added to the tilt series, relative
-            to the average 2D max intensity of the templates. The noise SD is scaled by
-            1 A/pixel, so that the same value gives the same electron dose at any pixel
-            size. Duplicate values are allowed, which is useful for simulation of
-            multiple images with the same noise level.
+            Standard deviation of the Gaussian noise added to the 0-degree tilt image,
+            relative to the average 2D max intensity of the templates. The noise SD is
+            scaled by 1 A/pixel, so that the same value gives the same electron dose at
+            any pixel size. See `dose_compensated` for the noise of the other tilts.
         bin_size : list of int
             Bin sizes used to create multi-scaled images from the simulated image.
         tilt_range : tuple of float
@@ -684,6 +716,10 @@ class Simulator(ChildWidget):
             be applied to the projections.
         seed : int, optional
             Random seed used for the Gaussian noise.
+        dose_compensated : bool, default False
+            Whether the electron dose is increased at high tilt angles to compensate the
+            thickness of the sample. If true, all the tilt images have the same noise
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
         """
         noise_sd_relative = round(float(noise_sd_relative), 4)
         components = _norm_components(components)
@@ -700,14 +736,10 @@ class Simulator(ChildWidget):
         )
 
         rng = ip.random.default_rng(seed)
+        noise_sd = _noise_sd(ref, noise_sd_relative, ts.scale.x)
+        noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
         rec = _back_project(
-            _ctf.recover(
-                _add_noise(
-                    _ctf.convolve(ts),
-                    _noise_sd(ref, noise_sd_relative, ts.scale.x),
-                    rng,
-                )
-            ),
+            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sds, rng)),
             degrees,
             scale=ts.scale.x,
             height=main.tomogram.shape[0],
@@ -747,6 +779,7 @@ class Simulator(ChildWidget):
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         light_background: bool = False,
+        dose_compensated: _DoseCompensated = False,
     ):  # fmt: skip
         """Simulate tilt series using the current model and save the images.
 
@@ -769,11 +802,12 @@ class Simulator(ChildWidget):
         save_dir : Path
             Directory path where the tilt series will be saved.
         noise_sd_relative : list of float
-            Standard deviation of the Gaussian noise added to the tilt series, relative
-            to the average 2D max intensity of the templates. The noise SD is scaled by
-            1 A/pixel, so that the same value gives the same electron dose at any pixel
-            size. Duplicate values are allowed, which is useful for simulation of
-            multiple images with the same noise level.
+            Standard deviation of the Gaussian noise added to the 0-degree tilt image,
+            relative to the average 2D max intensity of the templates. The noise SD is
+            scaled by 1 A/pixel, so that the same value gives the same electron dose at
+            any pixel size. See `dose_compensated` for the noise of the other tilts.
+            Duplicate values are allowed, which is useful for simulation of multiple
+            images with the same noise level.
         tilt_range : tuple of float
             Minimum and maximum tilt angles in degree.
         n_tilt : int
@@ -788,6 +822,10 @@ class Simulator(ChildWidget):
             is dark on a light background, as in the cryo-EM images. Tilt series opened
             by `open_tilt_series` are expected to be light-background. Set this to
             false to pass the images to `simulate_tomogram_from_tilt_series`.
+        dose_compensated : bool, default False
+            Whether the electron dose is increased at high tilt angles to compensate the
+            thickness of the sample. If true, all the tilt images have the same noise
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
         """
         save_dir = _norm_save_dir(save_dir)
         components = _norm_components(components)
@@ -810,7 +848,8 @@ class Simulator(ChildWidget):
         image_names = list[str]()
         for i, sd in enumerate(noise_sd_relative):
             noise_sd = _noise_sd(ref, sd, scale)
-            ts_noise = _ctf.recover(_add_noise(ts_conv, noise_sd, rng))
+            noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
+            ts_noise = _ctf.recover(_add_noise(ts_conv, noise_sds, rng))
             if light_background:
                 ts_noise = -ts_noise
             save_path = save_dir / f"image-{i}.mrc"
@@ -834,8 +873,56 @@ class Simulator(ChildWidget):
             ctf=ctf,
             seed=seed,
             light_background=light_background,
+            dose_compensated=dose_compensated,
         )
         main.save_project(save_dir / PROJECT_NAME, molecules_ext=".parquet")
+
+    @set_design(text=capitalize, location=SimulateMenu)
+    @dask_thread_worker.with_progress(desc="Estimating noise level...")
+    def estimate_noise_from_tilt_series(
+        self,
+        components: Annotated[Any, {"bind": _get_components}],
+        bfactor: Annotated[float, {"label": "B-factor (nm²)", "min": 0.0, "max": 1000.0, "step": 1.0}] = 5.0,
+        resolution_range: Annotated[tuple[nm, nm], {"label": "resolution range (nm)", "options": {"min": 0.1, "max": 1000.0, "step": 0.1}}] = (2.0, 20.0),
+    ):  # fmt: skip
+        """Estimate the noise level of the tilt series of the current tomogram.
+
+        This method estimates `noise_sd_relative` with which the simulation reproduces
+        the signal-to-noise ratio of the opened tilt series, given the B-factor used for
+        the simulation. The molecules must be aligned to the actual structures in the
+        tomogram, and the templates must be those used for the simulation. The templates
+        are projected to the raw tilt images at the molecules (with the CTF of the tilt
+        series), and the amplitude of the projections and the remaining noise around the
+        molecules are measured. `noise_sd_relative` is the noise level at 0 degree,
+        determined by fitting the noise levels of all the tilts to
+        `noise_sd_relative / cos(tilt angle)`, which is the noise of the simulation with
+        `dose_compensated=False`. The results are shown in the logger.
+
+        Parameters
+        ----------
+        components : list of (str, Path)
+            List of tuples of layer name and path to the template image.
+        bfactor : float
+            B-factor in nm^2. Use the same value as the CTF parameters of the
+            simulation, because the estimated noise level depends on it.
+        resolution_range : (float, float)
+            Range of the resolution in nm used for the estimation. The lower resolution
+            side should exclude the variation of the background such as the thickness of
+            the ice.
+        """
+        source = self._get_main().tomogram.tilt_series
+        if source is None:
+            raise ValueError(
+                "The noise level can only be estimated for a tomogram opened from a "
+                "tilt series. Please use `open_tilt_series` to open it."
+            )
+        result = _estimate_noise(
+            source,
+            *self._read_components(_norm_components(components)),
+            bfactor=bfactor,
+            resolution_range=resolution_range,
+        )
+        return _on_noise_estimated.with_args(result)
 
     @set_design(icon=_ICON_PATH / "expand.svg", location=SimulatorTools)
     def expand(
@@ -1061,6 +1148,7 @@ def _write_simulation_info(
     ctf: "CTFDict | None",
     seed: int | None,
     light_background: bool,
+    dose_compensated: bool,
 ) -> Path:
     """Write the information of the simulated tilt series.
 
@@ -1086,6 +1174,7 @@ def _write_simulation_info(
         "ctf": None if ctf is None else {k: _as_builtin(v) for k, v in ctf.items()},
         "seed": None if seed is None else int(seed),
         "light_background": bool(light_background),
+        "dose_compensated": bool(dose_compensated),
         "images": {
             name: {"noise_sd_relative": float(sd)} for name, sd in images.items()
         },
@@ -1136,7 +1225,7 @@ def _read_template_2d_intensity(path: str | Path) -> float:
 def _noise_sd(
     template_2d_intensity: float, noise_sd_relative: float, scale: nm
 ) -> float:
-    """Absolute standard deviation of the noise in the tilt series of pixel size `scale`.
+    """Absolute standard deviation of the noise at 0 degree of pixel size `scale`.
 
     A projection is the sum of the voxel values along the beam, so the signal per pixel
     is proportional to `1 / scale`. For the same electron dose, the SD of the white
@@ -1155,13 +1244,96 @@ def _noise_sd(
     return template_2d_intensity * noise_sd_relative * factor
 
 
+def _noise_sd_per_tilt(
+    noise_sd: float, degrees: NDArray[np.floating], dose_compensated: bool
+) -> NDArray[np.float64]:
+    """Noise SD of each tilt image, given that of the 0-degree tilt image."""
+    if dose_compensated or noise_sd == 0:
+        return np.full(len(degrees), noise_sd, dtype=np.float64)
+    cos = np.cos(np.deg2rad(degrees))
+    if cos.min() < 1e-6:
+        raise ValueError(
+            "Noise cannot be added to the tilt images of 90 degrees, because the noise "
+            "SD is proportional to 1/cos(tilt angle). Use `dose_compensated=True` or a "
+            "narrower tilt range."
+        )
+    return noise_sd / cos
+
+
+class _NoiseInfo(NamedTuple):
+    """Result of `estimate_noise_from_tilt_series`."""
+
+    noise_sd_relative: float  # at 0 degree
+    noise_sd_relative_error: float
+    bfactor: float  # nm^2
+    noise_sd_relative_per_tilt: NDArray[np.float64]  # NaN if no signal was detected
+    tilt_angles: NDArray[np.float64]
+    freq: NDArray[np.float64]  # 1/nm
+    signal_decay: NDArray[np.float64]  # relative signal amplitude at `freq`
+    signal_decay_error: NDArray[np.float64]
+    is_light_background: bool
+    has_ctf: bool
+
+
+def _signal_decay(
+    stats: RingStatistics, est: TiltNoiseEstimate
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Signal amplitudes of each frequency relative to the amplitude of `est`."""
+    amp = np.nan_to_num(est.amplitude)[:, np.newaxis]
+    weight = 1 / np.nan_to_num(est.noise_sd, nan=np.inf)[:, np.newaxis] ** 2
+    info = (amp**2 * stats.model * weight).sum(axis=0)
+    info = np.where(info > 0, info, np.nan)
+    return (amp * stats.cross * weight).sum(axis=0) / info, 1 / np.sqrt(info)
+
+
+def _estimate_noise(
+    source: "TiltSeriesSource",
+    components: "list[tuple[Molecules, NDArray[np.float32]]]",
+    infos: list[_ComponentInfo],
+    bfactor: float,
+    resolution_range: tuple[nm, nm] = (2.0, 20.0),
+) -> _NoiseInfo:
+    """Estimate the noise level of the simulation that reproduces the tilt series."""
+    res_min, res_max = sorted(resolution_range)
+    if res_min <= 0:
+        raise ValueError(f"Resolution must be positive, got {resolution_range}.")
+    # noise SD for noise_sd_relative = 1, when the signal amplitude is 1
+    unit = _noise_sd(_template_2d_intensity(infos), 1.0, source.scale)
+    stats = ring_statistics(source, components, (1 / res_max, 1 / res_min))
+    tilt_angles = np.asarray(source.tilt_series.tilt_angles, dtype=np.float64)
+    est = estimate_noise(stats, tilt_angles, bfactor)
+    if not est.is_detected:
+        raise ValueError(
+            "The signal of the molecules was not detected in the tilt images. Please "
+            "check if the molecules are aligned to the structures in the tomogram and "
+            "the CTF parameters of the tilt series are correct."
+        )
+    decay, decay_error = _signal_decay(stats, est)
+    return _NoiseInfo(
+        noise_sd_relative=est.noise_to_signal / unit,
+        noise_sd_relative_error=est.noise_to_signal_error / unit,
+        bfactor=bfactor,
+        noise_sd_relative_per_tilt=est.noise_to_signal_per_tilt / unit,
+        tilt_angles=tilt_angles,
+        freq=stats.freq,
+        signal_decay=decay,
+        signal_decay_error=decay_error,
+        is_light_background=est.sign < 0,
+        has_ctf=source.tilt_series.ctf is not None,
+    )
+
+
 def _noise_title(noise_sd_relative: float) -> str:
     return f"Relative noise S.D. = {noise_sd_relative:.2f}"
 
 
-def _add_noise(ts: ip.ImgArray, sd: float, rng: ip.random.ImageGenerator):
-    if sd < 1e-6:
+def _add_noise(
+    ts: ip.ImgArray, sd: NDArray[np.floating], rng: ip.random.ImageGenerator
+) -> ip.ImgArray:
+    """Add Gaussian noise of standard deviation `sd` of each tilt to the tilt series."""
+    if sd.max() < 1e-6:
         return ts
+    sd = sd[:, np.newaxis, np.newaxis]
     return ts + rng.normal(scale=sd, size=ts.shape, axes=ts.axes)
 
 
@@ -1204,6 +1376,53 @@ def _on_back_projection_finished(rec: ip.ImgArray, title: str):
     with _Logger.set_plt():
         plt.imshow(rec, cmap="gray")
         plt.title(title)
+        plt.tight_layout()
+        plt.show()
+
+
+@thread_worker.callback
+def _on_noise_estimated(info: _NoiseInfo):
+    import matplotlib.pyplot as plt
+
+    _Logger.print_html("<b>Noise level of the tilt series</b>")
+    _Logger.print_html(
+        f"noise_sd_relative = <b>{info.noise_sd_relative:.2f}</b> "
+        f"&plusmn; {info.noise_sd_relative_error:.2f} "
+        f"(for B-factor = {info.bfactor:.1f} nm<sup>2</sup>)"
+    )
+    if not info.has_ctf:
+        _Logger.warning(
+            "The tilt series has no CTF parameters, so the CTF was not considered. The "
+            "noise level is overestimated if the tilt images are affected by the CTF."
+        )
+    if not info.is_light_background:
+        _Logger.warning(
+            "The molecules are bright in the tilt images. The molecules may not be "
+            "aligned well, unless the contrast of the tilt images is inverted."
+        )
+    with _Logger.set_plt():
+        _, axes = plt.subplots(ncols=2, figsize=(9, 3.6))
+        plt.sca(axes[0])
+        plt.plot(info.tilt_angles, info.noise_sd_relative_per_tilt, "o", ms=4)
+        degrees = np.linspace(info.tilt_angles.min(), info.tilt_angles.max(), 100)
+        plt.plot(
+            degrees,
+            _noise_sd_per_tilt(info.noise_sd_relative, degrees, dose_compensated=False),
+            color="gray",
+            ls="--",
+        )
+        plt.ylim(bottom=0)
+        plt.xlabel("Tilt angle (deg)")
+        plt.ylabel("Relative noise S.D.")
+        plt.sca(axes[1])
+        plt.errorbar(
+            info.freq, info.signal_decay, info.signal_decay_error, fmt="o", ms=4
+        )
+        plt.plot(
+            info.freq, np.exp(-info.bfactor * info.freq**2 / 4), color="gray", ls="--"
+        )
+        plt.xlabel("Spatial frequency (1/nm)")
+        plt.ylabel("Relative signal amplitude")
         plt.tight_layout()
         plt.show()
 

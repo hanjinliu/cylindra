@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -64,6 +64,7 @@ class TemplateProjector:
         self,
         matrices: NDArray[np.floating],
         shifts: NDArray[np.floating],
+        transfer: NDArray[np.floating] | None = None,
     ) -> NDArray[np.float32]:
         """Project the template along the z axis.
 
@@ -75,6 +76,8 @@ class TemplateProjector:
         shifts : (M, 2) array
             Positions of the template center from the center ``size // 2`` of the
             projections, in pixel.
+        transfer : (M, size, size // 2 + 1) array, optional
+            Filters multiplied to the `rfft2` of the projections, such as the CTF.
 
         Returns
         -------
@@ -88,6 +91,8 @@ class TemplateProjector:
             np.ascontiguousarray(matrices, dtype=np.float32),
             np.ascontiguousarray(origins, dtype=np.float64),
         )
+        if transfer is not None:
+            slices *= transfer
         return sfft.irfft2(slices, s=(n, n), overwrite_x=True)
 
 
@@ -228,8 +233,13 @@ def _project_one_tilt(
     matrices: NDArray[np.floating],
     yx: NDArray[np.floating],
     shape: tuple[int, int],
+    transfer: Callable[[NDArray[np.intp]], NDArray[np.floating]] | None = None,
 ) -> NDArray[np.float32]:
-    """Sum of the projections of molecules at `yx` (pixel) in a tilt image."""
+    """Sum of the projections of molecules at `yx` (pixel) in a tilt image.
+
+    `transfer` returns the filters of the projections (see `TemplateProjector.project`)
+    of the molecules of the given indices.
+    """
     n = projector.size
     ny, nx = shape
     out = np.zeros((ny, nx), dtype=np.float32)
@@ -239,7 +249,11 @@ def _project_one_tilt(
     batch = max(2**18 // n**2, 1)  # small enough for the CPU cache
     for i in range(0, visible.size, batch):
         sl = visible[i : i + batch]
-        images = projector.project(matrices[sl], yx[sl] - nearest[sl])
+        images = projector.project(
+            matrices[sl],
+            yx[sl] - nearest[sl],
+            transfer=None if transfer is None else transfer(sl),
+        )
         for image, (y, x) in zip(images, starts[sl].tolist(), strict=True):
             y0, x0 = max(y, 0), max(x, 0)
             out[y0 : y + n, x0 : x + n] += image[y0 - y : ny - y, x0 - x : nx - x]
