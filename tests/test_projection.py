@@ -1,5 +1,6 @@
 from math import erf
 
+import impy as ip
 import numpy as np
 import pytest
 from acryo import Molecules
@@ -93,6 +94,93 @@ def test_project_molecules_components():
     ]
     ts_sum = project_molecules(components, [0, 30], shape, 0.5)
     assert_allclose(ts_sum, ts, atol=ts.max() * 1e-5)
+
+
+def _ctf_model(defocus: float):
+    from acryo.ctf import CTFModel
+
+    return CTFModel.from_kv(300, spherical_aberration=2.7, defocus=defocus, bfactor=1.0)
+
+
+def test_project_molecules_ctf():
+    """The CTF is applied to each molecule with the defocus at its depth."""
+    scale = 0.5
+    shape = (40, 160, 900)
+    center = (np.array(shape) - 1) / 2 * scale
+    pos = np.array([[0.0, 3.2, 0.0], [12.0, -4.0, 150.0], [-60.0, 0.0, -151.3]])
+    mole = Molecules(pos + center, Rotation.random(3, random_state=0))
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    degrees = np.array([-60.0, 0.0, 45.0])
+    args = (degrees, shape, scale)
+    ts = project_molecules([(mole, template)], *args, ctf=_ctf_model(-3.0))
+
+    # the same as applying the CTF to the images of each molecule
+    ans = np.zeros_like(ts)
+    rad = np.deg2rad(degrees)
+    for i in range(3):
+        ts_i = project_molecules([(mole.subset([i]), template)], *args)
+        # larger underfocus at larger z in the frame of the tilt images
+        depths = pos[i, 0] * np.cos(rad) - pos[i, 2] * np.sin(rad)
+        for t, depth in enumerate(depths):
+            ans[t] += _ctf_model(-3.0 - depth / 1000).apply_ctf(ts_i[t], scale)
+    atol = np.abs(ans).max() * 0.002
+    assert_allclose(ts, ans, atol=atol)
+    # different from applying the same CTF to the whole images
+    ts0 = project_molecules([(mole, template)], *args)
+    uniform = _ctf_model(-3.0).apply_ctf(ts0, scale)
+    assert np.abs(uniform - ans).max() > atol * 10
+
+
+def test_ctf_handedness():
+    """The CTF is corrected with the same handedness as the simulation."""
+    from cylindra.widgets.subwidgets.simulator import _CTFInputTuple
+
+    scale = 0.5
+    shape = (40, 160, 1500)
+    center = (np.array(shape) - 1) / 2 * scale
+    # projected around the centers of the patches of the CTF correction at 60 degrees
+    pos = np.array([[0.0, 0.0, -480.0], [0.0, 0.0, 480.0]])
+    mole = Molecules(pos + center)
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    degrees = np.array([-60.0, 60.0])
+    ctf = {"kv": 300, "spherical_aberration": 2.7, "defocus": -3.0, "bfactor": 1.0}
+    none, flip = (
+        _CTFInputTuple.from_dict(ctf | {"correct": c}) for c in ("none", "phaseflip")
+    )
+    args = ([(mole, template)], degrees, shape, scale)
+
+    def _to_image(ts):
+        return ip.asarray(ts, axes="tyx").set_scale(yx=scale, unit="nm")
+
+    ts = _to_image(project_molecules(*args, ctf=flip.ctf_model) + 0.5)
+    assert none.recover(ts, degrees) is ts
+    out = np.asarray(flip.recover(ts, degrees))
+    assert out.shape == ts.shape
+    assert_allclose(out.mean(axis=(1, 2)), np.asarray(ts).mean(axis=(1, 2)), rtol=1e-4)
+
+    # ideally, the projections are filtered by the absolute value of the CTF
+    ts0 = project_molecules(*args)
+    ideal = np.zeros_like(ts0)
+    freq = np.hypot(
+        np.fft.fftfreq(160, scale)[:, np.newaxis], np.fft.rfftfreq(1500, scale)
+    )
+    half = np.arange(1500) >= 750
+    for t, deg in enumerate(degrees):
+        for x, mask in zip(pos[:, 2], (~half, half), strict=True):
+            depth = -x * np.sin(np.deg2rad(deg))
+            transfer = np.abs(_ctf_model(-3.0 - depth / 1000).simulate(freq))
+            ft = np.fft.rfft2(ts0[t] * mask) * transfer
+            ideal[t] += np.fft.irfft2(ft, s=ts0.shape[1:])
+
+    def _error(images, degrees):
+        out = np.asarray(flip.recover(images, degrees))
+        return np.std(out - ideal)
+
+    error = _error(ts, degrees)
+    assert error < ideal.std() * 0.1
+    # inverted tilt angles are equivalent to the opposite handedness
+    assert error < _error(ts, -degrees) * 0.5
+    assert error < np.std(np.asarray(flip.recover_uniform(ts)) - ideal) * 0.5
 
 
 def test_projection_samples():

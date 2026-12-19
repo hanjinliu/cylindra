@@ -31,6 +31,7 @@ from magicgui.widgets import FunctionGui, Label, RangeSlider
 from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
+from cylindra._dask import compute, delayed
 from cylindra._napari import MoleculesLayer
 from cylindra._noise_estimation import (
     RingStatistics,
@@ -216,8 +217,12 @@ class Simulator(ChildWidget):
         self,
         components: list[tuple[str, Path]],
         degrees: NDArray[np.floating],
+        ctf_model: CTFModel | None,
     ) -> "tuple[ip.ImgArray, float, list[_ComponentInfo]]":
-        """The noise-free tilt series, the template 2D intensity and the components."""
+        """The noise-free tilt series, the template 2D intensity and the components.
+
+        The CTF is applied to the projection of each molecule, if given.
+        """
         tomo = self._get_main().tomogram
         scale = tomo.scale
         _components, infos = self._read_components(components)
@@ -226,7 +231,9 @@ class Simulator(ChildWidget):
             f"Template 2D intensity: {intensity:.4g} (per "
             f"{TEMPLATE_2D_INTENSITY_SCALE} nm/pixel)"
         )
-        tilt_series = project_molecules(_components, degrees, tomo.shape, scale)
+        tilt_series = project_molecules(
+            _components, degrees, tomo.shape, scale, ctf=ctf_model
+        )
         tilt_series = ip.asarray(
             tilt_series, axes=["degree", "y", "x"], name="Simulated"
         )
@@ -342,8 +349,8 @@ class Simulator(ChildWidget):
         end : (nm, nm, nm)
             End point of the line.
         """
-        spl = CylSpline.line(start, end)
         main = self._get_main()
+        spl = CylSpline.line(start, end).with_config(main.default_config)
         main.tomogram.splines.append(spl)
         main._add_spline_instance(spl)
         return undo_callback(main.delete_spline).with_args(-1)
@@ -529,7 +536,8 @@ class Simulator(ChildWidget):
             Number of tilt angles between minimum and maximum angles.
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
-            be applied to the projections.
+            be applied to the projection of each molecule. The defocus is that of the
+            center of the tomogram, and changes with the depth of the molecule.
         seed : int, optional
             Random seed used for the Gaussian noise.
         dose_compensated : bool, default False
@@ -545,19 +553,18 @@ class Simulator(ChildWidget):
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         _ctf = _CTFInputTuple.from_dict(ctf)
-        ts, ref, _ = self._prep_radon(components, degrees)
+        ts, ref, _ = self._prep_radon(components, degrees, _ctf.ctf_model)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
             f"Back-projection of 0/{N}-th image"
         )
 
         rng = ip.random.default_rng(seed)
-        ts_conv = _ctf.convolve(ts)
         for i, sd in enumerate(noise_sd_relative):
             noise_sd = _noise_sd(ref, sd, main.tomogram.scale)
             noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
             rec = _back_project(
-                _ctf.recover(_add_noise(ts_conv, noise_sds, rng)),
+                _ctf.recover(_add_noise(ts, noise_sds, rng), degrees),
                 degrees,
                 scale=main.tomogram.scale,
                 height=main.tomogram.shape[0],
@@ -624,7 +631,8 @@ class Simulator(ChildWidget):
             Height of the simulated tomogram in nm.
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
-            be applied to the projections.
+            be applied to the tilt images. The defocus is the same in all the positions,
+            as the depths of the molecules are unknown.
         seed : int, optional
             Random seed used for the Gaussian noise.
         invert : bool, default False
@@ -656,7 +664,7 @@ class Simulator(ChildWidget):
             )
         )
         rec = _back_project(
-            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sds, rng)),
+            _ctf.recover_uniform(_add_noise(_ctf.convolve_uniform(ts), noise_sds, rng)),
             degrees,
             scale=scale,
             height=roundint(height / scale),
@@ -713,7 +721,8 @@ class Simulator(ChildWidget):
             Number of tilt angles between minimum and maximum angles.
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
-            be applied to the projections.
+            be applied to the projection of each molecule. The defocus is that of the
+            center of the tomogram, and changes with the depth of the molecule.
         seed : int, optional
             Random seed used for the Gaussian noise.
         dose_compensated : bool, default False
@@ -728,8 +737,8 @@ class Simulator(ChildWidget):
         mole_layers = [main.mole_layers[layer_name] for layer_name, _ in components]
         sources = [layer.source_spline for layer in mole_layers]
         yield thread_worker.callback().with_desc("Simulating projections")
-        ts, ref, _ = self._prep_radon(components, degrees)
         _ctf = _CTFInputTuple.from_dict(ctf)
+        ts, ref, _ = self._prep_radon(components, degrees, _ctf.ctf_model)
 
         yield _on_radon_finished.with_args(ts, degrees, _ctf.ctf_model).with_desc(
             "Back-projection ..."
@@ -739,7 +748,7 @@ class Simulator(ChildWidget):
         noise_sd = _noise_sd(ref, noise_sd_relative, ts.scale.x)
         noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
         rec = _back_project(
-            _ctf.recover(_add_noise(_ctf.convolve(ts), noise_sds, rng)),
+            _ctf.recover(_add_noise(ts, noise_sds, rng), degrees),
             degrees,
             scale=ts.scale.x,
             height=main.tomogram.shape[0],
@@ -814,7 +823,8 @@ class Simulator(ChildWidget):
             Number of tilt angles between minimum and maximum angles.
         ctf : CTFDict
             Parameters to construct a CTF (Contrast Transfer Function) model that will
-            be applied to the projections.
+            be applied to the projection of each molecule. The defocus is that of the
+            center of the tomogram, and changes with the depth of the molecule.
         seed : int, optional
             Random seed used for the Gaussian noise.
         light_background : bool, default False
@@ -833,15 +843,12 @@ class Simulator(ChildWidget):
         _ctf = _CTFInputTuple.from_dict(ctf)
         scale = self._get_main().tomogram.scale
         yield on_ctf_finished.with_args(_ctf.ctf_model, scale=scale)
-        ts, ref, infos = self._prep_radon(components, degrees)
+        ts, ref, infos = self._prep_radon(components, degrees, _ctf.ctf_model)
         _Logger.print(
             f"Tilt series simulated. Shape: {ts.shape}, size: {ts.nbytes / 2**20:.2f} MB"
         )
 
-        # apply CTF and noise
         rng = ip.random.default_rng(seed)
-        _Logger.print("Convolving CTF ...")
-        ts_conv = _ctf.convolve(ts)
         tilt_series = _simulated_tilt_series(
             degrees, scale, ts.shape[1:], ctf=_ctf.remaining_ctf(n_tilt)
         )
@@ -849,7 +856,7 @@ class Simulator(ChildWidget):
         for i, sd in enumerate(noise_sd_relative):
             noise_sd = _noise_sd(ref, sd, scale)
             noise_sds = _noise_sd_per_tilt(noise_sd, degrees, dose_compensated)
-            ts_noise = _ctf.recover(_add_noise(ts_conv, noise_sds, rng))
+            ts_noise = _ctf.recover(_add_noise(ts, noise_sds, rng), degrees)
             if light_background:
                 ts_noise = -ts_noise
             save_path = save_dir / f"image-{i}.mrc"
@@ -1668,23 +1675,29 @@ def _make_simulated_mole_name(viewer: "napari.Viewer"):
     return f"{name}-{num}"
 
 
-def _do_nothing(x: ip.ImgArray) -> ip.ImgArray:
-    return x
-
-
 class _CTFInputTuple(NamedTuple):
-    convolve: Callable[[ip.ImgArray], ip.ImgArray]
-    recover: Callable[[ip.ImgArray], ip.ImgArray]
-    ctf_model: CTFModel | None
+    ctf_model: CTFModel | None = None
     kv: float | None = None
     corrected: bool = False
 
-    def remaining_ctf(self, ntilts: int) -> "TiltSeriesCTF | None":
-        """CTF parameters of the CTF left in the simulated tilt images, if any."""
+    @classmethod
+    def from_dict(cls, ctf: dict | None) -> "_CTFInputTuple":
+        if ctf is None:
+            return cls()
+        ctf = ctf.copy()
+        correction_method = ctf.pop("correct", "phaseflip")
+        if correction_method not in ("none", "phaseflip"):
+            raise ValueError(f"Unknown CTF correction method: {correction_method}")
+        return cls(
+            ctf_model=CTFModel.from_kv(**ctf),
+            kv=float(ctf["kv"]),
+            corrected=correction_method == "phaseflip",
+        )
+
+    def tilt_series_ctf(self, ntilts: int) -> "TiltSeriesCTF":
+        """CTF parameters of the tilt images, at the center of the tomogram."""
         from acryo.ctf import TiltSeriesCTF
 
-        if self.ctf_model is None or self.corrected:
-            return None
         return TiltSeriesCTF(
             defocus_u=np.full(ntilts, self.ctf_model.defocus, dtype=np.float64),
             voltage=self.kv,
@@ -1692,29 +1705,49 @@ class _CTFInputTuple(NamedTuple):
             amplitude_contrast=self.ctf_model.amplitude,
         )
 
-    @classmethod
-    def from_dict(cls, ctf: dict | None) -> "_CTFInputTuple":
-        if ctf is None:
-            return _CTFInputTuple(_do_nothing, _do_nothing, None)
-        ctf = ctf.copy()
-        correction_method = ctf.pop("correct", "phaseflip")
-        ctf_model = CTFModel.from_kv(**ctf)
-        kv = float(ctf["kv"])
+    def remaining_ctf(self, ntilts: int) -> "TiltSeriesCTF | None":
+        """CTF parameters of the CTF left in the simulated tilt images, if any."""
+        if self.ctf_model is None or self.corrected:
+            return None
+        return self.tilt_series_ctf(ntilts)
 
-        def convolve(img: ip.ImgArray) -> ip.ImgArray:
-            out = ctf_model.apply_ctf(img.value, img.scale.x)
-            return ip.asarray(out, axes=img.axes)
+    def recover(self, img: ip.ImgArray, degrees: NDArray[np.floating]) -> ip.ImgArray:
+        """Correct the CTF of the projections of `project_molecules`, if needed.
 
-        match correction_method:
-            case "none":
-                recover = _do_nothing
-            case "phaseflip":
+        The phase is flipped with the defocus at each position of the tilt images, in
+        the same way as `open_tilt_series`.
+        """
+        if self.ctf_model is None or not self.corrected:
+            return img
+        from acryo.projection import TiltImagePreprocessor
 
-                def recover(img: ip.ImgArray) -> ip.ImgArray:
-                    out = ctf_model.phase_flip(img.value, img.scale.x)
-                    return ip.asarray(out, axes=img.axes)
+        scale = img.scale.x
+        images = np.asarray(img)
+        ts = _simulated_tilt_series(
+            degrees, scale, images.shape[1:], ctf=self.tilt_series_ctf(len(degrees))
+        )
+        # only corrects the CTF (high=1.0 keeps the corners of the Fourier space)
+        preprocessor = TiltImagePreprocessor(
+            high=1.0,
+            subtract_background=False,
+            normalize=False,
+            filters=(ts.ctf_correction(),),
+        )
+        out = compute(
+            *[delayed(preprocessor)(im, i, scale) for i, im in enumerate(images)]
+        )
+        # the preprocessor subtracts the mean
+        out = np.stack(out) + images.mean(axis=(1, 2), keepdims=True)
+        return ip.asarray(out, like=img)
 
-            case _:
-                raise ValueError(f"Unknown CTF correction method: {correction_method}")
-        corrected = correction_method != "none"
-        return _CTFInputTuple(convolve, recover, ctf_model, kv, corrected)
+    def convolve_uniform(self, img: ip.ImgArray) -> ip.ImgArray:
+        """Apply the CTF of the same defocus to the whole images."""
+        if self.ctf_model is None:
+            return img
+        return ip.asarray(self.ctf_model.apply_ctf(img.value, img.scale.x), like=img)
+
+    def recover_uniform(self, img: ip.ImgArray) -> ip.ImgArray:
+        """Correct the CTF of `convolve_uniform`, if needed."""
+        if self.ctf_model is None or not self.corrected:
+            return img
+        return ip.asarray(self.ctf_model.phase_flip(img.value, img.scale.x), like=img)

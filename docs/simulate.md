@@ -133,6 +133,9 @@ There are several methods to simulate images from molecules.
     3. The noise is now larger at higher tilt angles by default. Set
        `dose_compensated=True` to use the same noise level for all the tilt angles, as
        in the previous versions. See [Noise level](#noise-level) for the details.
+    4. The CTF is now applied to each molecule with the defocus at its depth, instead
+       of applying the same CTF to the whole images. The CTF correction also considers
+       the defocus at each position of the tilt images.
 
 ### 1. Simulate tomograms and save as image files
 
@@ -145,16 +148,20 @@ This method is composed of following steps:
 1. **Simulate tilt series**: Tilt series images are simulated by summing all the
    projections of [registered densities](#asign-density-to-molecules). After this step,
    you will get a "perfect" tilt series.
-2. **Apply CTF** *(optional)*: Contrast transfer function (CTF) is applied to the tilt
-   series images, if CTF parameters are specified. If specified, the simulated CTF will
-   be plotted in the logger.
+2. **Apply CTF** *(optional)*: Contrast transfer function (CTF) is applied to the
+   projection of each molecule, if CTF parameters are specified. The `defocus` parameter
+   is the defocus at the center of the tomogram, and the defocus of each molecule is
+   determined by its depth in the tilted tomogram. If specified, the simulated CTF at
+   the center of the tomogram will be plotted in the logger.
 3. **Add white Gaussian noise** *(optional)*: White Gaussian noise is added to the tilt
    series images. The [noise level](#noise-level) is specified by `noise_sd_relative`
    and `dose_compensated`. You can specify multiple values for `noise_sd_relative`, as
    they use the same tilt series prepared in the previous steps.
 4. **Simulate CTF correction** *(optional)*: In the daily cryo-ET analysis, CTF
    correction is usually performed on the tilt series images. You can simulate this step
-   by setting the `correct` parameter.
+   by setting the `correct` parameter. The phase is flipped with the defocus at each
+   position of the tilt images, in the same way as
+   [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series].
 5. **Back-projection**: The tilt series images are back-projected to generate a
    tomogram by direct Fourier inversion (`acryo.projection.reconstruct_tomogram`),
    which is also used by

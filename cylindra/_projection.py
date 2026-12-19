@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import TYPE_CHECKING, Callable, Iterable
 
 import numpy as np
@@ -15,9 +16,16 @@ from cylindra.const import nm
 
 if TYPE_CHECKING:
     from acryo import Molecules
+    from acryo.ctf import CTFModel
 
 # Number of the extra samples on each side of the DFT, needed by the cubic kernel
 _MARGIN = 2
+
+# The CTF is calculated at every 5 nm of the depth. The error of the phase is less than
+# 0.02 rad at 1 nm resolution (300 kV).
+_DEPTH_STEP = 5.0
+# Signals finer than 0.5 nm are ignored to determine the size of the delocalization.
+_MAX_DELOCALIZED_FREQ = 2.0
 
 # The golden ratio, for the Fibonacci lattice on the sphere
 _GOLDEN = (1.0 + math.sqrt(5.0)) / 2
@@ -37,11 +45,17 @@ class TemplateProjector:
     template : 3D array
         Template image of any shape, which is rotated around its center
         ``(shape - 1) / 2``.
+    margin : float, default 0.0
+        Distance in pixels that the signals of the template are delocalized by the
+        `transfer` argument of `project`. The size of the projections is increased if
+        needed.
     """
 
-    def __init__(self, template: NDArray[np.float32]):
+    def __init__(self, template: NDArray[np.float32], margin: float = 0.0):
         template = np.asarray(template, dtype=np.float32)
-        half = sfft.next_fast_len(max(template.shape), real=True)
+        size = max(template.shape)
+        half = max(size, math.ceil(size / 2 + margin))
+        half = sfft.next_fast_len(half, real=True)
         self._size = n = half * 2
         shape = np.array(template.shape)
         start = half - shape // 2
@@ -101,6 +115,7 @@ def project_molecules(
     degrees: Iterable[float],
     shape: tuple[int, int, int],
     scale: nm,
+    ctf: CTFModel | None = None,
 ) -> NDArray[np.float32]:
     """Project molecules to the tilt images around the y axis.
 
@@ -119,6 +134,10 @@ def project_molecules(
         Shape of the tomogram. Molecules outside the tomogram are also projected.
     scale : nm
         Pixel size of the templates and the tilt series.
+    ctf : CTFModel, optional
+        If given, the CTF is applied to the projection of each molecule with the
+        defocus at its depth. The defocus of `ctf` is that of the center of the
+        tomogram. See `_DepthCTF` for the direction of the depth.
 
     Returns
     -------
@@ -131,17 +150,27 @@ def project_molecules(
     for mole, template in components:
         if mole.count() == 0:
             continue
-        projector = TemplateProjector(template)
-        pos = mole.pos / scale - center
+        coords = (mole.pos / scale - center) @ tilts  # (N, M, 3), frame of the images
         inv_rotations = mole.rotator.inv().as_matrix()
+        if ctf is None:
+            projector = TemplateProjector(template)
+            transfers = [None] * len(tilts)
+        else:
+            depth_ctf = _DepthCTF(ctf, coords[:, :, 0] * scale)
+            margin = depth_ctf.delocalization(scale) / scale
+            projector = TemplateProjector(template, margin=margin)
+            transfers = depth_ctf.transfers(projector.size, scale)
         tasks = [
             delayed(_project_one_tilt)(
                 projector,
                 inv_rotations @ tilt,
-                (pos @ tilt)[:, 1:] + center[1:],
+                yx + center[1:],
                 shape[1:],
+                transfer=transfer,
             )
-            for tilt in tilts
+            for tilt, yx, transfer in zip(
+                tilts, coords[:, :, 1:], transfers, strict=True
+            )
         ]
         out += np.stack(compute(*tasks))
     return out
@@ -258,6 +287,52 @@ def _project_one_tilt(
             y0, x0 = max(y, 0), max(x, 0)
             out[y0 : y + n, x0 : x + n] += image[y0 - y : ny - y, x0 - x : nx - x]
     return out
+
+
+class _DepthCTF:
+    """CTF of the projections of molecules at their depths.
+
+    The depth is the z coordinate from the center of the tomogram in the frame of the
+    tilt images (nm). The underfocus of a molecule is larger than that of the center by
+    the depth. This is the standard geometry of `acryo.ctf.PatchCTFCorrection`
+    (`hand=-1`) if the simulated tilt series is opened with `tomo_hand=-1`.
+
+    Parameters
+    ----------
+    ctf : CTFModel
+        CTF at the center of the tomogram.
+    depths : (N, M) array
+        Depths of the molecules in each tilt image.
+    """
+
+    def __init__(self, ctf: CTFModel, depths: NDArray[np.floating]):
+        indices = np.rint(depths / _DEPTH_STEP).astype(np.intp)
+        start = indices.min()
+        steps = np.arange(start, indices.max() + 1)
+        self._ctf = ctf
+        self._indices = indices - start
+        self._defocus = ctf.defocus - steps * _DEPTH_STEP / 1000  # um
+
+    def delocalization(self, scale: nm) -> nm:
+        """The maximum distance of the delocalization of signals by the defocus."""
+        wave_length = self._ctf.wave_length / 10  # A -> nm
+        max_freq = min(0.5 / scale, _MAX_DELOCALIZED_FREQ)
+        return float(wave_length * np.abs(self._defocus).max() * 1000 * max_freq)
+
+    def transfers(
+        self, size: int, scale: nm
+    ) -> list[Callable[[NDArray[np.intp]], NDArray[np.float32]]]:
+        """The `transfer` arguments of `_project_one_tilt` for each tilt image."""
+        freq_y = sfft.fftfreq(size, scale)[:, np.newaxis]
+        freq = np.hypot(freq_y, sfft.rfftfreq(size, scale)).astype(np.float32)
+        table = np.empty((self._defocus.size, *freq.shape), dtype=np.float32)
+        for i, defocus in enumerate(self._defocus.tolist()):
+            table[i] = replace(self._ctf, defocus=defocus).simulate(freq)
+
+        def _make(indices: NDArray[np.intp]):
+            return lambda sl: table[indices[sl]]
+
+        return [_make(indices) for indices in self._indices]
 
 
 def _tilt_matrices(degrees: Iterable[float]) -> NDArray[np.float64]:
