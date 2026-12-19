@@ -90,7 +90,7 @@ class TemplateProjector:
         shifts : (M, 2) array
             Positions of the template center from the center ``size // 2`` of the
             projections, in pixel.
-        transfer : (M, size, size // 2 + 1) array, optional
+        transfer : ([M, ]size, size // 2 + 1) array, optional
             Filters multiplied to the `rfft2` of the projections, such as the CTF.
 
         Returns
@@ -116,6 +116,7 @@ def project_molecules(
     shape: tuple[int, int, int],
     scale: nm,
     ctf: CTFModel | None = None,
+    bfactors: NDArray[np.floating] | None = None,
 ) -> NDArray[np.float32]:
     """Project molecules to the tilt images around the y axis.
 
@@ -138,6 +139,9 @@ def project_molecules(
         If given, the CTF is applied to the projection of each molecule with the
         defocus at its depth. The defocus of `ctf` is that of the center of the
         tomogram. See `_DepthCTF` for the direction of the depth.
+    bfactors : (N,) array, optional
+        B-factor of each tilt image in nm^2. The projections are multiplied by
+        `exp(-bfactor * freq**2 / 4)` in Fourier space, whether `ctf` is given or not.
 
     Returns
     -------
@@ -145,6 +149,8 @@ def project_molecules(
         Simulated tilt series.
     """
     tilts = _tilt_matrices(degrees)
+    if bfactors is None:
+        bfactors = np.zeros(len(tilts))
     center = (np.array(shape) - 1) / 2
     out = np.zeros((len(tilts), *shape[1:]), dtype=np.float32)
     for mole, template in components:
@@ -152,14 +158,20 @@ def project_molecules(
             continue
         coords = (mole.pos / scale - center) @ tilts  # (N, M, 3), frame of the images
         inv_rotations = mole.rotator.inv().as_matrix()
+        margin = _blur_size(np.max(bfactors)) / scale
         if ctf is None:
-            projector = TemplateProjector(template)
+            projector = TemplateProjector(template, margin=margin)
             transfers = [None] * len(tilts)
         else:
             depth_ctf = _DepthCTF(ctf, coords[:, :, 0] * scale)
-            margin = depth_ctf.delocalization(scale) / scale
+            margin += depth_ctf.delocalization(scale) / scale
             projector = TemplateProjector(template, margin=margin)
             transfers = depth_ctf.transfers(projector.size, scale)
+        freq = _rfft_freq(projector.size, scale)
+        transfers = [
+            _with_envelope(transfer, bfactor, freq)
+            for transfer, bfactor in zip(transfers, bfactors, strict=True)
+        ]
         tasks = [
             delayed(_project_one_tilt)(
                 projector,
@@ -174,6 +186,70 @@ def project_molecules(
         ]
         out += np.stack(compute(*tasks))
     return out
+
+
+def tilt_ranks(degrees: NDArray[np.floating]) -> NDArray[np.float64]:
+    """Order of the acquisition of the tilt images, from 0 (first) to 1 (last).
+
+    The tilt series is supposed to be taken by the dose-symmetric scheme. It starts from
+    the tilt angle closest to 0 degree and proceeds to the higher angles on both sides,
+    switching the side every two images. For example, the tilt angles
+    `[-6, -3, 0, 3, 6]` are the `[3, 2, 0, 1, 4]`-th images, so that the output is
+    `[0.75, 0.5, 0, 0.25, 1]`. After one side is finished, the other side is taken
+    continuously.
+    """
+    degrees = np.asarray(degrees, dtype=np.float64)
+    order = np.argsort(degrees, kind="stable")
+    # position from the first image, in the ascending order of the tilt angles
+    pos = np.arange(order.size) - np.argmin(np.abs(degrees[order]).round(4))
+    # positive side is the 1, 4, 5, 8, 9, ... and negative side is 2, 3, 6, 7, ...-th
+    nth = np.abs(pos)
+    keys = 2 * nth - np.where(pos > 0, nth % 2, (nth + 1) % 2)
+    keys[pos == 0] = 0
+    ranks = np.empty(order.size, dtype=np.float64)
+    ranks[order[np.argsort(keys)]] = np.arange(order.size)
+    return ranks / max(order.size - 1, 1)
+
+
+def tilt_bfactors(
+    degrees: NDArray[np.floating], bfactor: float, bfactor_increment: float
+) -> NDArray[np.float64]:
+    """B-factor of each tilt image, which increases linearly with `tilt_ranks`."""
+    if min(bfactor, bfactor + bfactor_increment) < 0:
+        raise ValueError(
+            "B-factor must be non-negative in all the tilt images, got "
+            f"bfactor={bfactor} and bfactor_increment={bfactor_increment}."
+        )
+    return bfactor + bfactor_increment * tilt_ranks(degrees)
+
+
+def _envelope(bfactor: float, freq: NDArray[np.floating]) -> NDArray[np.float32]:
+    return np.exp(-bfactor * freq**2 / 4).astype(np.float32)
+
+
+def _blur_size(bfactor: float) -> nm:
+    """Distance at which signals are blurred by the B-factor (4 sigma)."""
+    return 4 * math.sqrt(bfactor / 8) / math.pi
+
+
+def _rfft_freq(size: int, scale: nm) -> NDArray[np.float32]:
+    """Frequencies (1/nm) of the `rfft2` of the images of (size, size)."""
+    freq_y = sfft.fftfreq(size, scale)[:, np.newaxis]
+    return np.hypot(freq_y, sfft.rfftfreq(size, scale)).astype(np.float32)
+
+
+def _with_envelope(
+    transfer: Callable[[NDArray[np.intp]], NDArray[np.floating]] | None,
+    bfactor: float,
+    freq: NDArray[np.floating],
+) -> Callable[[NDArray[np.intp]], NDArray[np.floating]] | None:
+    """Multiply the decay by the B-factor to the `transfer` of `_project_one_tilt`."""
+    if bfactor == 0:
+        return transfer
+    envelope = _envelope(bfactor, freq)
+    if transfer is None:
+        return lambda _: envelope
+    return lambda sl: transfer(sl) * envelope
 
 
 def mean_projection_max(template: NDArray[np.float32], nsamples: int = 2000) -> float:
@@ -323,8 +399,7 @@ class _DepthCTF:
         self, size: int, scale: nm
     ) -> list[Callable[[NDArray[np.intp]], NDArray[np.float32]]]:
         """The `transfer` arguments of `_project_one_tilt` for each tilt image."""
-        freq_y = sfft.fftfreq(size, scale)[:, np.newaxis]
-        freq = np.hypot(freq_y, sfft.rfftfreq(size, scale)).astype(np.float32)
+        freq = _rfft_freq(size, scale)
         table = np.empty((self._defocus.size, *freq.shape), dtype=np.float32)
         for i, defocus in enumerate(self._defocus.tolist()):
             table[i] = replace(self._ctf, defocus=defocus).simulate(freq)
