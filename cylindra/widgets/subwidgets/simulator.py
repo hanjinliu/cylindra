@@ -929,28 +929,14 @@ class Simulator(ChildWidget):
         self,
         components: Annotated[Any, {"bind": _get_components}],
         resolution_range: Annotated[tuple[nm, nm], {"label": "resolution range (nm)", "options": {"min": 0.1, "max": 1000.0, "step": 0.1}}] = (2.0, 20.0),
+        defocus_factor_range: Annotated[tuple[float, float], {"label": "defocus factor range", "options": {"min": 0.1, "max": 10.0, "step": 0.1}}] = (0.8, 1.2),
     ):  # fmt: skip
         """Estimate the noise level and the B-factor of the opened tilt series.
 
         This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` with
         which the simulation reproduces the signal and the noise of the tilt series of
         the current tomogram. The molecules must be aligned to the actual structures in
-        the tomogram, and the templates must be those used for the simulation. The
-        templates are projected to the raw tilt images at the molecules (with the CTF of
-        the tilt series), and the amplitude and the decay of the projections and the
-        remaining noise around the molecules are measured.
-
-        The B-factor is a linear function of the order of the acquisition, which is
-        determined from the tilt angles in the same way as the simulation. The line is
-        fitted to the decay of the projections, and its slope is `bfactor_increment`.
-        `bfactor` is measured from the Thon rings of the tilt image closest to 0 degree,
-        because the intercept of the line is affected by the difference between the
-        templates and the actual structures. The intercept is used as `bfactor` only if
-        the Thon rings are not detected.
-
-        `noise_sd_relative` is the average of the noise levels of all the tilts, because
-        the simulated tilt images have the same noise level. The results are shown in
-        the logger.
+        the tomogram, and the templates must be those used for the simulation.
 
         Parameters
         ----------
@@ -960,6 +946,8 @@ class Simulator(ChildWidget):
             Range of the resolution in nm used for the comparison with the templates
             (not for the Thon rings). The lower resolution side should exclude the
             variation of the background such as the thickness of the ice.
+        defocus_factor_range : (float, float)
+            Range of the defocus factor used for fitting the Thon rings.
         """
         source = self._get_main().tomogram.tilt_series
         if source is None:
@@ -971,6 +959,7 @@ class Simulator(ChildWidget):
             source,
             *self._read_components(_norm_components(components)),
             resolution_range=resolution_range,
+            defocus_factor_range=defocus_factor_range,
         )
         return _on_noise_estimated.with_args(result)
 
@@ -1378,6 +1367,7 @@ def _estimate_noise(
     components: "list[tuple[Molecules, NDArray[np.float32]]]",
     infos: list[_ComponentInfo],
     resolution_range: tuple[nm, nm] = (2.0, 20.0),
+    defocus_factor_range: tuple[float, float] = (0.8, 1.2),
 ) -> _NoiseInfo:
     """Estimate the noise level of the simulation that reproduces the tilt series."""
     res_min, res_max = sorted(resolution_range)
@@ -1395,7 +1385,7 @@ def _estimate_noise(
             "the CTF parameters of the tilt series are correct."
         )
     decay, decay_error, decay_fit = _signal_decay(stats, est)
-    rings = fit_thon_rings(source)
+    rings = fit_thon_rings(source, defocus_factor_range)
     return _NoiseInfo(
         noise_sd_relative=est.noise_to_signal / unit,
         noise_sd_relative_error=est.noise_to_signal_error / unit,

@@ -23,7 +23,6 @@ _HALF_WINDOW = 1.25  # half width of the windows to measure the contrast, in rin
 _BINS_PER_RING = 32
 _MIN_TILE_SIZE: nm = 100.0
 _DEFOCUS_STEP: nm = 10.0
-_DEFOCUS_FACTORS = np.linspace(0.8, 1.2, 201)
 _MIN_SIGNIFICANCE = 8.0  # up to ~5 without rings, as the defocus is searched
 _MAX_BFACTOR_ERROR = 5.0  # nm^2
 
@@ -50,7 +49,10 @@ class ThonRingFit(NamedTuple):
         return self.amplitude * np.exp(-self.bfactor * freq**2 / 2)
 
 
-def fit_thon_rings(source: TiltSeriesSource) -> ThonRingFit | None:
+def fit_thon_rings(
+    source: TiltSeriesSource,
+    defocus_factor_range: tuple[float, float] = (0.8, 1.2),
+) -> ThonRingFit | None:
     """Measure the B-factor of the first tilt image from its Thon rings.
 
     The first image is that of the tilt angle closest to 0 degree (see `tilt_ranks`).
@@ -77,6 +79,9 @@ def fit_thon_rings(source: TiltSeriesSource) -> ThonRingFit | None:
         return None
 
     # The tiles must be much larger than the delocalization of the signals by the CTF.
+    defocus_factor_min, defocus_factor_max = defocus_factor_range
+    _d = int(abs(defocus_factor_max - defocus_factor_min) * 250) + 1
+    _defocus_factors = np.linspace(defocus_factor_min, defocus_factor_max, _d)
     size = max(20 * abs(phase.linear) * high, _MIN_TILE_SIZE) / source.scale
     size = sfft.next_fast_len(math.ceil(size), real=True)
     image = np.asarray(source.tilt_image_source()[tilt], dtype=np.float32)
@@ -87,12 +92,12 @@ def fit_thon_rings(source: TiltSeriesSource) -> ThonRingFit | None:
     freq2, power, weight = freq2[sel], power[sel], weight[sel]
 
     factor, score = 1.0, -np.inf
-    for _factor in _DEFOCUS_FACTORS:
+    for _factor in _defocus_factors:
         _, contrast, error = _ring_contrast(freq2, power, weight, phase.scaled(_factor))
         _score = np.sum(contrast / error)
         if _score > score * math.sqrt(contrast.size):
             factor, score = float(_factor), _score / math.sqrt(contrast.size)
-    if not _DEFOCUS_FACTORS[0] < factor < _DEFOCUS_FACTORS[-1]:
+    if not defocus_factor_min < factor < defocus_factor_max:
         return None
     freq, contrast, error = _ring_contrast(freq2, power, weight, phase.scaled(factor))
     fit = _fit_decay(freq, contrast, error)
