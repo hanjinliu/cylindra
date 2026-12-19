@@ -543,7 +543,8 @@ class Simulator(ChildWidget):
         dose_compensated : bool, default False
             Whether the electron dose is increased at high tilt angles to compensate the
             thickness of the sample. If true, all the tilt images have the same noise
-            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`, and the
+            tilt images are normalized by it before the back-projection.
         """
         save_dir = _norm_save_dir(save_dir)
         components = _norm_components(components)
@@ -568,6 +569,7 @@ class Simulator(ChildWidget):
                 degrees,
                 scale=main.tomogram.scale,
                 height=main.tomogram.shape[0],
+                weights=_tilt_weights(degrees, dose_compensated),
             )
             yield (
                 _on_back_projection_finished.with_args(
@@ -640,7 +642,8 @@ class Simulator(ChildWidget):
         dose_compensated : bool, default False
             Whether the electron dose is increased at high tilt angles to compensate the
             thickness of the sample. If true, all the tilt images have the same noise
-            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`, and the
+            tilt images are normalized by it before the back-projection.
         """
         main = self._get_main()
         yield thread_worker.callback().with_desc("(0/3) Reading tilt series")
@@ -668,6 +671,7 @@ class Simulator(ChildWidget):
             degrees,
             scale=scale,
             height=roundint(height / scale),
+            weights=_tilt_weights(degrees, dose_compensated),
         )
         yield (
             _on_back_projection_finished.with_args(
@@ -728,7 +732,8 @@ class Simulator(ChildWidget):
         dose_compensated : bool, default False
             Whether the electron dose is increased at high tilt angles to compensate the
             thickness of the sample. If true, all the tilt images have the same noise
-            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`.
+            SD. If false, the noise SD is proportional to `1 / cos(tilt angle)`, and the
+            tilt images are normalized by it before the back-projection.
         """
         noise_sd_relative = round(float(noise_sd_relative), 4)
         components = _norm_components(components)
@@ -752,6 +757,7 @@ class Simulator(ChildWidget):
             degrees,
             scale=ts.scale.x,
             height=main.tomogram.shape[0],
+            weights=_tilt_weights(degrees, dose_compensated),
         )
         yield _on_back_projection_finished.with_args(
             rec.mean("z"), _noise_title(noise_sd_relative)
@@ -1267,6 +1273,20 @@ def _noise_sd_per_tilt(
     return noise_sd / cos
 
 
+def _tilt_weights(
+    degrees: NDArray[np.floating], dose_compensated: bool
+) -> NDArray[np.float64]:
+    """Weights that normalize the noise SD of the tilt images to that of 0 degree.
+
+    The tilt images are normalized by their own SD when a tilt series is opened. The
+    weights are used instead to simulate it, because they do not change the unit of the
+    density and do not depend on the signal or the noise level.
+    """
+    if dose_compensated:
+        return np.ones(len(degrees), dtype=np.float64)
+    return np.cos(np.deg2rad(degrees))
+
+
 class _NoiseInfo(NamedTuple):
     """Result of `estimate_noise_from_tilt_series`."""
 
@@ -1466,18 +1486,20 @@ def _back_project(
     degrees: NDArray[np.floating],
     scale: nm,
     height: int,
+    weights: NDArray[np.floating],
 ) -> ip.ImgArray:
     """Reconstruct the tomogram from the projections of the simulator.
 
     The tilt images must be projected around the y axis as in `project_molecules`.
     The tomogram is reconstructed by direct Fourier inversion
     (`acryo.projection.reconstruct_tomogram`), and its voxel `i` is at `i * scale` in
-    the simulated tomogram for any shape.
+    the simulated tomogram for any shape. Each tilt image is multiplied by `weights`.
     """
     from acryo.projection import reconstruct_tomogram
 
     images = np.array(tilt_images, dtype=np.float32)  # copy
     images -= images.mean(axis=(1, 2), keepdims=True)
+    images *= np.asarray(weights, dtype=np.float32)[:, np.newaxis, np.newaxis]
     shape = (height, *images.shape[1:])
     tilt_series = _simulated_tilt_series(degrees, scale, images.shape[1:])
     # The tilt series is of the tomogram mirrored along the z axis (`tomo_hand=-1`),

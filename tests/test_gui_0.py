@@ -1266,6 +1266,9 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     from acryo import TomogramSimulator, pipe
     from skimage.registration import phase_cross_correlation
 
+    from cylindra._projection import project_molecules
+    from cylindra.widgets.subwidgets.simulator import _back_project
+
     scale = 0.5
     template = TEST_DIR / "beta-tubulin.mrc"
     ui.simulator.create_image_with_straight_line(25, (40, 42, 42), scale=scale)
@@ -1291,6 +1294,31 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     )
     # back projection around the voxel `n // 2` is shifted by half a voxel
     assert_allclose(shift, 0.0, atol=0.15)
+
+    # tilt images are normalized by the noise SD, even if the noise is not added
+    ui.simulator.simulate_tomogram(
+        components=[(layer.name, template)],
+        save_dir=tmpdir / "compensated",
+        noise_sd_relative=[0],
+        n_tilt=11,
+        dose_compensated=True,
+    )
+    img_comp = ip.imread(tmpdir / "compensated" / "image-0.mrc")
+    degrees = np.linspace(-60, 60, 11)
+    ts = project_molecules(
+        [(layer.molecules, pipe.from_file(template).provide(scale))],
+        degrees,
+        shape,
+        scale,
+    )
+    atol = float(img.max()) * 1e-3
+    for image, weights in [
+        (img, np.cos(np.deg2rad(degrees))),
+        (img_comp, np.ones(11)),
+    ]:
+        ans = _back_project(ts, degrees, scale, shape[0], weights=weights)
+        assert_allclose(np.asarray(image), np.asarray(ans), atol=atol)
+    assert np.abs(np.asarray(img) - np.asarray(img_comp)).max() > atol * 50
     ui.simulator.close()
 
 

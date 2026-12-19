@@ -132,7 +132,9 @@ There are several methods to simulate images from molecules.
        noise as `nsr` of the previous versions.
     3. The noise is now larger at higher tilt angles by default. Set
        `dose_compensated=True` to use the same noise level for all the tilt angles, as
-       in the previous versions. See [Noise level](#noise-level) for the details.
+       in the previous versions. Accordingly, the tilt images are normalized by the
+       noise level before the back-projection. See [Noise level](#noise-level) for the
+       details.
     4. The CTF is now applied to each molecule with the defocus at its depth, instead
        of applying the same CTF to the whole images. The CTF correction also considers
        the defocus at each position of the tilt images.
@@ -166,8 +168,9 @@ This method is composed of following steps:
    tomogram by direct Fourier inversion (`acryo.projection.reconstruct_tomogram`),
    which is also used by
    [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series].
-   The simulated tomogram has the same shape as the current tomogram and the molecules
-   are at the same coordinates.
+   The tilt images are normalized by their [noise level](#noise-level) beforehand. The
+   simulated tomogram has the same shape as the current tomogram and the molecules are
+   at the same coordinates.
 6. **Save as image files**: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a [project](project_io.md).
 
@@ -181,10 +184,16 @@ of the other tilt images depends on `dose_compensated`.
   to $1/\cos\theta$, where $\theta$ is the tilt angle. This approximates the tilt series
   taken with the same electron dose for all the tilt angles, in which the images of
   higher tilt angles are noisier because the sample is thicker along the beam. The noise
-  of the ±60° images is twice as large as that of the 0° image.
+  of the ±60° images is twice as large as that of the 0° image. Before the
+  back-projection, the tilt images are multiplied by $\cos\theta$ so that all of them
+  have the same noise level, because the tilt images are normalized when a tilt series
+  is opened by
+  [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series]. The
+  images are weighted in the same way even if `noise_sd_relative` is 0.
 - `dose_compensated=True`: all the tilt images have the same noise level. This is the
   case where the electron dose is increased at higher tilt angles to compensate the
-  thickness of the sample.
+  thickness of the sample. All the tilt images are equally weighted in the
+  back-projection.
 
 #### Template 2D intensity
 
