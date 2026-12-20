@@ -22,6 +22,7 @@ from cylindra import _config, cylmeasure, view_project
 from cylindra._config import AppConfig, get_config
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import PropertyNames as H
+from cylindra.utils import layer_line_power
 from cylindra.widgets import CylindraMainWidget
 from cylindra.widgets.sta import MaskChoice, TemplateChoice
 from cylindra.widgets.subwidgets.measure import (
@@ -2069,6 +2070,18 @@ def test_spline_fitter(ui: CylindraMainWidget):
     ui.spline_fitter._next_pos()
     ui.spline_fitter._next_num()
     ui.spline_fitter.auto_center()
+    ui.spline_fitter.layer_line.value = False
+
+    # the global pitch is used if available
+    pitch = 4.25
+    spl = ui.tomogram.splines[ui.spline_fitter.num.value]
+    spl.props.update_glob({H.pitch: pitch})
+    ui.spline_fitter.layer_line.value = True
+    vol = ui.spline_fitter._subtomograms_3d[0]
+    scale = vol.scale.y
+    freq = vol.shape[1] * scale / pitch
+    power = layer_line_power(vol, scale, (4.0, 4.5), freq=freq)
+    assert_allclose(ui.spline_fitter.subtomograms[0], power[:, ::-1], rtol=1e-4)
     ui.spline_fitter.layer_line.value = False
 
 

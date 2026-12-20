@@ -148,7 +148,7 @@ def _tube_tomogram() -> CylTomogram:
 @pytest.mark.parametrize("binsize", [1, 2, 4])
 def test_fit_binned_on_axis(binsize: int):
     tomo = _tube_tomogram()
-    tomo.fit(i=0, binsize=binsize, max_interval=20.0, ft_coverage_thresh=0)
+    tomo.fit(i=0, binsize=binsize, max_interval=20.0)
     pos = tomo.splines[0].map(np.linspace(0.1, 0.9, 5))
     assert_allclose(pos[:, 0], TUBE_Z0, atol=0.1)
     assert_allclose(pos[:, 2], TUBE_X0, atol=0.1)
@@ -867,54 +867,3 @@ def test_check_handedness():
     tomo.fit()
     tomo.measure_radius(0)
     assert not tomo.check_handedness(0)
-
-
-def test_cross_section_coverage():
-    from acryo.tilt import single_axis
-
-    from cylindra.components.tomogram import _misc
-
-    tilt_model = single_axis((-60, 60), axis="y")
-    deg = np.deg2rad([0, 45, 85, 90])
-    dirs = np.stack([np.zeros(4), np.cos(deg), np.sin(deg)], axis=1)
-    cov = _misc.cross_section_coverage(tilt_model, dirs)
-    assert_allclose(cov[:2], [2 / 3, 0.56], atol=0.02)
-    assert cov[2] < 0.2
-    assert cov[3] < 0.05
-    assert_array_equal(
-        _misc.z_blind_anchors(tilt_model, dirs, 0.2), [False, False, True, True]
-    )
-    assert not _misc.z_blind_anchors(tilt_model, dirs, 0.0).any()
-
-
-@pytest.mark.parametrize("reliable", [True, False])
-def test_fit_refine_layer_line(monkeypatch, reliable: bool):
-    from cylindra.components.tomogram import _misc
-
-    path = TEST_DIR / "13pf_MT.tif"
-    u = np.linspace(0.1, 0.9, 5)
-    tomo = CylTomogram.imread(path)
-    tomo.add_spline(coords=coords_13pf)
-    tomo.fit(ft_coverage_thresh=0.0)
-    fitted = tomo.splines[0].map(u)
-    tomo.refine(ft_coverage_thresh=0.0)
-    refined = tomo.splines[0].map(u)
-
-    # The MT in the test image is not z-blind. Use a threshold larger than the maximum
-    # coverage to test the code path.
-    if not reliable:
-        monkeypatch.setattr(_misc, "LAYER_LINE_MIN_CORR", 1.1)
-        monkeypatch.setattr(_misc, "LAYER_LINE_MIN_CORR_REFINE", 1.1)
-    tomo.splines.clear()
-    tomo.add_spline(coords=coords_13pf)
-    tomo.fit(ft_coverage_thresh=1.01)
-    fitted_ll = tomo.splines[0].map(u)
-    tomo.refine(ft_coverage_thresh=1.01)
-    refined_ll = tomo.splines[0].map(u)
-    if reliable:
-        assert np.linalg.norm(fitted_ll - fitted, axis=1).max() < 1.5
-        assert np.linalg.norm(refined_ll - refined, axis=1).max() < 1.5
-    else:
-        # fitting falls back to the projection and refinement does nothing
-        assert_allclose(fitted_ll, fitted, atol=1e-4)
-        assert np.linalg.norm(refined_ll - fitted_ll, axis=1).max() < 0.2

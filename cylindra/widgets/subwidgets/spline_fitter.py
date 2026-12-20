@@ -18,6 +18,7 @@ from magicclass.utils import thread_worker
 from magicclass.widgets import ToggleSwitch
 
 from cylindra.const import Mode, nm
+from cylindra.const import PropertyNames as H
 from cylindra.utils import (
     centroid,
     layer_line_frequency,
@@ -47,10 +48,12 @@ class SplineFitter(ChildWidget):
     auto_contrast : bool
         Automatically adjust contrast limits.
     layer_line : bool
-        Show the power of the axial layer line (of the spacing range in the spline
-        config) instead of the projection along the spline. The cylinder wall appears
-        as a ring. Useful if the cylinder is nearly perpendicular to the tilt axis,
-        where the projection has no information along the z axis.
+        Show the power of the axial layer line instead of the projection along the
+        spline. The layer line is determined from the global pitch if it is already
+        measured, otherwise the strongest one in the spacing range of the spline config
+        is used. The cylinder wall appears as a ring. Useful if the cylinder is nearly
+        perpendicular to the tilt axis, where the projection has no information along
+        the z axis.
     delay : int
         Delay time (msec) of auto centering between positions. Useful for visually
         checking the results.
@@ -137,7 +140,7 @@ class SplineFitter(ChildWidget):
     pos = field(int, label="Position", location=RightPanel, record=False).with_options(max=0)  # fmt: skip
     err_max = field(0.5, label="Max error", location=RightPanel, record=False).with_options(step=0.05)  # fmt: skip
     auto_contrast = field(False, location=RightPanel, record=False)
-    layer_line = field(ToggleSwitch, label="Layer-line projection", location=RightPanel, record=False)  # fmt: skip
+    layer_line = field(ToggleSwitch, location=RightPanel, record=False).with_options(text="Layer-line projection")  # fmt: skip
     delay = field(100, location=RightPanel, record=False).with_options(min=0, max=2000)  # fmt: skip
 
     @auto_contrast.connect
@@ -163,7 +166,11 @@ class SplineFitter(ChildWidget):
             spacing_range = spl.config.spacing_range.aslist()
             scale = subtomo.scale.y
             vols = np.asarray(subtomo)
-            freq = layer_line_frequency(vols, scale, spacing_range)
+            pitch = spl.props.get_glob(H.pitch, default=None)
+            if pitch is None:
+                freq = layer_line_frequency(vols, scale, spacing_range)
+            else:
+                freq = vols.shape[2] * scale / pitch
             imgs = [
                 layer_line_power(vol, scale, spacing_range, freq=freq) for vol in vols
             ]
