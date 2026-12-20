@@ -186,6 +186,9 @@ curved when it's viewed in the Cartesian coordinate system.
     7. "monomer diameter prior" is the expected diameter of monomers in nm. It is used
        as a prior of the number of protofilaments.
     8. Set "radial_templates" to "global" for precise and noise-robust peak detection.
+    9. "B-factor increment" is the parameter for
+       [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
+       as they are.
 
 ??? info "Use of radial template"
 
@@ -283,6 +286,9 @@ makes it possible to measure the average lattice parameters.
        the expected protofilament number using the radius. Due to the missing wedge,
        `npf - 2` and `npf + 2` usually have equally strong signals in the power spectrum,
        but the monomer diameter prior can help to resolve this ambiguity.
+    4. "B-factor increment" is the parameter for
+       [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
+       as they are.
 
 This method will update the global properties of the spline. You can access them
 similarly.
@@ -310,6 +316,40 @@ ui.splines[0].props.get_glob("rise_angle")
 ``` title="Output:"
 10.027519226074219
 ```
+
+### Weighting tilt images
+
+:sparkles: *New in 1.4.0*
+
+If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+the tilt images can be weighted before CFT by the `bfactor_increment` argument of
+`local_cft_analysis` and `global_cft_analysis`.
+
+Because of the radiation damage, the signal at high resolution is weaker in the tilt
+images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,
+the preprocessed tilt images are multiplied by the expected decay of the signal in
+Fourier space, so that the images with little signal do not add noise to the
+reconstruction:
+
+$$
+w = e^{-\Delta B r k^2 / 4}
+$$
+
+where $k$ is the spatial frequency and $r$ is the order of the acquisition, from 0 (the
+first image) to 1 (the last image). This is the same model as the
+[B-factor of the simulator](simulate.md#b-factor), so $\Delta B$ can be measured by
+[`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
+The B-factor of the first image is not needed, because it is common to all the images.
+
+!!! warning
+
+    - Do not use this option if the tilt images are already dose-weighted (such as by
+      `mtffilter` of IMOD). The images would be weighted twice.
+    - The order of the acquisition is determined from the tilt angles, assuming the
+      dose-symmetric scheme.
+    - If the spline is almost perpendicular to the tilt axis, the signal of the
+      protofilament number is mainly in the images at high tilt angles, which are
+      weighted less. Check if the protofilament number is correct.
 
 ## Properties of the splines
 
