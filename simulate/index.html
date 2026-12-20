@@ -1813,6 +1813,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#b-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        B-factor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#noise-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Noise level
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#template-2d-intensity" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1863,6 +1885,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimate-the-noise-level-of-real-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimate the Noise Level of Real Data
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -2943,6 +2976,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#b-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        B-factor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#noise-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Noise level
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#template-2d-intensity" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2993,6 +3048,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimate-the-noise-level-of-real-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Estimate the Noise Level of Real Data
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -3085,7 +3151,7 @@ molecules layer, which indicates the alpha/beta isotype of each molecule.</p>
 </code></pre></div>
 </details>
 <h2 id="asign-density-to-molecules">Asign Density to Molecules</h2>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="add_component(layer, template_path)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.add_component"><code>add_component</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="add_component(layers, template_path)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.add_component"><code>add_component</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt;</code> <img alt="add_component" src="../images/toolbutton_add_component.png" width="28px" /></p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -3110,28 +3176,45 @@ otherwise, some components will be dimmer than others.</p>
 <li>The noise-to-signal ratio <code>nsr</code> was replaced by <code>noise_sd_relative</code>, which is
    relative to the <a href="#template-2d-intensity">2D intensity of the templates</a>
    normalized by the pixel size. Therefore, same value can be used for different
-   pixel size in the future. For microtubules, <code>noise_sd_relative = 30 × nsr × (pixel size in nm)</code> roughly gives the same noise as <code>nsr</code> of the previous
-   versions.</li>
+   pixel size in the future. For microtubules, <code>noise_sd_relative = 30 × nsr × (pixel size in nm)</code> roughly gives the same
+   noise as <code>nsr</code> of the previous versions.</li>
+<li>The CTF is now applied to each molecule with the defocus at its depth, instead
+   of applying the same CTF to the whole images. The CTF correction also considers
+   the defocus at each position of the tilt images.</li>
+<li>The B-factor was moved from the CTF parameters to the <code>bfactor</code> argument, and now
+   increases with the order of the acquisition by default. Set <code>bfactor_increment=0</code>
+   to use the same B-factor for all the tilt images, as in the previous versions. See
+   <a href="#b-factor">B-factor</a> for the details.</li>
+<li><code>simulate_tomogram_from_tilt_series</code> now reads the tilt angles and the CTF
+   parameters from the files saved by <code>simulate_tilt_series</code>. The arguments
+   <code>tilt_range</code> and <code>ctf</code> were removed.</li>
 </ol>
 </div>
 <h3 id="1-simulate-tomograms-and-save-as-image-files">1. Simulate tomograms and save as image files</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram(components, save_dir, noise_sd_relative=[10.0], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram"><code>simulate_tomogram</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram(components, save_dir, noise_sd_relative=[10.0], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram"><code>simulate_tomogram</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tomogram</code></p>
 <p>This method is composed of following steps:</p>
 <ol>
 <li><strong>Simulate tilt series</strong>: Tilt series images are simulated by summing all the
    projections of <a href="#asign-density-to-molecules">registered densities</a>. After this step,
    you will get a "perfect" tilt series.</li>
-<li><strong>Apply CTF</strong> <em>(optional)</em>: Contrast transfer function (CTF) is applied to the tilt
-   series images, if CTF parameters are specified. If specified, the simulated CTF will
-   be plotted in the logger.</li>
+<li><strong>Apply CTF</strong> <em>(optional)</em>: Contrast transfer function (CTF) is applied to the
+   projection of each molecule, if CTF parameters are specified. The <code>defocus</code> parameter
+   is the defocus at the center of the tomogram, and the defocus of each molecule is
+   determined by its depth in the tilted tomogram. If specified, the simulated CTF at
+   the center of the tomogram will be plotted in the logger.</li>
+<li><strong>Apply B-factor</strong> <em>(optional)</em>: The projections are blurred by the
+   <a href="#b-factor">B-factor</a> of each tilt image, which is specified by <code>bfactor</code> and
+   <code>bfactor_increment</code>.</li>
 <li><strong>Add white Gaussian noise</strong> <em>(optional)</em>: White Gaussian noise is added to the tilt
-   series images. The standard deviation of the noise is <code>noise_sd_relative</code> times the
-   <a href="#template-2d-intensity">2D intensity of the templates</a>. You can specify multiple
-   values, as they use the same tilt series prepared in the previous steps.</li>
+   series images. The <a href="#noise-level">noise level</a> is specified by <code>noise_sd_relative</code>.
+   You can specify multiple values for <code>noise_sd_relative</code>, as they use the same tilt
+   series prepared in the previous steps.</li>
 <li><strong>Simulate CTF correction</strong> <em>(optional)</em>: In the daily cryo-ET analysis, CTF
    correction is usually performed on the tilt series images. You can simulate this step
-   by setting the <code>correct</code> parameter.</li>
+   by setting the <code>correct</code> parameter. The phase is flipped with the defocus at each
+   position of the tilt images, in the same way as
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.</li>
 <li><strong>Back-projection</strong>: The tilt series images are back-projected to generate a
    tomogram by direct Fourier inversion (<code>acryo.projection.reconstruct_tomogram</code>),
    which is also used by
@@ -3141,31 +3224,46 @@ otherwise, some components will be dimmer than others.</p>
 <li><strong>Save as image files</strong>: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a <a href="../project_io/">project</a>.</li>
 </ol>
+<h4 id="b-factor">B-factor</h4>
+<p>The B-factor <span class="arithmatex">\(B\)</span> is the decay of the signal at high resolution. The projections are
+multiplied by <span class="arithmatex">\(e^{-B k^2 / 4}\)</span> in Fourier space, where <span class="arithmatex">\(k\)</span> is the spatial frequency.
+Using the provided B-factor <code>bfactor</code> as <span class="arithmatex">\(B_0\)</span> and <code>bfactor_increment</code> as <span class="arithmatex">\(\Delta B\)</span>, the
+B-factor of each tilt image is given by</p>
+<div class="arithmatex">\[
+B = B_0 + \Delta B r
+\]</div>
+<p>where <span class="arithmatex">\(r\)</span> is the order of the acquisition, from 0 (the first image) to 1 (the last
+image). <span class="arithmatex">\(\Delta B\)</span> simulates the radiation damage, which is accumulated during the
+acquisition of the tilt series.</p>
+<p>The order is determined from the tilt angles. For example, the tilt angles of -6°, -3°,
+0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and <span class="arithmatex">\(r\)</span> is 0.75, 0.5, 0, 0.25 and 1.</p>
+<h4 id="noise-level">Noise level</h4>
+<p><code>noise_sd_relative</code> is the standard deviation of the noise relative to the
+<a href="#template-2d-intensity">2D intensity of the templates</a>. All the tilt images have the
+same noise level, but the signal decreases at higher tilt angles, resulting in a lower
+S/N ratio.</p>
 <h4 id="template-2d-intensity">Template 2D intensity</h4>
 <p>The template 2D intensity is the mean of the maximum values of the projections of a
 template, over (almost) uniformly distributed projection directions, in-plane rotations
-and subpixel shifts (<code>cylindra._projection.mean_projection_max</code>), per 1 Å/pixel. If there are multiple components, the values of the
-templates are averaged with the number of molecules as weights.</p>
-<p>The standard deviation of the noise added to the tilt series of pixel size <span class="arithmatex">\(p\)</span> is</p>
+and subpixel shifts (<code>cylindra._projection.mean_projection_max</code>), per 1 Å/pixel. If
+there are multiple components, the values of the templates are averaged with the number
+of molecules as weights.</p>
+<p>The standard deviation of the noise added to the tilt images of pixel size <span class="arithmatex">\(p\)</span> is</p>
 <div class="arithmatex">\[
 \sigma = \mathrm{noise\_sd\_relative} \times I_{2D} \times
 \left( \frac{1\ \mathrm{Å}}{p} \right)^2
 \]</div>
-<p>where <span class="arithmatex">\(I_{2D}\)</span> is the template 2D intensity. Because a projection is the sum of the
-voxel values along the beam, the signal per pixel is proportional to <span class="arithmatex">\(1/p\)</span>, while the
-same electron dose gives the noise per pixel proportional to <span class="arithmatex">\(1/p^2\)</span> in this unit.
-Therefore, the same <code>noise_sd_relative</code> gives the same electron dose at any pixel size.
-At 1 Å/pixel, <code>noise_sd_relative</code> is roughly the ratio of the noise SD to the maximum of
-the projections of the template. The template 2D intensity is computed at a fixed pixel
-size, because the maximum values of the projections are lowered by a coarse pixel size.</p>
+<p>where <span class="arithmatex">\(I_{2D}\)</span> is the template 2D intensity. The same <code>noise_sd_relative</code> gives the same
+electron dose at any pixel size. At 1 Å/pixel, <code>noise_sd_relative</code> is roughly the ratio
+of the noise SD to the maximum of the projections of the template.</p>
 <h3 id="2-simulate-a-tomogram-and-open-it-in-the-viewer">2. Simulate a tomogram and open it in the viewer</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_and_open(components, noise_sd_relative=10.0, bin_size=[1], tilt_range=(-60.0, 60.0), n_tilt=21, ctf=None, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open"><code>simulate_tomogram_and_open</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_and_open(components, noise_sd_relative=10.0, bin_size=[1], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open"><code>simulate_tomogram_and_open</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tomogram and open</code></p>
 <p>This method is similar to the <a href="#1-simulate-tomograms-and-save-as-image-files">previous one</a>,
 but the simulated tomogram is immediately opened in the viewer. Because only one
 tomogram can be opened at a time, only one <code>noise_sd_relative</code> can be specified.</p>
 <h3 id="3-simulate-tilt-series">3. Simulate tilt series</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tilt_series(components, save_dir, noise_sd_relative=[0], tilt_range=(-60.0, 60.0), n_tilt=21, ctf=None, seed=None, light_background=False)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tilt_series"><code>simulate_tilt_series</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tilt_series(components, save_dir, noise_sd_relative=[0], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None, light_background=False)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tilt_series"><code>simulate_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tilt series</code></p>
 <p>This method is used to simulate tilt series images from the registered densities,
 without back-projection. The simulated tilt series will be saved as an image stack
@@ -3180,28 +3278,70 @@ saved in the directory, so that the "Scan" button of the dialog fills in the par
 determined by the simulation (pixel size, <code>tomo_hand = -1</code> and the height of the
 simulated tomogram). The information of the simulation (the pixel size, the
 <a href="#template-2d-intensity">template 2D intensity</a> of each component, the noise level of
-each tilt series, the CTF parameters and so on) is saved as <code>simulation-info.json</code>.</p>
+each tilt series, the CTF parameters, the B-factors and so on) is saved as <code>simulation-info.json</code>.</p>
 <p>Because <code>open_tilt_series</code> expects the tilt series to be light-background, as in the
 cryo-EM images, set <code>light_background=True</code> to invert the intensity of the tilt series
 if you are going to open it as a tilt series.</p>
 <p>This method can also be combined with
 <a href="#4-simulate-tomogram-from-a-tilt-series">the next reconstruction method</a>
-to repetitively generate multiple tomograms with different settings. In this case, keep
-<code>light_background=False</code> (default).</p>
+to repetitively generate multiple tomograms with different noise levels. In this case,
+keep <code>light_background=False</code> (default).</p>
 <h3 id="4-simulate-tomogram-from-a-tilt-series">4. Simulate tomogram from a tilt series</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_from_tilt_series(path, template_2d_intensity=None, noise_sd_relative=10.0, bin_size=[1], tilt_range=(-60.0, 60.0), height=50, ctf=None, seed=None, invert=False)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_from_tilt_series"><code>simulate_tomogram_from_tilt_series</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_from_tilt_series(path, template_2d_intensity=None, noise_sd_relative=10.0, bin_size=[1], height=50, seed=None, invert=False)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_from_tilt_series"><code>simulate_tomogram_from_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tomogram from tilt series</code></p>
-<p>This method simply back-projects the tilt series images to generate a tomogram. The tilt
-axis is always the y-axis. If the tilt series is generated by
-<a href="#3-simulate-tilt-series">the previous method</a>, you can directly pass the file to this
-method. If you want to use the tilt series generated outside <code>cylindra</code>, it must be
-correctly aligned.</p>
+<p>This method back-projects the tilt series images saved by
+<a href="#3-simulate-tilt-series">the previous method</a> to generate a tomogram, after adding
+noise. The tilt axis is always the y-axis.</p>
+<p>The tilt angles and the CTF parameters are read from the JSON file of the same name as
+the image ("image-{i}.json"), so they don't have to be specified again. Keep the JSON
+file in the same directory as the image. If the CTF was simulated with <code>correct="none"</code>,
+it is corrected by phase flipping after adding the noise, as in
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>. The CTF
+and the <a href="#b-factor">B-factor</a> are those specified when the tilt series was simulated.</p>
 <p>To add noise, the <a href="#template-2d-intensity">template 2D intensity</a> is needed. If
 <code>template_2d_intensity</code> is not given, it is read from <code>simulation-info.json</code> saved by
-<code>simulate_tilt_series</code> in the same directory as the tilt series. For the tilt series
-generated in other ways, give <code>template_2d_intensity</code> explicitly. Because the template
-2D intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
+<code>simulate_tilt_series</code> in the same directory as the tilt series. Because the template 2D
+intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
 series. It is not used if <code>noise_sd_relative</code> is zero.</p>
+<h2 id="estimate-the-noise-level-of-real-data">Estimate the Noise Level of Real Data</h2>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Estimate noise from tilt series</code></p>
+<p>This method estimates <code>noise_sd_relative</code>, <code>bfactor</code> and <code>bfactor_increment</code> using a
+experimentally acquired tilt series, so that you can simulate images of similar quality
+and frequency profile.</p>
+<ol>
+<li>Open the raw (not CTF-corrected) tilt series with
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>,
+   with the CTF parameters.</li>
+<li>Prepare molecules that are aligned to the structures in the tomogram, for example by
+   mapping monomers and running
+   <a class="autorefs autorefs-internal" title="align_averaged(layers, template_path, max_shifts=None, rotations=((0.0, 0.0), (15.0, 1.0), (3.0, 1.0)), bin_size=1, method=&#x27;zncc&#x27;, cylindrical_mask=False)" href="../api/widgets/sta/#cylindra.widgets.sta.SubtomogramAveraging.align_averaged"><code>align_averaged</code></a>.</li>
+<li><a href="#asign-density-to-molecules">Assign the template images</a> to the molecules, in the
+   same way as the simulation. Use the same templates as those used for the simulation,
+   because the noise level is relative to the template.</li>
+<li>Run this method. The results are shown in the logger.</li>
+</ol>
+<p>The templates are projected to the raw tilt images at the positions of the molecules,
+with the CTF at the defocus of each molecule. Using parameters <span class="arithmatex">\(a_t\)</span> and <span class="arithmatex">\(\Delta B\)</span>,
+each tilt image <span class="arithmatex">\(I_t\)</span> around the molecules is then described by the projection <span class="arithmatex">\(P_t\)</span> in
+Fourier space as</p>
+<div class="arithmatex">\[
+I_t(k) = a_t \, e^{-B_t k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise})
+\]</div>
+<p>within <code>resolution_range</code>.</p>
+<p>The line is fitted to all the tilt images at once by the maximum likelihood, together
+with the amplitudes <span class="arithmatex">\(a_t\)</span> and the standard deviation of the noise <span class="arithmatex">\(\sigma_t\)</span>. The slope
+of the line is <code>bfactor_increment</code>. On the other hand, <code>bfactor</code> is measured from the
+Thon rings of the tilt image closest to 0°, without using the templates.</p>
+<p>The logger also shows</p>
+<ul>
+<li>the noise level of each tilt with the average,</li>
+<li>the B-factor determined for each tilt image from the molecules, with the fitted line,</li>
+<li>the average decay of the signal with the curve expected from the line, and</li>
+<li>the contrast of the Thon rings with the fitted curve.</li>
+</ul>
+<p>To simulate images of similar quality, set the estimated <code>noise_sd_relative</code>, <code>bfactor</code>
+and <code>bfactor_increment</code>.</p>
 
 
 
