@@ -55,7 +55,6 @@ def test_ctf_params(qtbot: QtBot):
         "kv": 200,
         "spherical_aberration": 2.0,
         "defocus": -3.2,
-        "bfactor": 0.1,
         "amplitude": 0.1,
         "correct": "none",
     }
@@ -64,7 +63,6 @@ def test_ctf_params(qtbot: QtBot):
             "kv": 200,
             "spherical_aberration": 2.0,
             "defocus": -3.2,
-            "bfactor": 0.1,
             "amplitude": 0.1,
             "correct": "none",
         }

@@ -31,7 +31,6 @@ class CTFDict(TypedDict):
     kv: int
     spherical_aberration: float
     defocus: float
-    bfactor: float
     amplitude: float
     correct: Literal["none", "phaseflip"]
 
@@ -54,11 +53,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
             label="Defocus",
             tooltip="Defocus in μm. Negative value means underfocus.",
         )
-        self._bfactor = FloatSpinBox(
-            value=0.0,
-            label="B-factor",
-            tooltip="B-factor of CTF (the decay of amplitude) in nm²",
-        )
         self._amplitude = FloatSpinBox(
             value=0.07,
             min=0.0,
@@ -78,7 +72,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
                 self._kv,
                 self._cs,
                 self._defocus,
-                self._bfactor,
                 self._amplitude,
                 self._correct,
             ],
@@ -91,7 +84,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
         @self._kv.changed.connect
         @self._cs.changed.connect
         @self._defocus.changed.connect
-        @self._bfactor.changed.connect
         @self._amplitude.changed.connect
         @self._correct.changed.connect
         def _on_value_change():
@@ -108,7 +100,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
             "kv": self._kv.value,
             "spherical_aberration": self._cs.value,
             "defocus": self._defocus.value,
-            "bfactor": self._bfactor.value,
             "amplitude": self._amplitude.value,
             "correct": self._correct.value,
         }
@@ -121,7 +112,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
             self._kv.value = value.get("kv", 300)
             self._cs.value = value.get("spherical_aberration", 2.7)
             self._defocus.value = value.get("defocus", -2.0)
-            self._bfactor.value = value.get("bfactor", 0.0)
             self._amplitude.value = value.get("amplitude", 0.07)
             self._correct.value = value.get("correct", "phaseflip")
 
@@ -130,7 +120,6 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
             self._kv,
             self._cs,
             self._defocus,
-            self._bfactor,
             self._amplitude,
             self._correct,
         ]:

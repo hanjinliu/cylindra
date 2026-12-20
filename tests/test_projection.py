@@ -1,9 +1,11 @@
 from math import erf
 
+import impy as ip
 import numpy as np
 import pytest
 from acryo import Molecules
 from numpy.testing import assert_allclose, assert_array_equal
+from scipy.ndimage import gaussian_filter
 from scipy.spatial.transform import Rotation
 
 from cylindra._cylindra_ext import extract_central_slices
@@ -11,6 +13,8 @@ from cylindra._projection import (
     mean_projection_max,
     project_molecules,
     projection_samples,
+    tilt_bfactors,
+    tilt_ranks,
 )
 
 SIGMA = 1.2  # pixel
@@ -93,6 +97,147 @@ def test_project_molecules_components():
     ]
     ts_sum = project_molecules(components, [0, 30], shape, 0.5)
     assert_allclose(ts_sum, ts, atol=ts.max() * 1e-5)
+
+
+def _ctf_model(defocus: float):
+    from acryo.ctf import CTFModel
+
+    return CTFModel.from_kv(300, spherical_aberration=2.7, defocus=defocus, bfactor=1.0)
+
+
+def test_project_molecules_ctf():
+    """The CTF is applied to each molecule with the defocus at its depth."""
+    scale = 0.5
+    shape = (40, 160, 900)
+    center = (np.array(shape) - 1) / 2 * scale
+    pos = np.array([[0.0, 3.2, 0.0], [12.0, -4.0, 150.0], [-60.0, 0.0, -151.3]])
+    mole = Molecules(pos + center, Rotation.random(3, random_state=0))
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    degrees = np.array([-60.0, 0.0, 45.0])
+    args = (degrees, shape, scale)
+    ts = project_molecules([(mole, template)], *args, ctf=_ctf_model(-3.0))
+
+    # the same as applying the CTF to the images of each molecule
+    ans = np.zeros_like(ts)
+    rad = np.deg2rad(degrees)
+    for i in range(3):
+        ts_i = project_molecules([(mole.subset([i]), template)], *args)
+        # larger underfocus at larger z in the frame of the tilt images
+        depths = pos[i, 0] * np.cos(rad) - pos[i, 2] * np.sin(rad)
+        for t, depth in enumerate(depths):
+            ans[t] += _ctf_model(-3.0 - depth / 1000).apply_ctf(ts_i[t], scale)
+    atol = np.abs(ans).max() * 0.002
+    assert_allclose(ts, ans, atol=atol)
+    # different from applying the same CTF to the whole images
+    ts0 = project_molecules([(mole, template)], *args)
+    uniform = _ctf_model(-3.0).apply_ctf(ts0, scale)
+    assert np.abs(uniform - ans).max() > atol * 10
+
+
+@pytest.mark.parametrize(
+    "degrees, order",
+    [
+        ([-6, -3, 0, 3, 6], [3, 2, 0, 1, 4]),
+        ([6, 3, 0, -3, -6], [4, 1, 0, 2, 3]),
+        ([-12, -9, -6, -3, 0, 3, 6, 9, 12], [7, 6, 3, 2, 0, 1, 4, 5, 8]),
+        ([-5, -3, -1, 1, 3, 5], [3, 2, 0, 1, 4, 5]),
+        ([-3.1, 0.2, 2.9, 6.1, 9.0, 12.1], [2, 0, 1, 3, 4, 5]),
+        ([10, 20, 30], [0, 1, 2]),
+        ([0], [0]),
+    ],
+)
+def test_tilt_ranks(degrees, order):
+    ranks = tilt_ranks(degrees)
+    assert_allclose(ranks * max(len(degrees) - 1, 1), order)
+    assert_allclose(tilt_bfactors(degrees, 5.0, 40.0), 5.0 + 40.0 * ranks)
+
+
+def test_tilt_bfactors_negative():
+    with pytest.raises(ValueError, match="non-negative"):
+        tilt_bfactors([-3, 0, 3], -1.0, 10.0)
+    with pytest.raises(ValueError, match="non-negative"):
+        tilt_bfactors([-3, 0, 3], 5.0, -10.0)
+
+
+@pytest.mark.parametrize("defocus", [None, -3.0])
+def test_project_molecules_bfactor(defocus):
+    scale = 0.5
+    shape = (40, 120, 130)
+    center = (np.array(shape) - 1) / 2 * scale
+    pos = np.array([[0.0, 3.2, 0.0], [6.0, -4.0, 9.0]])
+    mole = Molecules(pos + center, Rotation.random(2, random_state=0))
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    degrees = np.array([-60.0, 0.0, 45.0])
+    bfactors = np.array([60.0, 0.0, 20.0])
+    ctf = None if defocus is None else _ctf_model(defocus)
+    args = ([(mole, template)], degrees, shape, scale)
+    ts0 = project_molecules(*args, ctf=ctf)
+    ts = project_molecules(*args, ctf=ctf, bfactors=bfactors)
+    # the same as blurring the whole images with Gaussian
+    atol = np.abs(ts0).max() * 0.002
+    freq = np.hypot(
+        np.fft.fftfreq(shape[1], scale)[:, np.newaxis], np.fft.rfftfreq(shape[2], scale)
+    )
+    for t, bfactor in enumerate(bfactors):
+        ft = np.fft.rfft2(ts0[t]) * np.exp(-bfactor * freq**2 / 4)
+        assert_allclose(ts[t], np.fft.irfft2(ft, s=shape[1:]), atol=atol)
+        sigma = np.sqrt(bfactor / 8) / np.pi / scale
+        assert_allclose(ts[t], gaussian_filter(ts0[t], sigma), atol=atol * 5)
+    assert np.abs(ts - ts0).max() > atol * 50
+    assert_array_equal(project_molecules(*args, ctf=ctf, bfactors=np.zeros(3)), ts0)
+
+
+def test_ctf_handedness():
+    """The CTF is corrected with the same handedness as the simulation."""
+    from cylindra.widgets.subwidgets.simulator import _CTFInputTuple
+
+    scale = 0.5
+    shape = (40, 160, 1500)
+    center = (np.array(shape) - 1) / 2 * scale
+    # projected around the centers of the patches of the CTF correction at 60 degrees
+    pos = np.array([[0.0, 0.0, -480.0], [0.0, 0.0, 480.0]])
+    mole = Molecules(pos + center)
+    template = _make_template(_make_atoms(), (24, 24, 24))
+    degrees = np.array([-60.0, 60.0])
+    ctf = {"kv": 300, "spherical_aberration": 2.7, "defocus": -3.0}
+    none, flip = (
+        _CTFInputTuple.from_dict(ctf | {"correct": c}) for c in ("none", "phaseflip")
+    )
+    args = ([(mole, template)], degrees, shape, scale)
+
+    def _to_image(ts):
+        return ip.asarray(ts, axes="tyx").set_scale(yx=scale, unit="nm")
+
+    ts = _to_image(project_molecules(*args, ctf=flip.ctf_model) + 0.5)
+    assert none.recover(ts, degrees) is ts
+    out = np.asarray(flip.recover(ts, degrees))
+    assert out.shape == ts.shape
+    assert_allclose(out.mean(axis=(1, 2)), np.asarray(ts).mean(axis=(1, 2)), rtol=1e-4)
+
+    # ideally, the projections are filtered by the absolute value of the CTF
+    ts0 = project_molecules(*args)
+    ideal = np.zeros_like(ts0)
+    freq = np.hypot(
+        np.fft.fftfreq(160, scale)[:, np.newaxis], np.fft.rfftfreq(1500, scale)
+    )
+    half = np.arange(1500) >= 750
+    for t, deg in enumerate(degrees):
+        for x, mask in zip(pos[:, 2], (~half, half), strict=True):
+            depth = -x * np.sin(np.deg2rad(deg))
+            transfer = np.abs(_ctf_model(-3.0 - depth / 1000).simulate(freq))
+            ft = np.fft.rfft2(ts0[t] * mask) * transfer
+            ideal[t] += np.fft.irfft2(ft, s=ts0.shape[1:])
+
+    def _error(images, degrees):
+        out = np.asarray(flip.recover(images, degrees))
+        return np.std(out - ideal)
+
+    error = _error(ts, degrees)
+    assert error < ideal.std() * 0.1
+    # inverted tilt angles are equivalent to the opposite handedness
+    assert error < _error(ts, -degrees) * 0.5
+    uniform = flip.ctf_model.phase_flip(np.asarray(ts), scale)
+    assert error < np.std(uniform - ideal) * 0.5
 
 
 def test_projection_samples():

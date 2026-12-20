@@ -164,7 +164,9 @@ def test_io(ui: CylindraMainWidget, save_path: Path, npf: int):
     macro_str = str(ui._format_macro()[ui._macro_offset :])
     assert macro_str.startswith("ui.open_image_with_reference(")
     assert not ui._reserved_layers.ref_inverted
-    ui.open_image_with_reference(path, reference_path=path, invert=True, invert_reference=True, bin_size=[1, 2])
+    ui.open_image_with_reference(
+        path, reference_path=path, invert=True, invert_reference=True, bin_size=[1, 2]
+    )
     assert ui._reserved_layers.ref_inverted
 
 
@@ -194,7 +196,12 @@ def test_io_with_different_data(ui: CylindraMainWidget, tmpdir):
         {"local_props": False, "global_props": False},
         {"local_props": False, "global_props": True},
         {"local_props": True, "global_props": False},
-        {"local_props": True, "global_props": True, "map_monomers": True, "monomer_diameter_prior": 5.35},
+        {
+            "local_props": True,
+            "global_props": True,
+            "map_monomers": True,
+            "monomer_diameter_prior": 5.35,
+        },
     ]
     exc_group = ExceptionGroupManager()
     tmpdir = Path(tmpdir)
@@ -225,6 +232,7 @@ def test_picking_splines(ui: CylindraMainWidget, tmpdir):
         _work_layer_cut,
         _work_layer_paste,
     )
+
     path = TEST_DIR / "13pf_MT.tif"
     ui.open_image(
         path=path, scale=1.052, tilt_range=(-60, 60), bin_size=[1, 2], cache_image=True
@@ -247,10 +255,7 @@ def test_picking_splines(ui: CylindraMainWidget, tmpdir):
     _work_layer_paste(ui._reserved_layers.work)
     assert ui._reserved_layers.work.data.shape[0] == 2
 
-    mlayer = ui.add_molecules(
-        Molecules([[0, 0, 0], [1, 2, 2], [3, 4, 5]]),
-        name="mole"
-    )
+    mlayer = ui.add_molecules(Molecules([[0, 0, 0], [1, 2, 2], [3, 4, 5]]), name="mole")
     ui.MoleculesMenu.to_draw_layer(mlayer)
     assert ui._reserved_layers.work.data.shape[0] == 3
     ui.save_project(Path(tmpdir) / "temp.tar")
@@ -396,15 +401,32 @@ def test_map_molecules(ui: CylindraMainWidget, tmpdir):
     ui.SplinesMenu.Show.show_splines_as_meshes(color_by="spline_curvature")
 
     ui.SplinesMenu.Show.make_local_cft_images(
-        [0], save_path=tmpdir, image_format="TIF stack", upsample_factor=3,
+        [0],
+        save_path=tmpdir,
+        image_format="TIF stack",
+        upsample_factor=3,
     )
     ui.SplinesMenu.Show.make_local_cft_images(
         [0], save_path=tmpdir, image_format="Separate PNGs", upsample_factor=1
     )
-    ui.correlation_heatmap_for_feature("Mole-0", "pf-id", max_offset_longitudinal=2, max_offset_lateral=1, is_binary_data=False)
-    ui.correlation_heatmap_for_feature("Mole-0", "pf-id", max_offset_longitudinal=2, max_offset_lateral=1, is_binary_data=True, save_path=tmpdir / "heatmap.csv")
+    ui.correlation_heatmap_for_feature(
+        "Mole-0",
+        "pf-id",
+        max_offset_longitudinal=2,
+        max_offset_lateral=1,
+        is_binary_data=False,
+    )
+    ui.correlation_heatmap_for_feature(
+        "Mole-0",
+        "pf-id",
+        max_offset_longitudinal=2,
+        max_offset_lateral=1,
+        is_binary_data=True,
+        save_path=tmpdir / "heatmap.csv",
+    )
     ui.extend_longitudinally(ui.mole_layers.last(), n_extend=(2, 5))
     ui.extend_laterally(ui.mole_layers.last())
+
 
 def test_napari_operations(ui: CylindraMainWidget):
     ui.load_project(PROJECT_DIR_14PF, filter=None)
@@ -804,6 +826,7 @@ def test_sub_widgets(ui: CylindraMainWidget, tmpdir):
 
         # spline 3D interactor
         from cylindra.widgets.subwidgets import interactor as s3
+
         ui.spline_3d_interactor._init()
         ui.spline_3d_interactor.pick_mode_left = s3.DISABLED
         ui.spline_3d_interactor.pick_mode_left = s3.ADD_POINT_ON_SPLINE
@@ -843,6 +866,7 @@ def test_sub_widgets(ui: CylindraMainWidget, tmpdir):
         ui.spline_slicer.start_or_stop_clipping()
         ui.spline_slicer.controller.pos.value = 32.3
         ui.spline_slicer.start_or_stop_clipping()
+
 
 def test_align_averaged_transform(ui: CylindraMainWidget, tmpdir):
     # smooth random tomogram, so that the average is not symmetric
@@ -1021,19 +1045,21 @@ def test_sta(ui: CylindraMainWidget, bin_size: int, tmpdir):
     ui.sta.classify_em(
         layers=["Mole-0-ALN1"],
         templates=[template_path, template_path],
-        mask_params={"kind": "cylinder", "radius_min": 0.5, "radius_max": 2.3, "length": 4.5, "sigma": 0.9},
+        mask_params={
+            "kind": "cylinder",
+            "radius_min": 0.5,
+            "radius_max": 2.3,
+            "length": 4.5,
+            "sigma": 0.9,
+        },
         bin_size=bin_size,
         max_num_iters=2,
     )
     ui.sta.calculate_signal_noise_profiles(
-        layer="Mole-0-ALN1",
-        bin_size=bin_size,
-        shift_to_background=(4.6, 2.0, 2.1)
+        layer="Mole-0-ALN1", bin_size=bin_size, shift_to_background=(4.6, 2.0, 2.1)
     )
     ui.sta.detect_defects(
-        layer="Mole-0-ALN1",
-        bin_size=bin_size,
-        shift_to_background=(4.6, 2.0, 2.1)
+        layer="Mole-0-ALN1", bin_size=bin_size, shift_to_background=(4.6, 2.0, 2.1)
     )
 
 
@@ -1138,12 +1164,15 @@ def test_radius_methods(ui: CylindraMainWidget):
     ui.segments_to_localprops(0, column_name="NAME", default=-1)
     assert "NAME" in spl.props.loc.columns
     assert (spl.props.loc["NAME"][:6] == [-1, 10, 10, 10, 70, -1]).all()
-    ui.segments_to_localprops(0, column_name="NAME2", eval_expr="value > 8", default=False)
+    ui.segments_to_localprops(
+        0, column_name="NAME2", eval_expr="value > 8", default=False
+    )
     assert "NAME2" in spl.props.loc.columns
     assert (spl.props.loc["NAME2"][:6] == [False, True, True, True, True, False]).all()
     ui.segments_to_feature("Mole-0", column_name="NAME", default=-1)
     ui.splines[0].copy()
     assert ui.splines.collect_localprops()["NAME"].dtype == pl.Int32
+
 
 def test_simulator(ui: CylindraMainWidget):
     ui.ImageMenu.open_simulator()
@@ -1267,6 +1296,9 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     from acryo import TomogramSimulator, pipe
     from skimage.registration import phase_cross_correlation
 
+    from cylindra._projection import project_molecules
+    from cylindra.widgets.subwidgets.simulator import _back_project
+
     scale = 0.5
     template = TEST_DIR / "beta-tubulin.mrc"
     ui.simulator.create_image_with_straight_line(25, (40, 42, 42), scale=scale)
@@ -1283,6 +1315,8 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
         save_dir=tmpdir,
         noise_sd_relative=[0],
         n_tilt=11,
+        bfactor=0,
+        bfactor_increment=0,
     )
     img = ip.imread(tmpdir / "image-0.mrc")
     assert img.shape == shape
@@ -1292,7 +1326,112 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     )
     # back projection around the voxel `n // 2` is shifted by half a voxel
     assert_allclose(shift, 0.0, atol=0.15)
+
+    # all the tilt images are equally weighted
+    ts = project_molecules(
+        [(layer.molecules, pipe.from_file(template).provide(scale))],
+        np.linspace(-60, 60, 11),
+        shape,
+        scale,
+    )
+    ans = _back_project(ts, np.linspace(-60, 60, 11), scale, shape[0])
+    assert_allclose(np.asarray(img), np.asarray(ans), atol=float(img.max()) * 1e-3)
     ui.simulator.close()
+
+
+@pytest_group("simulate", maxfail=1)
+def test_estimate_noise_from_tilt_series(
+    ui: CylindraMainWidget, tmpdir, monkeypatch: pytest.MonkeyPatch
+):
+    from cylindra._thon_rings import ThonRingFit
+    from cylindra.widgets.subwidgets import simulator
+    from cylindra.widgets.subwidgets.simulator import _estimate_noise
+
+    ui.simulator.create_image_with_straight_line(
+        70, (40, 80, 50), scale=0.5, yxrotation=10
+    )
+    ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
+    mole = ui.mole_layers.last().molecules
+    template = TEST_DIR / "beta-tubulin.mrc"
+    tmpdir = Path(tmpdir)
+    ui.simulator.simulate_tilt_series(
+        components=[(ui.mole_layers.last().name, template)],
+        save_dir=tmpdir,
+        noise_sd_relative=[4.0],
+        tilt_range=(-60.0, 50.0),
+        n_tilt=12,
+        ctf={
+            "kv": 300,
+            "spherical_aberration": 2.7,
+            "defocus": -3.0,
+            "correct": "none",
+        },
+        bfactor=10.0,
+        bfactor_increment=40.0,
+        seed=0,
+        light_background=True,
+    )
+    ui.open_tilt_series(
+        tmpdir / "image-0.json", tomo_hand=-1, tomo_height=40.0, bin_size=[1]
+    )
+    layer = ui.add_molecules(mole, name="Mole")
+    components = [(layer.name, template)]
+    source = ui.tomogram.tilt_series
+
+    def _estimate(layer_name: str, **kwargs):
+        _components = ui.simulator._read_components([(layer_name, template)])
+        return _estimate_noise(source, *_components, **kwargs)
+
+    info = _estimate(layer.name)
+    assert info.thon_rings is None  # no ice in the simulated images
+    assert 0 < info.noise_sd_relative_error < 0.4
+    assert info.noise_sd_relative == pytest.approx(4.0, abs=0.6)
+    # B-factor increases with the order of the acquisition
+    assert 0 < info.bfactor_error < 5
+    assert 0 < info.bfactor_increment_error < 15
+    assert info.bfactor == pytest.approx(10.0, abs=10.0)
+    assert info.bfactor_increment == pytest.approx(40.0, abs=25.0)
+    assert_allclose(np.sort(info.rank), np.linspace(0, 1, 12))
+    assert info.bfactor_per_tilt.shape == (12,)
+    # the noise is the same in all the tilts
+    assert_allclose(np.sort(info.tilt_angles), np.linspace(-50.0, 60.0, 12), atol=1e-5)
+    assert info.noise_sd_relative_per_tilt.shape == (12,)
+    ratio = info.noise_sd_relative_per_tilt / info.noise_sd_relative
+    assert np.nanmean(ratio) == pytest.approx(1.0, abs=0.2)
+    assert info.has_ctf
+    assert info.is_light_background
+    # the signal decays by the B-factors
+    assert info.signal_decay.shape == info.freq.shape
+    assert np.all(info.signal_decay_fit <= np.exp(-info.bfactor * info.freq**2 / 4))
+    weight = 1 / info.signal_decay_error**2
+    diff = info.signal_decay - info.signal_decay_fit
+    diff = np.sum(diff * weight) / np.sum(weight)
+    assert abs(diff) < 0.1
+    ui.simulator.estimate_noise_from_tilt_series(components)
+
+    # B-factor of the first image is given by the Thon rings
+    freq = np.linspace(0.4, 0.9, 4)
+    rings = ThonRingFit(12.0, 1.0, 0.2, 20.0, 0.0, -3.0, freq, 0.2 - freq / 5, freq / 9)
+    monkeypatch.setattr(simulator, "fit_thon_rings", lambda *_: rings)
+    info2 = _estimate(layer.name)
+    assert (info2.bfactor, info2.bfactor_error) == (12.0, 1.0)
+    assert info2.bfactor_intercept == info.bfactor_intercept == info.bfactor
+    assert info2.bfactor_increment == info.bfactor_increment
+    assert info2.noise_sd_relative == info.noise_sd_relative
+    ui.simulator.estimate_noise_from_tilt_series(components)
+    monkeypatch.undo()
+
+    with pytest.raises(ValueError, match="Resolution must be positive"):
+        _estimate(layer.name, resolution_range=(0.0, 20.0))
+    # molecules are not aligned to the structures
+    layer = ui.add_molecules(mole.translate([0, 2, 15]), name="Mole-misaligned")
+    with pytest.raises(ValueError, match="not detected"):
+        _estimate(layer.name)
+    # molecules are not in the images
+    layer = ui.add_molecules(mole.translate([0, 1000, 0]), name="Mole-out")
+    with pytest.raises(ValueError, match="No molecule is in the tilt images"):
+        _estimate(layer.name)
+    source.release_cache()
 
 
 @pytest_group("simulate", maxfail=1)
@@ -1302,6 +1441,7 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     from cylindra._projection import mean_projection_max
     from cylindra.widgets.subwidgets.simulator import (
         _noise_sd,
+        _read_degrees_and_ctf,
         _read_template_2d_intensity,
     )
 
@@ -1322,7 +1462,7 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     ui.simulator.simulate_tilt_series(
         components=components,
         save_dir=tmpdir / "light",
-        noise_sd_relative=[0],
+        noise_sd_relative=[0, 2.0],
         ctf={
             "kv": 300,
             "spherical_aberration": 2.7,
@@ -1330,8 +1470,37 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
             "correct": "none",
         },
         light_background=True,
+        bfactor=20.0,
+        bfactor_increment=30.0,
         **kwargs,
     )
+    ui.simulator.simulate_tomogram(
+        components=components,
+        save_dir=tmpdir / "tomogram",
+        noise_sd_relative=[0],
+        ctf={"kv": 300, "spherical_aberration": 2.7, "defocus": -3.0},
+        bfactor=20.0,
+        bfactor_increment=30.0,
+        **kwargs,
+    )
+    # B-factor used to be one of the CTF parameters
+    with pytest.raises(TypeError, match="also given in the CTF parameters"):
+        ui.simulator.simulate_tilt_series(
+            components=components,
+            save_dir=tmpdir / "error",
+            ctf={"kv": 300, "spherical_aberration": 2.7, "bfactor": 10.0},
+            bfactor=20.0,
+            **kwargs,
+        )
+    ui.simulator.simulate_tilt_series(
+        components=components,
+        save_dir=tmpdir / "old",
+        ctf={"kv": 300, "spherical_aberration": 2.7, "bfactor": 20.0},
+        **kwargs,
+    )
+    info = json.loads((tmpdir / "old" / "simulation-info.json").read_text())
+    assert "bfactor" not in info["ctf"]
+    assert info["bfactor"] == 20.0
     img_dark = ip.imread(tmpdir / "dark" / "image-0.mrc")
     img_light = ip.imread(tmpdir / "light" / "image-0.mrc")
     assert img_dark.mean() > 0
@@ -1344,8 +1513,12 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     # the noise is relative to the 2D intensity of the template per 1 A/pixel, which is
     # computed at 0.5 nm/pixel
     intensity = mean_projection_max(pipe.from_file(components[0][1]).provide(0.5)) * 5
-    noise = ip.imread(tmpdir / "dark" / "image-1.mrc") - img_dark
-    assert noise.std() == pytest.approx(2.0 * intensity * (0.1 / 0.5) ** 2, rel=0.02)
+    noise_sd = 2.0 * intensity * (0.1 / 0.5) ** 2
+    noise = np.asarray(ip.imread(tmpdir / "dark" / "image-1.mrc") - img_dark)
+    assert_allclose(noise.std(axis=(1, 2)), noise_sd, rtol=0.05)
+    # not affected by the CTF and the B-factor
+    noise = np.asarray(ip.imread(tmpdir / "light" / "image-1.mrc") - img_light)
+    assert_allclose(noise.std(axis=(1, 2)), noise_sd, rtol=0.05)
     # the same electron dose at any pixel size
     assert _noise_sd(intensity, 2.0, 0.1) == pytest.approx(2.0 * intensity)
     assert _noise_sd(intensity, 2.0, 1.0) == pytest.approx(0.02 * intensity)
@@ -1369,9 +1542,13 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     }
     assert info["seed"] == 0
     assert info["ctf"] is None
+    assert info["bfactor"] == 5.0
+    assert info["bfactor_increment"] == 100.0
     assert not info["light_background"]
     info = json.loads((tmpdir / "light" / "simulation-info.json").read_text())
     assert info["ctf"]["defocus"] == -3.0
+    assert info["bfactor"] == 20.0
+    assert info["bfactor_increment"] == 30.0
     assert info["light_background"]
 
     # the template 2D intensity is read from the information
@@ -1381,6 +1558,28 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     ui.simulator.simulate_tomogram_from_tilt_series(
         path_dark, template_2d_intensity=intensity
     )
+
+    # the tilt angles and the remaining CTF are read from the JSON file
+    degrees, ctf = _read_degrees_and_ctf(path_dark, 11)
+    assert_allclose(degrees, np.linspace(-50.0, 60.0, 11))
+    assert ctf is None
+    path_light = tmpdir / "light" / "image-0.mrc"
+    degrees, ctf = _read_degrees_and_ctf(path_light, 11)
+    assert_allclose(degrees, np.linspace(-50.0, 60.0, 11))
+    assert_allclose(ctf.defocus_u, -3.0)
+    with pytest.raises(ValueError, match="has 12 images"):
+        _read_degrees_and_ctf(path_light, 12)
+    ui.simulator.simulate_tomogram_from_tilt_series(
+        path_light, noise_sd_relative=0, height=40.0
+    )
+    assert ui.tomogram.tilt == {"kind": "y", "range": (-50.0, 60.0)}
+    # the same as simulating the tomogram directly with the CTF correction
+    expected = np.asarray(ip.imread(tmpdir / "tomogram" / "image-0.mrc"))
+    img = np.asarray(ui.tomogram.image)
+    assert_allclose(img, -expected, atol=np.abs(expected).max() * 0.005)
+    for removed in [{"tilt_range": (-60.0, 60.0)}, {"ctf": None}]:
+        with pytest.raises(TypeError, match="cannot be given anymore"):
+            ui.simulator.simulate_tomogram_from_tilt_series(path_dark, **removed)
     (tmpdir / "dark" / "other.mrc").write_bytes(path_dark.read_bytes())
     with pytest.raises(ValueError, match="not saved by the simulation"):
         _read_template_2d_intensity(tmpdir / "dark" / "other.mrc")
@@ -1394,8 +1593,18 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     with pytest.raises(ValueError, match="defined at 0.5 nm/pixel"):
         _read_template_2d_intensity(path_copied)
     (tmpdir / "copied" / "simulation-info.json").unlink()
-    # not needed without noise
+    with pytest.raises(ValueError, match="image-0.json does not exist"):
+        _read_degrees_and_ctf(path_copied, 11)
+    path_json = path_copied.with_suffix(".json")
+    js = json.loads(path_dark.with_suffix(".json").read_text())
+    path_json.write_text(json.dumps(js))
+    # template 2D intensity is not needed without noise
     ui.simulator.simulate_tomogram_from_tilt_series(path_copied, noise_sd_relative=0)
+    # tilt series that need the alignment
+    js["tilt_axis_angle"] = np.full_like(js["tilt_axis_angle"], 85.0).tolist()
+    path_json.write_text(json.dumps(js))
+    with pytest.raises(ValueError, match="not projected around the y axis"):
+        _read_degrees_and_ctf(path_copied, 11)
     with pytest.raises(ValueError, match="template_2d_intensity"):
         _noise_sd(0.0, 1.0, 0.5)
     with pytest.raises(ValueError, match="non-negative"):
@@ -2059,6 +2268,7 @@ def test_annealing(ui: CylindraMainWidget):
         lj_const=0.5,
     )
 
+
 def test_landscape_and_interaction(ui: CylindraMainWidget, tmpdir):
     from cylindra._napari import InteractionVector, LandscapeSurface
 
@@ -2376,6 +2586,7 @@ def test_plugin_using_thread_worker(ui: CylindraMainWidget):
     assert str(ui.macro[1]) == "tests.test_gui_0.test_func(ui, niters=4)"
     assert str(ui.macro[2]) == "tests.test_gui_0.test_func_2(ui)"
 
+
 def test_plugin_separator(ui: CylindraMainWidget, monkeypatch):
     from types import ModuleType
 
@@ -2417,6 +2628,7 @@ def test_split_splines(ui: CylindraMainWidget):
     ui.split_splines_at_changing_point(0, estimate_by=H.spacing, diff_cutoff=0.08)
     assert len(ui.splines) == 3
 
+
 def test_labels_methods(ui: CylindraMainWidget):
     ui.load_project(PROJECT_DIR_13PF, filter=None, read_image=False)
     ui.new_labels(name="Labels-0")
@@ -2427,6 +2639,7 @@ def test_labels_methods(ui: CylindraMainWidget):
     ui.add_molecule_feature_from_labels_layer("Mole-0", labels_layer=labels_layer)
     ui.add_spline_segments_from_labels_layer(0, labels_layer=labels_layer)
 
+
 def test_half_tomos(ui: CylindraMainWidget, tmpdir):
     image_path = str(TEST_DIR / "14pf_MT.tif")
     ui.open_image(image_path + ";" + image_path, scale=1.052, tilt_range=(-60, 60))
@@ -2434,7 +2647,9 @@ def test_half_tomos(ui: CylindraMainWidget, tmpdir):
     img1, img2 = ui.tomogram.image_halves
     assert img1.shape == img2.shape
     assert img1.dtype == img2.dtype
-    assert ui.tomogram.image.mean().compute() == pytest.approx((img1.mean() + img2.mean()).compute(), rel=1e-5)
+    assert ui.tomogram.image.mean().compute() == pytest.approx(
+        (img1.mean() + img2.mean()).compute(), rel=1e-5
+    )
 
     ui.save_project(tmpdir)
     ui.load_project(tmpdir / "project.json", filter=None)
@@ -2442,7 +2657,9 @@ def test_half_tomos(ui: CylindraMainWidget, tmpdir):
     img1, img2 = ui.tomogram.image_halves
     assert img1.shape == img2.shape
     assert img1.dtype == img2.dtype
-    assert ui.tomogram.image.mean().compute() == pytest.approx((img1.mean() + img2.mean()).compute(), rel=1e-5)
+    assert ui.tomogram.image.mean().compute() == pytest.approx(
+        (img1.mean() + img2.mean()).compute(), rel=1e-5
+    )
 
 
 def test_clustering(ui: CylindraMainWidget):
@@ -2489,6 +2706,7 @@ def test_assign_spline_id(ui: CylindraMainWidget):
     # both splines cover all the molecules
     ui.assign_spline_id(layer, dist_range=(10, 60))
     assert_allclose(_spline_ids(), -2)
+
 
 def test_utilities(ui: CylindraMainWidget):
     ui.load_project(PROJECT_DIR_13PF, filter=None, read_image=False)
