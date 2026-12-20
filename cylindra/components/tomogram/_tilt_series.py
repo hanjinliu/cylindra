@@ -6,6 +6,7 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable, Sequence
 from contextlib import ExitStack
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, get_args
 
@@ -16,6 +17,7 @@ from acryo.loader import LoaderBase
 from dask import array as da
 from numpy.typing import ArrayLike, NDArray
 
+from cylindra._projection import tilt_bfactors
 from cylindra.const import nm
 
 if TYPE_CHECKING:
@@ -116,6 +118,8 @@ class TiltSeriesSource:
         self._halves_method: HalvesMethod | None = None
         # loaders of the half tilt series, created from the loader on demand
         self._half_loaders: tuple[BackProjectionLoader, BackProjectionLoader] | None = None  # fmt: skip
+        # the increment of the B-factor and the weighted source (see `bfactor_weighted`)
+        self._weighted: tuple[float, TiltSeriesSource] | None = None
         # whether the tilt series and the reference differ from the files
         self._unsaved_tilt_series = False
         self._unsaved_reference = reference is not None and reference.source is None
@@ -210,6 +214,7 @@ class TiltSeriesSource:
             self._loader = self._loader.with_tilt_series(tilt_series)
             self._chunks.clear()
             self._half_loaders = None
+            self._release_weighted()
         self._unsaved_tilt_series = True
 
     def set_reference(self, reference: ip.ImgArray) -> None:
@@ -362,6 +367,7 @@ class TiltSeriesSource:
                 self._cache_stack.close()
                 self._cache_stack = None
             self._chunks.clear()
+            self._release_weighted()
 
     def get_loader(
         self,
@@ -461,6 +467,58 @@ class TiltSeriesSource:
         )
         return HalfMapLoader.sum_and_difference(loader0, loader1)
 
+    def bfactor_weighted(self, bfactor_increment: float) -> TiltSeriesSource:
+        """The same tilt series, with the tilt images weighted by the B-factor.
+
+        The signal at high resolution is weaker in the images taken later, while the
+        noise is not. To reduce the noise of the reconstruction, each preprocessed tilt
+        image is multiplied by the expected decay of its signal,
+        ``exp(-bfactor * freq**2 / 4)``, in Fourier space. The B-factor increases
+        linearly from 0 (the first image) to ``bfactor_increment`` (the last image). The
+        B-factor common to all the images does not change the relative weights.
+
+        The weights are applied when the subtomograms and the chunks of the tomogram are
+        reconstructed, so the preprocessed tilt images are shared with this source. The
+        source of the last ``bfactor_increment``, which has its own cache of the
+        chunks, is kept until `release_cache` is called.
+
+        Parameters
+        ----------
+        bfactor_increment : float
+            Difference of the B-factor between the first and the last image in nm^2.
+            The order of the acquisition is determined by `tilt_ranks`.
+        """
+        bfactor_increment = float(bfactor_increment)
+        # also raises an error if negative
+        bfactors = tilt_bfactors(self.tilt_series.tilt_angles, 0.0, bfactor_increment)
+        if bfactor_increment == 0:
+            return self
+        with self._lock:
+            if self._weighted is not None:
+                if self._weighted[0] == bfactor_increment:
+                    return self._weighted[1]
+                self._release_weighted()
+            source = TiltSeriesSource(
+                self._loader.with_reconstruction_filters(
+                    _BFactorWeight(tuple(bfactors.tolist()))
+                ),
+                self._shape,
+                binsizes=self._binsizes,
+                name=self._name,
+                chunk_size=self._chunk_size,
+                chunk_margin=self._chunk_margin,
+                chunk_cache_size=self._chunks.max_bytes,
+                ctf=self._ctf,
+            )
+            self._weighted = (bfactor_increment, source)
+        return source
+
+    def _release_weighted(self) -> None:
+        """Release the cache of the weighted source (the lock must be acquired)."""
+        if self._weighted is not None:
+            self._weighted[1].release_cache()
+            self._weighted = None
+
     def shape_at(self, binsize: int) -> tuple[int, int, int]:
         """Shape of the tomogram of the given bin size."""
         return tuple(s // binsize for s in self._shape)
@@ -532,6 +590,18 @@ class TiltSeriesSource:
         return self.get_loader(
             Molecules(pos), binsize=binsize, output_shape=(size,) * 3, order=0
         )
+
+
+@dataclass(frozen=True)
+class _BFactorWeight:
+    """Filter of the tilt images by the decay of the signal of each B-factor (nm^2)."""
+
+    bfactors: tuple[float, ...]
+
+    def __call__(
+        self, freq_y: NDArray[np.float32], freq_x: NDArray[np.float32], index: int
+    ) -> NDArray[np.float32]:
+        return np.exp(-self.bfactors[index] / 4 * (freq_y**2 + freq_x**2))
 
 
 def check_halves_method(method: HalvesMethod | None) -> None:
@@ -987,7 +1057,7 @@ class _ChunkCache:
     """Thread-safe LRU cache of arrays with a limit of the total size."""
 
     def __init__(self, max_bytes: int):
-        self._max_bytes = max_bytes
+        self.max_bytes = max_bytes
         self._data = OrderedDict[Hashable, NDArray[np.float32]]()
         self._nbytes = 0
         self._lock = threading.Lock()
@@ -999,14 +1069,14 @@ class _ChunkCache:
             return arr
 
     def put(self, key: Hashable, arr: NDArray[np.float32]) -> None:
-        if arr.nbytes > self._max_bytes:
+        if arr.nbytes > self.max_bytes:
             return
         with self._lock:
             if (old := self._data.pop(key, None)) is not None:
                 self._nbytes -= old.nbytes
             self._data[key] = arr
             self._nbytes += arr.nbytes
-            while self._nbytes > self._max_bytes:
+            while self._nbytes > self.max_bytes:
                 _, old = self._data.popitem(last=False)
                 self._nbytes -= old.nbytes
 

@@ -581,6 +581,7 @@ class CylTomogram(Tomogram):
         update_glob: bool = False,
         npf_prior_mean_sd: tuple[float, float] | None = None,
         radial_templates: Literal["global"] | RadialTemplates | None = None,
+        bfactor_increment: float = 0.0,
     ) -> pl.DataFrame:
         """Calculate local lattice parameters from cylindrical Fourier space.
 
@@ -616,6 +617,11 @@ class CylTomogram(Tomogram):
             * "global": make leave-one-out templates from the whole spline.
             * RadialTemplates object: use the given radial templates for all anchors.
             * None: do not use any radial templates.
+        bfactor_increment : float, default 0.0
+            Increment of the B-factor (nm^2) from the first to the last tilt image. If
+            positive, the tilt images are multiplied by the expected decay of the signal
+            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
+            available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -625,7 +631,7 @@ class CylTomogram(Tomogram):
         LOGGER.info(f"Running: {self.__class__.__name__}.local_cft_params, i={i}")
         spl = self.splines[i]
         radii = _misc.prepare_radii(spl, radius)
-        input_img = self._get_multiscale_or_original(binsize)
+        input_img = self._get_image_for_cft(binsize, bfactor_increment)
         _scale = input_img.scale.x
         tasks: list[Delayed[LatticeParams]] = []
         rc_list: list[nm] = []
@@ -1032,6 +1038,7 @@ class CylTomogram(Tomogram):
         nsamples: int = 8,
         update: bool = True,
         npf_prior_mean_sd: tuple[float, float] | None = None,
+        bfactor_increment: float = 0.0,
     ) -> pl.DataFrame:
         """Calculate global lattice parameters.
 
@@ -1054,6 +1061,11 @@ class CylTomogram(Tomogram):
             If True, spline properties will be updated.
         npf_prior_mean_sd: tuple[float, float], optional
             Prior mean and standard deviation for the number of protofilaments (npf).
+        bfactor_increment : float, default 0.0
+            Increment of the B-factor (nm^2) from the first to the last tilt image. If
+            positive, the tilt images are multiplied by the expected decay of the signal
+            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
+            available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -1063,7 +1075,12 @@ class CylTomogram(Tomogram):
         LOGGER.info(f"Running: {self.__class__.__name__}.global_cft_params, i={i}")
         spl = self.splines[i]
         rmin, rmax = spl.radius_range()
-        img_st = self.straighten_cylindric(i, radii=(rmin, rmax), binsize=binsize)
+        img_st = self._straighten_cylindric(
+            self._get_image_for_cft(binsize, bfactor_increment),
+            spl,
+            radii=(rmin, rmax),
+            binsize=binsize,
+        )
         rc = (rmin + rmax) / 2
         analyzer = LatticeAnalyzer(spl.config)
         lparams = analyzer.estimate_lattice_params_polar(
@@ -1322,13 +1339,43 @@ class CylTomogram(Tomogram):
         ip.ImgArray
             Straightened image. If Cartesian coordinate system is used, it will have "zyx".
         """
-        spl = self.splines[i]
-        input_img = self._get_multiscale_or_original(binsize)
+        return self._straighten_cylindric(
+            self._get_multiscale_or_original(binsize),
+            self.splines[i],
+            radii=radii,
+            range_=range_,
+            chunk_length=chunk_length,
+            binsize=binsize,
+        )
+
+    def _straighten_cylindric(
+        self,
+        input_img: ip.ImgArray | ip.LazyImgArray,
+        spl: CylSpline,
+        radii: tuple[nm, nm] | None = None,
+        range_: tuple[float, float] = (0.0, 1.0),
+        chunk_length: nm | None = None,
+        binsize: int = 1,
+    ) -> ip.ImgArray:
+        """Straighten the image of the given bin size along the spline."""
         chunk_length = _misc.normalize_chunk_length(input_img, chunk_length)
         spl_trans = spl.translate([-self.multiscale_translation(binsize)] * 3)
         return _straighten.straighten_cylindric(
             input_img, spl_trans, range_, radii, chunk_length
         )
+
+    def _get_image_for_cft(
+        self, binsize: int, bfactor_increment: float
+    ) -> ip.ImgArray | ip.LazyImgArray:
+        """The tomogram image, reconstructed from the weighted tilt images if needed."""
+        if bfactor_increment == 0:
+            return self._get_multiscale_or_original(binsize)
+        if self._tilt_series is None:
+            raise ValueError(
+                "Tilt images can be weighted by the B-factor only if the tomogram is "
+                "opened from a tilt series. Set `bfactor_increment=0`."
+            )
+        return self._tilt_series.bfactor_weighted(bfactor_increment).image(binsize)
 
     @_misc.batch_process
     def map_centers(

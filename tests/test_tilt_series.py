@@ -12,6 +12,7 @@ from acryo import Molecules, SubtomogramLoader
 from scipy import ndimage as ndi
 from skimage.registration import phase_cross_correlation
 
+from cylindra._projection import tilt_ranks
 from cylindra.components import CylTomogram
 from cylindra.const import SEAM_SEARCH_RESULT
 from cylindra.const import MoleculesHeader as Mole
@@ -288,6 +289,83 @@ def test_analysis_with_tilt_series(tilt_series_files: TiltSeriesFiles):
     assert all(spl.props.loc[H.npf] == 13)
     assert _cached_binsizes(tomo) == {1}
     tomo.tilt_series.release_cache()
+
+
+def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
+    tomo = CylTomogram.from_tilt_series(
+        tilt_series_files.json,
+        ip.imread(tilt_series_files.reference),
+        tomo_hand=TOMO_HAND,
+    )
+    src = tomo.tilt_series
+    assert src.bfactor_weighted(0.0) is src
+    with pytest.raises(ValueError):
+        src.bfactor_weighted(-1.0)
+    weighted = src.bfactor_weighted(100.0)
+    assert src.bfactor_weighted(100.0) is weighted
+
+    # each tilt is multiplied by the decay of the signal
+    (weight,) = weighted.loader.reconstruction_filters
+    ranks = tilt_ranks(src.tilt_series.tilt_angles)
+    fy = np.array([[0.0], [0.3]], dtype=np.float32)
+    fx = np.array([[0.0, 0.1, 0.4]], dtype=np.float32)
+    for index in (np.argmin(ranks), np.argmax(ranks), 3):
+        np.testing.assert_allclose(
+            weight(fy, fx, index),
+            np.exp(-100.0 * ranks[index] * (fy**2 + fx**2) / 4),
+            rtol=1e-5,
+        )
+
+    # the preprocessed tilt images are shared
+    src.enable_cache()
+    weighted.enable_cache()
+    images = src.loader._images.get(1)[1]
+    assert weighted.loader._images.get(1)[1] is images
+    src.release_cache()
+    assert not weighted.is_cache_enabled
+    assert src.loader._images.cache.images == {}
+    weighted = src.bfactor_weighted(100.0)
+
+    tomo.add_spline(COORDS_13PF + tilt_series_files.offset)
+    spl = tomo.splines[0]
+    tomo.make_anchors(0, n=2)
+    spl.radius = 10.6
+    df0 = tomo.local_cft_params(i=0, update=False)
+    assert not weighted.is_cache_enabled
+    for kwargs in [{}, {"radial_templates": "global"}]:
+        df1 = tomo.local_cft_params(i=0, bfactor_increment=100.0, **kwargs)
+        assert all(df1[H.npf] == 13)
+        assert df1[H.spacing].is_between(4.05, 4.15).all()
+        assert not np.allclose(df0[H.spacing], df1[H.spacing], atol=1e-7)
+    assert weighted.is_cache_enabled
+    df2 = tomo.global_cft_params(i=0, bfactor_increment=100.0)
+    assert df2[H.npf][0] == 13
+    assert 4.05 < df2[H.spacing][0] < 4.15
+
+    # only the last weights are cached
+    other = src.bfactor_weighted(50.0)
+    assert other is not weighted
+    assert not weighted.is_cache_enabled
+    other.enable_cache()
+    src.release_cache()
+    assert not other.is_cache_enabled
+    other = src.bfactor_weighted(50.0)
+    other.enable_cache()
+    src.set_tilt_series(src.tilt_series)
+    assert not other.is_cache_enabled
+    assert src.bfactor_weighted(50.0) is not other
+    src.release_cache()
+
+
+def test_bfactor_weighting_needs_tilt_series():
+    tomo = CylTomogram.imread(TEST_DIR / "13pf_MT.tif", scale=SCALE)
+    tomo.add_spline(COORDS_13PF)
+    tomo.make_anchors(0, n=2)
+    tomo.splines[0].radius = 10.6
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.local_cft_params(i=0, bfactor_increment=100.0)
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.global_cft_params(i=0, bfactor_increment=100.0)
 
 
 def test_tilt_series_halves(tilt_series_files: TiltSeriesFiles, tmp_path: Path):
@@ -576,6 +654,13 @@ def test_open_tilt_series(
     assert _cached_binsizes(tomo) == {1}
     spl = ui.splines[0]
     assert 4.08 < spl.props.get_glob(H.spacing) < 4.12
+    assert spl.props.get_glob(H.npf) == 13
+
+    spacing_old = spl.props.get_glob(H.spacing)
+    ui.local_cft_analysis(splines=[0], bfactor_increment=100.0)
+    ui.global_cft_analysis(splines=[0], bfactor_increment=100.0)
+    assert 4.08 < spl.props.get_glob(H.spacing) < 4.12
+    assert spl.props.get_glob(H.spacing) != spacing_old
     assert spl.props.get_glob(H.npf) == 13
 
     ui.map_monomers(splines=[0])
