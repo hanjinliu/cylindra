@@ -1411,7 +1411,7 @@ def test_estimate_noise_from_tilt_series(
     # B-factor of the first image is given by the Thon rings
     freq = np.linspace(0.4, 0.9, 4)
     rings = ThonRingFit(12.0, 1.0, 0.2, 20.0, 0.0, -3.0, freq, 0.2 - freq / 5, freq / 9)
-    monkeypatch.setattr(simulator, "fit_thon_rings", lambda _: rings)
+    monkeypatch.setattr(simulator, "fit_thon_rings", lambda *_: rings)
     info2 = _estimate(layer.name)
     assert (info2.bfactor, info2.bfactor_error) == (12.0, 1.0)
     assert info2.bfactor_intercept == info.bfactor_intercept == info.bfactor
