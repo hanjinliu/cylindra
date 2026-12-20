@@ -616,6 +616,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#weighting-tilt-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weighting tilt images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2858,6 +2869,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#weighting-tilt-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weighting tilt images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3052,7 +3074,7 @@ transformation is must faster and more memory efficient.</p>
 </details>
 <p>After the radius is estimated, you can run CFT to measure the lattice parameters.</p>
 <h3 id="local-cft">local-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Local CFT analysis</code></p>
 <p>Local-CFT is a CFT analysis performed by building local cylindric coordinate systems
 along the spline. The local coordinate system is "straight"; the <span class="arithmatex">\(y'\)</span> axis is not
@@ -3075,6 +3097,9 @@ curved when it's viewed in the Cartesian coordinate system.</p>
 <li>"monomer diameter prior" is the expected diameter of monomers in nm. It is used
    as a prior of the number of protofilaments.</li>
 <li>Set "radial_templates" to "global" for precise and noise-robust peak detection.</li>
+<li>"B-factor increment" is the parameter for
+   <a href="#weighting-tilt-images">weighting the tilt images</a>. Set 0 to use the tilt images
+   as they are.</li>
 </ol>
 </details>
 <details class="info">
@@ -3139,7 +3164,7 @@ Series: 'rise_angle' [f32]
 ]
 </code></pre></div>
 <h3 id="global-cft">global-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="global_cft_analysis(splines=None, bin_size=1, monomer_diameter_prior=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.global_cft_analysis"><code>global_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="global_cft_analysis(splines=None, bin_size=1, monomer_diameter_prior=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.global_cft_analysis"><code>global_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Global CFT analysis</code></p>
 <p>Unlike local-CFT, global-CFT builds a distorted cylindric coordinate system; The <span class="arithmatex">\(y'\)</span>
 axis is exactly the spline. This coordinate mapping will straighten the lattice, which
@@ -3155,6 +3180,9 @@ makes it possible to measure the average lattice parameters.</p>
    the expected protofilament number using the radius. Due to the missing wedge,
    <code>npf - 2</code> and <code>npf + 2</code> usually have equally strong signals in the power spectrum,
    but the monomer diameter prior can help to resolve this ambiguity.</li>
+<li>"B-factor increment" is the parameter for
+   <a href="#weighting-tilt-images">weighting the tilt images</a>. Set 0 to use the tilt images
+   as they are.</li>
 </ol>
 </details>
 <p>This method will update the global properties of the spline. You can access them
@@ -3174,6 +3202,36 @@ similarly.</p>
 </code></pre></div>
 <div class="highlight"><span class="filename">Output:</span><pre><span></span><code>10.027519226074219
 </code></pre></div>
+<h3 id="weighting-tilt-images">Weighting tilt images</h3>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
+<p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
+the tilt images can be weighted before CFT by the <code>bfactor_increment</code> argument of
+<code>local_cft_analysis</code> and <code>global_cft_analysis</code>.</p>
+<p>Because of the radiation damage, the signal at high resolution is weaker in the tilt
+images taken later, while the noise is not. With <code>bfactor_increment</code> as <span class="arithmatex">\(\Delta B\)</span>,
+the preprocessed tilt images are multiplied by the expected decay of the signal in
+Fourier space, so that the images with little signal do not add noise to the
+reconstruction:</p>
+<div class="arithmatex">\[
+w = e^{-\Delta B r k^2 / 4}
+\]</div>
+<p>where <span class="arithmatex">\(k\)</span> is the spatial frequency and <span class="arithmatex">\(r\)</span> is the order of the acquisition, from 0 (the
+first image) to 1 (the last image). This is the same model as the
+<a href="../simulate/#b-factor">B-factor of the simulator</a>, so <span class="arithmatex">\(\Delta B\)</span> can be measured by
+<a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a>.
+The B-factor of the first image is not needed, because it is common to all the images.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<ul>
+<li>Do not use this option if the tilt images are already dose-weighted (such as by
+  <code>mtffilter</code> of IMOD). The images would be weighted twice.</li>
+<li>The order of the acquisition is determined from the tilt angles, assuming the
+  dose-symmetric scheme.</li>
+<li>If the spline is almost perpendicular to the tilt axis, the signal of the
+  protofilament number is mainly in the images at high tilt angles, which are
+  weighted less. Check if the protofilament number is correct.</li>
+</ul>
+</div>
 <h2 id="properties-of-the-splines">Properties of the splines</h2>
 <p>After running CFT, splines will have the following properties:</p>
 <ol>
