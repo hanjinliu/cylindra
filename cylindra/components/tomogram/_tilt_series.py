@@ -519,6 +519,16 @@ class TiltSeriesSource:
             self._weighted[1].release_cache()
             self._weighted = None
 
+    @property
+    def chunk_size(self) -> int:
+        """Size of the chunks of the tomogram images in pixel."""
+        return self._chunk_size
+
+    @property
+    def reconstruction_size(self) -> int:
+        """Size of the cubes reconstructed for the chunks, including the margins."""
+        return self._chunk_size + 2 * self._chunk_margin + 1
+
     def shape_at(self, binsize: int) -> tuple[int, int, int]:
         """Shape of the tomogram of the given bin size."""
         return tuple(s // binsize for s in self._shape)
@@ -586,9 +596,11 @@ class TiltSeriesSource:
         return out
 
     def _chunk_loader(self, binsize: int, pos: NDArray[np.float64]):
-        size = self._chunk_size + 2 * self._chunk_margin + 1
         return self.get_loader(
-            Molecules(pos), binsize=binsize, output_shape=(size,) * 3, order=0
+            Molecules(pos),
+            binsize=binsize,
+            output_shape=(self.reconstruction_size,) * 3,
+            order=0,
         )
 
 

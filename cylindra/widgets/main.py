@@ -127,6 +127,9 @@ _OffsetType = Annotated[
 _BFactorIncrement = Annotated[
     float, {"label": "B-factor increment (nm²)", "min": 0.0, "max": 1000.0, "step": 1.0}
 ]
+_CorrectMirrorImage = Annotated[
+    bool, {"text": "Correct the mirror image by the missing wedge"}
+]
 _Interval = Annotated[
     Optional[nm],
     {
@@ -2518,6 +2521,7 @@ class CylindraMainWidget(MagicTemplate):
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
         radial_templates: Annotated[Literal[None, "global"], {"label": "Use the global CFT as a radial matched filter"}] = None,
         bfactor_increment: _BFactorIncrement = 0.0,
+        correct_mirror_image: _CorrectMirrorImage = False,
     ):  # fmt: skip
         """Determine local lattice parameters by local cylindric Fourier transformation.
 
@@ -2534,11 +2538,12 @@ class CylindraMainWidget(MagicTemplate):
             global radius.
         {update_glob}{monomer_diameter_prior}
         radial_templates : "global" or None, default None
+            (EXPERIMENTAL)
             If "global", radial templates will be prepared by global CFT. Radial
             templates are arrays of complex numbers w(r) that are used for projection of
             power spectra along the radial direction. If given, projection will be done
             by `sum(w(r).conj() * F(r))` instead of `sum(abs(F(r))**2)`.
-        {bfactor_increment}
+        {bfactor_increment}{correct_mirror_image}
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2564,6 +2569,7 @@ class CylindraMainWidget(MagicTemplate):
                     update_glob=update_glob, npf_prior_mean_sd=npf_prior_mean_sd,
                     radial_templates=radial_templates,
                     bfactor_increment=bfactor_increment,
+                    correct_mirror_image=correct_mirror_image,
                 )  # fmt: skip
                 yield _local_cft_analysis_on_yield.with_args(i)
             return tracker.as_undo_callback()
@@ -2576,12 +2582,14 @@ class CylindraMainWidget(MagicTemplate):
         bin_size: BinSizeType = 1,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
         bfactor_increment: _BFactorIncrement = 0.0,
+        correct_mirror_image: _CorrectMirrorImage = False,
     ):  # fmt: skip
         """Determine cylindrical global structural parameters by Fourier transformation.
 
         Parameters
         ----------
         {splines}{bin_size}{monomer_diameter_prior}{bfactor_increment}
+        {correct_mirror_image}
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2596,6 +2604,7 @@ class CylindraMainWidget(MagicTemplate):
                     binsize=bin_size,
                     npf_prior_mean_sd=npf_prior_mean_sd,
                     bfactor_increment=bfactor_increment,
+                    correct_mirror_image=correct_mirror_image,
                 )
                 yield
 

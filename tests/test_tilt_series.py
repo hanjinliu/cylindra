@@ -1,3 +1,4 @@
+import itertools
 import json
 from pathlib import Path
 from typing import NamedTuple
@@ -366,6 +367,137 @@ def test_bfactor_weighting_needs_tilt_series():
         tomo.local_cft_params(i=0, bfactor_increment=100.0)
     with pytest.raises(ValueError, match="tilt series"):
         tomo.global_cft_params(i=0, bfactor_increment=100.0)
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.local_cft_params(i=0, correct_mirror_image=True)
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.global_cft_params(i=0, correct_mirror_image=True)
+
+
+def _polar_image(coef: np.ndarray, npf: int, na: int = 72) -> ip.ImgArray:
+    wave = np.exp(2j * np.pi * npf * np.arange(na) / na)
+    arr = 3.0 + 2 * np.real(coef[..., np.newaxis] * wave)
+    polar = ip.asarray(arr.astype(np.float32), axes="rya")
+    return polar.set_scale(r=0.5, y=0.5, a=1.0)
+
+
+def test_correct_mirror_image():
+    from cylindra.components._mirror_image_correction import correct_mirror_image
+
+    rng = np.random.default_rng(0)
+    coef = rng.normal(size=(4, 20)) + 1j * rng.normal(size=(4, 20))
+    other = _polar_image(coef[::-1], 12) - 3.0  # other frequencies are not changed
+    expected = _polar_image(coef, 13) + other
+    eps_y = np.linspace(-0.3, 0.3, 20) + 0.1j
+    for eps in [0.2, 0.3 - 0.1j, eps_y]:
+        observed = _polar_image(coef + eps * coef.conj(), 13) + other
+        corrected = correct_mirror_image(observed, 13, eps)
+        np.testing.assert_allclose(corrected, expected, atol=1e-4)
+        assert corrected.dtype == np.float32
+        assert corrected.scale == observed.scale
+        assert not np.allclose(observed, expected, atol=1e-1)
+
+
+@pytest.mark.parametrize("angle", [45.0, 78.0])
+@pytest.mark.parametrize("tomo_hand", [1, -1])
+def test_contamination_of_mirror_image(tmp_path: Path, angle: float, tomo_hand: int):
+    """The contamination is the same as that of the images of simulated cylinders."""
+    from acryo import BackProjectionLoader
+    from acryo.projection import TiltSeries
+
+    from cylindra.components._mirror_image_correction import MirrorImageModel
+    from cylindra.components.spline import CylSpline
+    from cylindra.components.tomogram._tilt_series import TiltSeriesSource
+    from cylindra.cyltransform import get_polar_image
+
+    radius, scale = 11.0, 1.0
+    degrees = np.arange(-60.0, 61.0, 3.0)
+    shape = (44, 130, 130)
+    center = (np.array(shape) // 2) * scale
+    rad = np.deg2rad(angle)
+    # slightly out of the plane
+    vec = np.array([0.08, np.cos(rad), np.sin(rad)])
+    vec /= np.linalg.norm(vec)
+    spl = CylSpline().fit(center + np.linspace(-0.5, 0.5, 5)[:, np.newaxis] * 80 * vec)
+    frame = spl.anchors_to_molecules(0.5).rotator.as_matrix()[0]
+    # the tilt series is that of the tomogram mirrored in the z direction
+    frame[0] *= tomo_hand
+
+    # projections of infinitely long protofilaments of a cylinder at two azimuths
+    images = list[np.ndarray]()
+    yy, xx = np.mgrid[:260, :260] - 130.0
+    npfs = [11, 13, 15]
+    for npf, phase in itertools.product(npfs, [0.0, 0.25]):
+        ang = (np.arange(npf) + phase) / npf * 2 * np.pi
+        pos = radius * np.stack([np.sin(ang), np.zeros(npf), np.cos(ang)], axis=1)
+        ts_images = np.zeros((degrees.size, *yy.shape), dtype=np.float32)
+        for image, deg in zip(ts_images, np.deg2rad(degrees), strict=True):
+            proj = frame.T @ [[0.0, np.sin(deg)], [1.0, 0.0], [0.0, np.cos(deg)]]
+            length = np.linalg.norm(proj[1])
+            dy, dx = proj[1] / length
+            for y0, x0 in pos @ proj:
+                dist = (yy - y0) * dx - (xx - x0) * dy
+                image += np.exp(-(dist**2) / 2 / 1.2**2) / length
+        images.append(ts_images)
+
+    coefs = list[np.ndarray]()
+    for i, ts_images in enumerate(images):
+        path = tmp_path / f"ts_{i}.mrc"
+        with mrcfile.new(path) as f:
+            f.set_data(-ts_images)
+        ts = TiltSeries(
+            tilt_angles=degrees, tilt_axis_angle=0.0, scale=scale, image_path=path
+        )
+        # the images must not be normalized by the signal, as they have no noise
+        loader = BackProjectionLoader(
+            ts, tomogram_center=tuple(center), tomo_hand=tomo_hand, preprocess=False
+        )
+        source = TiltSeriesSource(loader, shape)
+        coords = spl.local_cylindrical((9.0, 13.0), 30.0, 0.5, scale=scale)
+        polar = np.asarray(get_polar_image(source.image(1), coords, 11.0))
+        na = polar.shape[2]
+        wave = np.exp(-2j * np.pi * npfs[i // 2] * np.arange(na) / na)
+        coefs.append(polar.mean(axis=1) @ wave)
+        model = MirrorImageModel(source)
+        source.release_cache()
+    corrector = model.local(spl, 0.5, radius, (9.0, 13.0), 30.0)
+    (eps,) = corrector.contaminations()
+    assert list(corrector.npfs) == list(range(11, 18))
+    assert eps.shape == (7,)
+    for i, npf in enumerate(npfs):
+        # c_0 = a + b and c_1 = -i a + i b, where b is of the mirror image
+        c0, c1 = coefs[2 * i : 2 * i + 2]
+        c_true = (c0 + 1j * c1) / 2
+        c_mirror = (c0 - 1j * c1) / 2
+        expected = np.sum(c_mirror * c_true) / np.sum(np.abs(c_true) ** 2)
+        assert abs(eps[npf - 11] - expected) < 0.015
+        if angle > 70 and npf == 13:
+            assert abs(expected) > 0.04
+
+
+def test_mirror_image_correction_in_cft(tilt_series_files: TiltSeriesFiles):
+    tomo = CylTomogram.from_tilt_series(
+        tilt_series_files.json,
+        ip.imread(tilt_series_files.reference),
+        tomo_hand=TOMO_HAND,
+    )
+    tomo.add_spline(COORDS_13PF + tilt_series_files.offset)
+    spl = tomo.splines[0]
+    tomo.make_anchors(0, n=2)
+    spl.radius = 10.6
+    # the contamination is small, as the spline is about 15 degrees from the tilt axis
+    for kwargs in [{}, {"radial_templates": "global", "bfactor_increment": 100.0}]:
+        df0 = tomo.local_cft_params(i=0, update=False, **kwargs)
+        df1 = tomo.local_cft_params(i=0, correct_mirror_image=True, **kwargs)
+        assert all(df1[H.npf] == 13)
+        assert not np.allclose(df0[H.twist], df1[H.twist], atol=1e-7)
+        np.testing.assert_allclose(df0[H.twist], df1[H.twist], atol=0.01)
+        np.testing.assert_allclose(df0[H.spacing], df1[H.spacing], atol=0.002)
+    df0 = tomo.global_cft_params(i=0, update=False)
+    df1 = tomo.global_cft_params(i=0, correct_mirror_image=True)
+    assert df1[H.npf][0] == df0[H.npf][0]
+    assert df0[H.twist][0] != df1[H.twist][0]
+    np.testing.assert_allclose(df0[H.twist], df1[H.twist], atol=0.01)
+    tomo.tilt_series.release_cache()
 
 
 def test_tilt_series_halves(tilt_series_files: TiltSeriesFiles, tmp_path: Path):
@@ -657,8 +789,9 @@ def test_open_tilt_series(
     assert spl.props.get_glob(H.npf) == 13
 
     spacing_old = spl.props.get_glob(H.spacing)
-    ui.local_cft_analysis(splines=[0], bfactor_increment=100.0)
-    ui.global_cft_analysis(splines=[0], bfactor_increment=100.0)
+    kwargs = {"bfactor_increment": 100.0, "correct_mirror_image": True}
+    ui.local_cft_analysis(splines=[0], **kwargs)
+    ui.global_cft_analysis(splines=[0], **kwargs)
     assert 4.08 < spl.props.get_glob(H.spacing) < 4.12
     assert spl.props.get_glob(H.spacing) != spacing_old
     assert spl.props.get_glob(H.npf) == 13

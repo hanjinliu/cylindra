@@ -189,6 +189,8 @@ curved when it's viewed in the Cartesian coordinate system.
     9. "B-factor increment" is the parameter for
        [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
        as they are.
+    10. Check "Correct the mirror image by the missing wedge" to
+        [correct the mirror image](#correcting-the-mirror-image).
 
 ??? info "Use of radial template"
 
@@ -289,6 +291,8 @@ makes it possible to measure the average lattice parameters.
     4. "B-factor increment" is the parameter for
        [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
        as they are.
+    5. Check "Correct the mirror image by the missing wedge" to
+       [correct the mirror image](#correcting-the-mirror-image).
 
 This method will update the global properties of the spline. You can access them
 similarly.
@@ -350,6 +354,53 @@ The B-factor of the first image is not needed, because it is common to all the i
     - If the spline is almost perpendicular to the tilt axis, the signal of the
       protofilament number is mainly in the images at high tilt angles, which are
       weighted less. Check if the protofilament number is correct.
+
+### Correcting the mirror image
+
+:sparkles: *New in 1.4.0*
+
+If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
+is strongly elongated in the z direction by the missing wedge. The protofilaments on the
+upper side are extended to the lower side, and vice versa, so the mirror image of the
+cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
+Therefore, the measured twist has an error, which changes periodically with the
+rotation of the protofilaments around the cylinder axis. The error is zero if the
+cylinder is not twisted, and is small if the region is long enough to separate the two
+peaks of the opposite twists, such as global-CFT of a long spline.
+
+For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of the
+angular frequency $n$ of the cylinder at each radius and longitudinal position. The
+observed coefficient is:
+
+$$
+c_{obs} = c + \epsilon c^*
+$$
+
+where $\epsilon$ is the contamination of the mirror image. If the tomogram is
+[opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+it can be corrected by the `correct_mirror_image` argument of `local_cft_analysis` and
+`global_cft_analysis`:
+
+$$
+c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
+$$
+
+$\epsilon$ is calculated for each position of the spline. A single straight protofilament
+in the direction of the spline is projected to the tilt images and reconstructed in the
+same way as the tomogram. The blurred image of the protofilament is placed on the circle
+of the spline radius to calculate $\epsilon$ of all the protofilament numbers in the
+range of the spline config. Therefore, the protofilament number does not have to be
+determined before the correction.
+
+!!! warning
+
+    - The radius of the spline must be measured beforehand.
+    - The signal in the tilt images is supposed to decay by `bfactor_increment`. Set it
+      to the measured value if possible. Otherwise, $\epsilon$ may be wrong, especially
+      if the spline is close to 90° from the tilt axis.
+    - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
+      the direction of the spline. It is limited to 0.5, so the mirror image is not
+      fully corrected. Fit the spline precisely before the analysis.
 
 ## Properties of the splines
 
