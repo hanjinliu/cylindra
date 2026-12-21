@@ -93,7 +93,8 @@ class LocalPropertiesWidget(ChildWidget):
         self.plot.min_height = 300
         self._props_to_plot = list[str]()
         self._updating_pos_line = False
-        self._set_properties_to_plot([H.spacing, H.twist, H.rise])
+        _default_props = [H.spacing, H.twist, H.rise]
+        self._set_properties_to_plot(_default_props)
         self._init_text()
 
     def _init_text(self):

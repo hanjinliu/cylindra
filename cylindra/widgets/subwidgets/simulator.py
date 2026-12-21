@@ -176,6 +176,7 @@ class Component(ChildWidget):
     def __post_init__(self):
         self.path = self._path
         self.layer_name = self._layer_ref().name
+        self.name = f"component-{id(self)}"
 
     @property
     def layer(self) -> MoleculesLayer | None:
@@ -208,13 +209,18 @@ class ComponentList(ChildWidget):
 
     def reset_choices(self, *_):
         to_remove = []
-        for i, comp in enumerate(self._iter_components()):
-            if layer := comp.layer:
+        try:
+            main = self._get_main()
+        except Exception:  # during initialization, after closing, etc.
+            return
+        for comp in self._iter_components():
+            if comp.layer not in main.mole_layers:
+                to_remove.append(comp)
+                continue
+            if layer := comp.layer:  # when the layer name is updated
                 comp.layer_name = layer.name
-            else:
-                to_remove.append(i)
-        for i in reversed(to_remove):
-            self.pop(i)
+        for comp in to_remove:
+            self.remove(comp)
         self._on_children_change()
 
     def _on_children_change(self):

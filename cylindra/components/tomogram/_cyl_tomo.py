@@ -313,6 +313,7 @@ class CylTomogram(Tomogram):
         corr_allowed: float = 0.9,
         max_shift: nm = 2.0,
         n_rotations: int = 3,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
     ) -> _misc.FitResult:
         """Spline refinement using global lattice structural parameters.
 
@@ -337,6 +338,8 @@ class CylTomogram(Tomogram):
             phase cross correlation.
         n_rotations : int, default 3
             Number of rotations to be tested during finding the cylinder center.
+        npf_prior_mean_sd: tuple[float, float], optional
+            Prior mean and standard deviation for the number of protofilaments (npf).
 
         Returns
         -------
@@ -356,8 +359,9 @@ class CylTomogram(Tomogram):
                 )
             with spl.props.temp_glob(radius=radius):
                 gprops = self.global_cft_params(
-                    i=i, binsize=binsize, nsamples=1, update=False
-                )
+                    i=i, binsize=binsize, nsamples=1, update=False,
+                    npf_prior_mean_sd=npf_prior_mean_sd,
+                )  # fmt: skip
         else:
             LOGGER.info(" >> Using existing global properties.")
             gprops = spl.props.glob.select(_required)
@@ -676,10 +680,11 @@ class CylTomogram(Tomogram):
             )
             rc_list.append(rc)
 
-        lprops = pl.DataFrame(
-            compute(*tasks),
-            schema=LatticeParams.polars_schema(),
-        )
+        lprops = pl.DataFrame(compute(*tasks), schema=LatticeParams.polars_schema())
+
+        # add angle from tilt axis (>=1.4.0)
+        lprops = _with_spline_angle(self, lprops, spl_trans)
+
         if update:
             spl.props.update_loc(lprops, depth, bin_size=binsize)
         if update_glob:
@@ -687,7 +692,6 @@ class CylTomogram(Tomogram):
                 lprops, np.mean(rc_list), spl.config.rise_sign
             )
             spl.props.update_glob(lattice.to_polars(), bin_size=binsize)
-
         return lprops
 
     @_misc.batch_process
@@ -1766,6 +1770,19 @@ def _place_radial_templates(
                 )
         out.append(placed)
     return out
+
+
+def _with_spline_angle(
+    tomo: Tomogram,
+    lprops: pl.DataFrame,
+    spl_trans: CylSpline,
+):
+    vec = spl_trans.map(der=1)
+    vec_normed = vec / np.linalg.norm(vec, axis=1, keepdims=True)
+    yaxis = np.array([0, 1, 0], dtype=np.float32)
+    degs = np.rad2deg(np.arccos(np.clip(np.sum(vec_normed * yaxis, axis=1), -1.0, 1.0)))
+    lprops = lprops.with_columns(pl.Series(H.spline_tilt_angle, degs))
+    return lprops
 
 
 class CylindricalMaskFactory:
