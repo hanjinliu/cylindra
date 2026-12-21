@@ -768,7 +768,10 @@ class Simulator(ChildWidget):
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         mole_layers = [main.mole_layers[layer_name] for layer_name, _ in components]
-        sources = [layer.source_spline for layer in mole_layers]
+        sources: list[CylSpline] = []
+        for layer in mole_layers:
+            if spl := layer.source_spline:
+                sources.append(spl)
         yield thread_worker.callback().with_desc("Simulating projections")
         _ctf = _CTFInputTuple.from_dict(ctf)
         bfactors = tilt_bfactors(degrees, bfactor, bfactor_increment)

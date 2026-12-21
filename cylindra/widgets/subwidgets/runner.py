@@ -65,14 +65,17 @@ class runner_params3(ChildWidget):
 
     Attributes
     ----------
+    infer_polarity : bool
+        Check if infer spline polarity after run.
     infer_every : nm
         Sample every this length along the spline to get polar images for polarity
         inference.
     """
 
-    infer_polarity = vfield(True).with_options(text="Infer polarity every ")
+    infer_polarity = vfield(True).with_options(text="Infer polarity ")
+    label_0 = vfield("   every", widget_type="Label")
     infer_every = field(9999.0).with_options(min=1.0, max=9999.0, step=1.0)  # fmt: skip
-    label_0 = vfield(" nm", widget_type="Label")
+    label_1 = vfield(" nm", widget_type="Label")
 
     @infer_polarity.connect
     def _toggle_infer_polarity_params(self, val: bool):
@@ -98,11 +101,6 @@ class Runner(ChildWidget):
         Check if calculate local properties.
     global_props : bool
         Check if calculate global properties.
-    infer_polarity : bool
-        Check if infer spline polarity after run.
-    infer_every : nm
-        Sample every this length along the spline to get polar images for polarity
-        inference.
     map_monomers : bool
         Map monomers on the cylinder surface using the measured lattice parameters.
     bfactor_increment : float
