@@ -1615,6 +1615,7 @@ class CylindraMainWidget(MagicTemplate):
         depth: Annotated[nm, {"label": "depth (nm)", "min": 5.0, "max": 500.0, "step": 5.0}] = 40,
         bin_size: BinSizeType = 1,
         sample_every: Annotated[nm, {"label": "sample every (nm)", "min": 10.0, "max": 9999, "step": 1.0}] = 9999,
+        bfactor_increment: _BFactorIncrement = 0.0,
     ):  # fmt: skip
         """Automatically detect the cylinder polarities.
 
@@ -1631,13 +1632,14 @@ class CylindraMainWidget(MagicTemplate):
             Sample the spline every this length (nm) for polarity inference. If the
             spline is not fitted well, or the tilt series alignment is not good,
             decreasing this value may help to get more accurate result.
+        {bfactor_increment}
         """
         tomo = self.tomogram
         _old_orientations = [spl.orientation for spl in self.tomogram.splines]
         for i in self._norm_splines(splines):
             tomo.infer_polarity(
                 i=i, binsize=bin_size, depth=depth, sample_every=sample_every,
-                update=True
+                bfactor_increment=bfactor_increment, update=True
             )  # fmt: skip
             yield
         _new_orientations = [spl.orientation for spl in self.tomogram.splines]

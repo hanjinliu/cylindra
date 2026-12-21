@@ -342,6 +342,16 @@ def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
     df2 = tomo.global_cft_params(i=0, bfactor_increment=100.0)
     assert df2[H.npf][0] == 13
     assert 4.05 < df2[H.spacing][0] < 4.15
+    # the polarity is inferred from the weighted images
+    pw0, pw1 = (
+        tomo._calc_clockwise_result(0, bfactor_increment=b).power_spectrum
+        for b in [0.0, 100.0]
+    )
+    assert not np.allclose(pw0, pw1, rtol=1e-2)
+    ori = tomo.infer_polarity(i=0, update=False)
+    assert spl.orientation == "none"
+    assert tomo.infer_polarity(i=0, bfactor_increment=100.0) == ori
+    assert spl.orientation == ori
 
     # only the last weights are cached
     other = src.bfactor_weighted(50.0)
@@ -367,6 +377,8 @@ def test_bfactor_weighting_needs_tilt_series():
         tomo.local_cft_params(i=0, bfactor_increment=100.0)
     with pytest.raises(ValueError, match="tilt series"):
         tomo.global_cft_params(i=0, bfactor_increment=100.0)
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.infer_polarity(i=0, bfactor_increment=100.0)
     with pytest.raises(ValueError, match="tilt series"):
         tomo.local_cft_params(i=0, correct_mirror_image=True)
     with pytest.raises(ValueError, match="tilt series"):
@@ -795,17 +807,17 @@ def test_open_tilt_series(
         max_shift=-1,
         n_refine=0,
         interval=32.6,
-        infer_polarity=False,
         bfactor_increment=100.0,
         correct_mirror_image=True,
     )
-    # the options must be passed to both of the CFT methods
-    for expr, method in zip(
-        ui.macro[-2:], ["local_cft_analysis", "global_cft_analysis"], strict=True
-    ):
+    # the polarity must be inferred after the protofilament number is determined
+    methods = ["local_cft_analysis", "global_cft_analysis", "infer_polarity"]
+    for expr, method in zip(ui.macro[-3:], methods, strict=True):
         assert str(expr).startswith(f"ui.{method}(")
         assert "bfactor_increment=100.0" in str(expr)
-        assert "correct_mirror_image=True" in str(expr)
+        if method != "infer_polarity":
+            assert "correct_mirror_image=True" in str(expr)
+    assert spl.orientation != "none"
     assert 4.08 < spl.props.get_glob(H.spacing) < 4.12
     assert spl.props.get_glob(H.spacing) != spacing_old
     assert spl.props.get_glob(H.npf) == 13

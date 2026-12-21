@@ -255,6 +255,7 @@ class Runner(ChildWidget):
                 splines=splines,
                 bin_size=bin_size,
                 sample_every=infer_every,
+                bfactor_increment=bfactor_increment,
             )
             yield
         if map_monomers:

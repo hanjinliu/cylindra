@@ -123,6 +123,13 @@ very well for microtubules, using the fact that clockwise appearance of tubulin
 molecules corresponds to the minus-to-plus direction. Theoretically, it should also
 work for other helical structures.
 
+The protofilament number is needed to infer the polarity. If the global properties are
+already measured, the protofilament number of the spline is used. Otherwise, it is
+estimated from the same image, which is less reliable.
+
+If the tomogram is opened from a tilt series, the tilt images can be weighted by the
+`bfactor_increment` argument (see [Weighting tilt images](#weighting-tilt-images)).
+
 !!! note
 
     If the polarity is not inferred correctly, you can set it manually using the
@@ -327,7 +334,7 @@ ui.splines[0].props.get_glob("rise_angle")
 
 If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
 the tilt images can be weighted before CFT by the `bfactor_increment` argument of
-`local_cft_analysis` and `global_cft_analysis`.
+`local_cft_analysis`, `global_cft_analysis` and `infer_polarity`.
 
 Because of the radiation damage, the signal at high resolution is weaker in the tilt
 images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,

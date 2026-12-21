@@ -1195,10 +1195,11 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
+        bfactor_increment: float = 0.0,
     ) -> ClockwiseResult:
         current_scale = self.scale * binsize
 
-        imgb = self.get_multiscale_or_original(binsize)
+        imgb = self._get_image_for_cft(binsize, bfactor_increment)
 
         spl = self.splines[i]
         cfg = spl.config
@@ -1233,6 +1234,7 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
+        bfactor_increment: float = 0.0,
         update: bool = True,
     ) -> Ori:
         """Infer spline polarities using polar 2D image.
@@ -1251,6 +1253,11 @@ class CylTomogram(Tomogram):
             will be equally spaced along the spline from the center.
         depth : nm, default 40.0
             Depth of images used to infer polarities.
+        bfactor_increment : float, default 0.0
+            Increment of the B-factor (nm^2) from the first to the last tilt image. If
+            positive, the tilt images are multiplied by the expected decay of the signal
+            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
+            available if the tomogram is opened from a tilt series.
         update : bool, default True
             If True, update the spline orientation after inference.
 
@@ -1270,6 +1277,7 @@ class CylTomogram(Tomogram):
             depth=depth,
             mask_freq=mask_freq,
             sample_every=sample_every,
+            bfactor_increment=bfactor_increment,
         )
         pw_peak = clkwise.power_spectrum.mean(axis="a")
         r_argmax = np.argmax(pw_peak)
