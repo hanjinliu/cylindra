@@ -627,6 +627,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#correcting-the-mirror-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Correcting the mirror image
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2880,6 +2891,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#correcting-the-mirror-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Correcting the mirror image
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3031,7 +3053,7 @@ sub-volume along the spline and store it as a local property of the spline.</p>
 </ol>
 </details>
 <h2 id="infer-polarity">Infer Polarity</h2>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="infer_polarity(splines=None, depth=40, bin_size=1, sample_every=9999)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.infer_polarity"><code>infer_polarity</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="infer_polarity(splines=None, depth=40, bin_size=1, sample_every=9999, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.infer_polarity"><code>infer_polarity</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Splines &gt; Orientation &gt; Infer polarity</code></p>
 <p>Many biological filamentous structures have polarity. This feature usually needs to be
 determined by subtomogram averaging, but in some cases we can undoubtedly distinguish
@@ -3040,6 +3062,11 @@ the polarity by seeing the chirality of the molecules.</p>
 very well for microtubules, using the fact that clockwise appearance of tubulin
 molecules corresponds to the minus-to-plus direction. Theoretically, it should also
 work for other helical structures.</p>
+<p>The protofilament number is needed to infer the polarity. If the global properties are
+already measured, the protofilament number of the spline is used. Otherwise, it is
+estimated from the same image, which is less reliable.</p>
+<p>If the tomogram is opened from a tilt series, the tilt images can be weighted by the
+<code>bfactor_increment</code> argument (see <a href="#weighting-tilt-images">Weighting tilt images</a>).</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>If the polarity is not inferred correctly, you can set it manually using the
@@ -3074,7 +3101,7 @@ transformation is must faster and more memory efficient.</p>
 </details>
 <p>After the radius is estimated, you can run CFT to measure the lattice parameters.</p>
 <h3 id="local-cft">local-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None, bfactor_increment=0.0, correct_mirror_image=False)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Local CFT analysis</code></p>
 <p>Local-CFT is a CFT analysis performed by building local cylindric coordinate systems
 along the spline. The local coordinate system is "straight"; the <span class="arithmatex">\(y'\)</span> axis is not
@@ -3100,6 +3127,8 @@ curved when it's viewed in the Cartesian coordinate system.</p>
 <li>"B-factor increment" is the parameter for
    <a href="#weighting-tilt-images">weighting the tilt images</a>. Set 0 to use the tilt images
    as they are.</li>
+<li>Check "Correct the mirror image by the missing wedge" to
+    <a href="#correcting-the-mirror-image">correct the mirror image</a>.</li>
 </ol>
 </details>
 <details class="info">
@@ -3164,7 +3193,7 @@ Series: 'rise_angle' [f32]
 ]
 </code></pre></div>
 <h3 id="global-cft">global-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="global_cft_analysis(splines=None, bin_size=1, monomer_diameter_prior=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.global_cft_analysis"><code>global_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="global_cft_analysis(splines=None, bin_size=1, monomer_diameter_prior=None, bfactor_increment=0.0, correct_mirror_image=False)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.global_cft_analysis"><code>global_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Global CFT analysis</code></p>
 <p>Unlike local-CFT, global-CFT builds a distorted cylindric coordinate system; The <span class="arithmatex">\(y'\)</span>
 axis is exactly the spline. This coordinate mapping will straighten the lattice, which
@@ -3183,6 +3212,8 @@ makes it possible to measure the average lattice parameters.</p>
 <li>"B-factor increment" is the parameter for
    <a href="#weighting-tilt-images">weighting the tilt images</a>. Set 0 to use the tilt images
    as they are.</li>
+<li>Check "Correct the mirror image by the missing wedge" to
+   <a href="#correcting-the-mirror-image">correct the mirror image</a>.</li>
 </ol>
 </details>
 <p>This method will update the global properties of the spline. You can access them
@@ -3206,7 +3237,7 @@ similarly.</p>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
 <p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
 the tilt images can be weighted before CFT by the <code>bfactor_increment</code> argument of
-<code>local_cft_analysis</code> and <code>global_cft_analysis</code>.</p>
+<code>local_cft_analysis</code>, <code>global_cft_analysis</code> and <code>infer_polarity</code>.</p>
 <p>Because of the radiation damage, the signal at high resolution is weaker in the tilt
 images taken later, while the noise is not. With <code>bfactor_increment</code> as <span class="arithmatex">\(\Delta B\)</span>,
 the preprocessed tilt images are multiplied by the expected decay of the signal in
@@ -3230,6 +3261,47 @@ The B-factor of the first image is not needed, because it is common to all the i
 <li>If the spline is almost perpendicular to the tilt axis, the signal of the
   protofilament number is mainly in the images at high tilt angles, which are
   weighted less. Check if the protofilament number is correct.</li>
+</ul>
+</div>
+<h3 id="correcting-the-mirror-image">Correcting the mirror image</h3>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
+<p>If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
+is strongly elongated in the z direction by the missing wedge. The protofilaments on the
+upper side are extended to the lower side, and vice versa, so the mirror image of the
+cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
+Therefore, the measured twist has an error, which changes periodically with the
+rotation of the protofilaments around the cylinder axis. The error is zero if the
+cylinder is not twisted, and is small if the region is long enough to separate the two
+peaks of the opposite twists, such as global-CFT of a long spline.</p>
+<p>For each possible number of protofilaments <span class="arithmatex">\(n\)</span>, let <span class="arithmatex">\(c(r, y)\)</span> be the coefficient of the
+angular frequency <span class="arithmatex">\(n\)</span> of the cylinder at each radius and longitudinal position. The
+observed coefficient is:</p>
+<div class="arithmatex">\[
+c_{obs} = c + \epsilon c^*
+\]</div>
+<p>where <span class="arithmatex">\(\epsilon\)</span> is the contamination of the mirror image. If the tomogram is
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
+it can be corrected by the <code>correct_mirror_image</code> argument of <code>local_cft_analysis</code> and
+<code>global_cft_analysis</code>:</p>
+<div class="arithmatex">\[
+c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
+\]</div>
+<p><span class="arithmatex">\(\epsilon\)</span> is calculated for each position of the spline. A single straight protofilament
+in the direction of the spline is projected to the tilt images and reconstructed in the
+same way as the tomogram. The blurred image of the protofilament is placed on the circle
+of the spline radius to calculate <span class="arithmatex">\(\epsilon\)</span> of all the protofilament numbers in the
+range of the spline config. Therefore, the protofilament number does not have to be
+determined before the correction.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<ul>
+<li>The radius of the spline must be measured beforehand.</li>
+<li>The signal in the tilt images is supposed to decay by <code>bfactor_increment</code>. Set it
+  to the measured value if possible. Otherwise, <span class="arithmatex">\(\epsilon\)</span> may be wrong, especially
+  if the spline is close to 90° from the tilt axis.</li>
+<li>If the spline is close to 90° from the tilt axis, <span class="arithmatex">\(\epsilon\)</span> is very sensitive to
+  the direction of the spline. It is limited to 0.5, so the mirror image is not
+  fully corrected. Fit the spline precisely before the analysis.</li>
 </ul>
 </div>
 <h2 id="properties-of-the-splines">Properties of the splines</h2>
