@@ -349,6 +349,8 @@ class CylindraMainWidget(MagicTemplate):
             except Exception as e:
                 _Logger.exception(f"Failed to load workflow {file.stem}: {e}")
 
+        self.LocalProperties._set_properties_to_plot(cfg.default_localprops_to_plot)
+
         # setup auto saver
         self._auto_saver = AutoSaver(self, sec=cfg.autosave_interval)
 

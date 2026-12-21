@@ -1165,6 +1165,7 @@ class OthersMenu(ChildWidget):
         tomogram_cache_dir: Annotated[Path, {"mode": "d"}] = _AppCfg.tomogram_cache_dir,
         camera_orientation_style: Literal["napari", "3dmod"] = "napari",
         use_light_background_colormap: bool = False,
+        default_localprops_to_plot: list[str] = _AppCfg.default_localprops_to_plot,
     ):  # fmt: skip
         """Configure cylindra application global parameters.
 
@@ -1195,6 +1196,8 @@ class OthersMenu(ChildWidget):
             values, but cryo-EM images are typically negative. Enabling this option
             will make tomograms appear light-backgrounded (thus more intuitive for
             cryo-EM images). This does not affect the downstream analysis.
+        default_localprops_to_plot : list[str], optional
+            Default local properties to plot in the LocalProperties widget.
         """
         if not isinstance(molecules_color, str):
             molecules_color = str_color(molecules_color)
@@ -1211,6 +1214,7 @@ class OthersMenu(ChildWidget):
         cfg.tomogram_cache_dir = Path(tomogram_cache_dir).as_posix()
         cfg.camera_orientation_style = camera_orientation_style
         cfg.use_light_background_colormap = use_light_background_colormap
+        cfg.default_localprops_to_plot = list(default_localprops_to_plot)
 
         self._get_main()._apply_app_config()
 

@@ -82,21 +82,36 @@ class PropertyNames(SimpleNamespace):
     spline_id = "spline-id"
     pos_id = "pos-id"
     spl_dist = "spl_dist"
+    """Distance (nm) along the spline from the start."""
     spl_pos = "spl_pos"
+    """Position parameter along the spline (0=start, 1=end)."""
     rise = "rise_angle"
+    """Rise angle (degrees) of the lattice."""
     rise_length = "rise_length"
+    """Rise length (nm) of the lattice."""
     pitch = "pitch"
+    """Pitch of the lattice."""
     spacing = "spacing"
+    """Longitudinal spacing of the lattice."""
     twist = "twist"
+    """Twist angle (degrees) of the lattice."""
     skew = "skew_angle"
+    """Skew angle (degrees) of the lattice."""
     npf = "npf"
+    """Number of protofilaments (npf) of the lattice."""
     radius = "radius"
+    """Radius (nm) of the lattice."""
     orientation = "orientation"  # global only
+    """Orientation (MinusToPlus or PlusToMinus) of the lattice."""
     offset_radial = "offset_radial"  # global only
     offset_axial = "offset_axial"  # global only
     offset_angular = "offset_angular"  # global only
     start = "start"
+    """Start number of the lattice."""
     moire_period = "moire_period"
+    """Moire period of the lattice."""
+    spline_tilt_angle = "spline_tilt_angle"
+    """Angle (degrees) between the tilt axis and the spline."""
 
 
 class FileFilter(SimpleNamespace):

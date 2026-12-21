@@ -5,7 +5,7 @@ import json
 import shutil
 import uuid
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from functools import wraps
 from pathlib import Path
 from typing import Callable, Literal
@@ -49,6 +49,9 @@ class AppConfig:
     tomogram_cache_dir: str = CACHE_DIR.as_posix()
     camera_orientation_style: Literal["napari", "3dmod"] = "napari"
     use_light_background_colormap: bool = False
+    default_localprops_to_plot: list[str] = field(
+        default_factory=lambda: ["spacing", "twist", "rise_angle"]
+    )
 
     @classmethod
     def from_user_dir(cls, ignore_error: bool = False) -> AppConfig:
