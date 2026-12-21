@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from cylindra._dask import Delayed, delayed
 from cylindra.components._cylinder_params import CylinderParameters
+from cylindra.components._mirror_image_correction import MirrorImageCorrector
 from cylindra.components._peak import FTPeakInfo, PeakDetector
 from cylindra.components.spline import SplineConfig
 from cylindra.const import Mode, nm
@@ -321,6 +322,7 @@ class LatticeAnalyzer:
         nsamples: int = 8,
         npf_prior_mean_sd: tuple[float, float] | None = None,
         radial_templates: RadialTemplates | None = None,
+        mirror_image: MirrorImageCorrector | None = None,
     ) -> Delayed[LatticeParams]:
         task = get_polar_image_task(img, coords, radius)
         return self.estimate_lattice_params_polar_delayed(
@@ -329,6 +331,7 @@ class LatticeAnalyzer:
             nsamples,
             npf_prior_mean_sd=npf_prior_mean_sd,
             radial_templates=radial_templates,
+            mirror_image=mirror_image,
         )
 
     def estimate_lattice_params_task_cartesian(
@@ -353,17 +356,23 @@ class LatticeAnalyzer:
         nsamples: int = 8,
         npf_prior_mean_sd: tuple[float, float] | None = None,
         radial_templates: RadialTemplates | None = None,
+        mirror_image: MirrorImageCorrector | None = None,
     ) -> LatticeParams:
         """Estimate lattice parameters from a cylindric input.
 
         If `radial_templates` is given, the peaks are detected by the coherent sum of
         the Fourier coefficients along the radius (see `PeakDetector`). The templates
         must already be sampled at the radii of `img` (see `RadialTemplates.resample`).
+
+        If `mirror_image` is given, the mirror image is corrected before the peaks are
+        detected.
         """
         img = img - float(img.mean())  # normalize.
         w_h = w_v = None
         if radial_templates is not None:
             w_h, w_v = radial_templates.h, radial_templates.v
+        if mirror_image is not None:
+            img = mirror_image(img)
         peak_det = PeakDetector(img, nsamples=nsamples)
         peakh = self.get_peak_h(
             peak_det,
@@ -502,6 +511,7 @@ class LatticeAnalyzer:
         npf_prior_mean_sd: tuple[float, float] | None = None,
         r0: nm | None = None,
         margin: int = 0,
+        mirror_image: MirrorImageCorrector | None = None,
     ) -> list[RadialTemplates | None]:
         """Radial profiles of the h and v peaks of a straightened cylindric image.
 
@@ -527,10 +537,14 @@ class LatticeAnalyzer:
             Number of radial samples on each side of `img` that are not used for the
             peak detection. The templates still cover these samples, so that they can
             be interpolated at the edges of the radial range of the analysis.
+        mirror_image : MirrorImageCorrector, optional
+            If given, the mirror image is corrected before the peak detection.
         """
         nr = img.shape.r
         if margin < 0 or nr <= 2 * margin:
             raise ValueError(f"Invalid margin {margin} for {nr} radial samples.")
+        if mirror_image is not None:
+            img = mirror_image(img)
         img_det = img[margin : nr - margin]
         img_det = img_det - float(img_det.mean())
         peak_det = PeakDetector(img_det, nsamples=nsamples)

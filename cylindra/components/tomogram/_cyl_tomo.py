@@ -23,6 +23,10 @@ from cylindra.components._ftprops import (
     mean_lattice_params,
     radial_grid,
 )
+from cylindra.components._mirror_image_correction import (
+    MirrorImageCorrector,
+    MirrorImageModel,
+)
 from cylindra.components._peak import find_centroid_peak
 from cylindra.components.spline import CylSpline
 from cylindra.components.tomogram import _misc, _straighten
@@ -388,8 +392,9 @@ class CylTomogram(Tomogram):
 
         degrees = np.linspace(-pf_ang / 2, pf_ang / 2, n_rotations) + 180
         max_shift_px = max_shift / scale
+        _flip_x = ip.slicer.x[::-1]
         with set_gpu():
-            inputs = subtomograms.mean(axis="y")[ip.slicer.x[::-1]]
+            inputs = subtomograms.mean(axis="y")[_flip_x]
 
             # Align twist-corrected images
             shifts_loc = _misc.multi_rotated_auto_zncc(inputs, degrees, max_shift_px)
@@ -409,14 +414,19 @@ class CylTomogram(Tomogram):
             )
             template = imgcory.affine(translation=shift, mode=Mode.constant, cval=0.0)
 
-            # Align twist-corrected images to the template
+            # Align twist-corrected images to the template. The images are reversed
+            # in x, while the missing wedge and the rotation by twisting are defined
+            # in the frame of the subtomograms. Therefore, the template is masked in
+            # that frame and the shifts are rotated by the reversed angles.
             quat = loader.molecules.quaternion()
             tasks = [
                 _misc.delayed_zncc_maximum(
                     inputs[_j],
-                    _misc.mask_missing_wedge(template, self.tilt_model, quat[_j]),
+                    _misc.mask_missing_wedge(
+                        template[_flip_x], self.tilt_model, quat[_j]
+                    )[_flip_x],
                     max_shift_px,
-                    twists[_j],
+                    -twists[_j],
                 )
                 for _j in range(ancs.size)
             ]
@@ -586,6 +596,7 @@ class CylTomogram(Tomogram):
         npf_prior_mean_sd: tuple[float, float] | None = None,
         radial_templates: Literal["global"] | RadialTemplates | None = None,
         bfactor_increment: float = 0.0,
+        correct_mirror_image: bool = False,
     ) -> pl.DataFrame:
         """Calculate local lattice parameters from cylindrical Fourier space.
 
@@ -626,6 +637,12 @@ class CylTomogram(Tomogram):
             positive, the tilt images are multiplied by the expected decay of the signal
             before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
             available if the tomogram is opened from a tilt series.
+        correct_mirror_image : bool, default False
+            If True, correct the contamination of the mirror image caused by the missing
+            wedge, which makes a periodic error in the twist if the spline is almost
+            perpendicular to the tilt axis (see `contamination_for_vector`). The signal
+            in the tilt images is supposed to decay by `bfactor_increment`. Only
+            available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -636,6 +653,9 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         radii = _misc.prepare_radii(spl, radius)
         input_img = self._get_image_for_cft(binsize, bfactor_increment)
+        mirror_model = None
+        if correct_mirror_image:
+            mirror_model = self._get_mirror_image_model(binsize, bfactor_increment)
         _scale = input_img.scale.x
         tasks: list[Delayed[LatticeParams]] = []
         rc_list: list[nm] = []
@@ -655,6 +675,7 @@ class CylTomogram(Tomogram):
                 input_img,
                 nsamples=nsamples,
                 npf_prior_mean_sd=npf_prior_mean_sd,
+                mirror_model=mirror_model,
             )
         elif radial_templates is None:
             templates = [None] * len(r_ranges)
@@ -663,11 +684,14 @@ class CylTomogram(Tomogram):
                 f"Invalid value for radial_templates: {radial_templates!r}. "
                 "Expected 'global', a RadialTemplates object or None."
             )
-        for anc, (rmin, rmax), tmpl in zip(
-            spl_trans.anchors, r_ranges, templates, strict=True
+        for anc, r0, (rmin, rmax), tmpl in zip(
+            spl_trans.anchors, radii, r_ranges, templates, strict=True
         ):
             rc = (rmin + rmax) / 2
             coords = spl_trans.local_cylindrical((rmin, rmax), depth, anc, scale=_scale)
+            mirror = None
+            if mirror_model is not None:
+                mirror = mirror_model.local(spl_trans, anc, r0, (rmin, rmax), depth)
             tasks.append(
                 analyzer.estimate_lattice_params_task(
                     input_img,
@@ -676,6 +700,7 @@ class CylTomogram(Tomogram):
                     nsamples=nsamples,
                     npf_prior_mean_sd=npf_prior_mean_sd,
                     radial_templates=tmpl,
+                    mirror_image=mirror,
                 )
             )
             rc_list.append(rc)
@@ -1043,6 +1068,7 @@ class CylTomogram(Tomogram):
         update: bool = True,
         npf_prior_mean_sd: tuple[float, float] | None = None,
         bfactor_increment: float = 0.0,
+        correct_mirror_image: bool = False,
     ) -> pl.DataFrame:
         """Calculate global lattice parameters.
 
@@ -1070,6 +1096,12 @@ class CylTomogram(Tomogram):
             positive, the tilt images are multiplied by the expected decay of the signal
             before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
             available if the tomogram is opened from a tilt series.
+        correct_mirror_image : bool, default False
+            If True, correct the contamination of the mirror image caused by the missing
+            wedge, which makes a periodic error in the twist if the spline is almost
+            perpendicular to the tilt axis (see `contamination_for_vector`). The signal
+            in the tilt images is supposed to decay by `bfactor_increment`. Only
+            available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -1086,10 +1118,23 @@ class CylTomogram(Tomogram):
             binsize=binsize,
         )
         rc = (rmin + rmax) / 2
+        mirror: MirrorImageCorrector | None = None
+        if correct_mirror_image:
+            mirror = self._get_mirror_image_model(
+                binsize, bfactor_increment
+            ).straightened(
+                spl.translate([-self.multiscale_translation(binsize)] * 3),
+                spl.radius,
+                (rmin, rmax),
+            )
         analyzer = LatticeAnalyzer(spl.config)
         lparams = analyzer.estimate_lattice_params_polar(
-            img_st, rc, nsamples=nsamples, npf_prior_mean_sd=npf_prior_mean_sd
-        )  # fmt: skip
+            img_st,
+            rc,
+            nsamples=nsamples,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+            mirror_image=mirror,
+        )
         out = lparams.to_polars()
         if update:
             spl.props.update_glob(spl.props.glob.with_columns(out), bin_size=binsize)
@@ -1154,10 +1199,11 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
+        bfactor_increment: float = 0.0,
     ) -> ClockwiseResult:
         current_scale = self.scale * binsize
 
-        imgb = self.get_multiscale_or_original(binsize)
+        imgb = self._get_image_for_cft(binsize, bfactor_increment)
 
         spl = self.splines[i]
         cfg = spl.config
@@ -1192,6 +1238,7 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
+        bfactor_increment: float = 0.0,
         update: bool = True,
     ) -> Ori:
         """Infer spline polarities using polar 2D image.
@@ -1210,6 +1257,11 @@ class CylTomogram(Tomogram):
             will be equally spaced along the spline from the center.
         depth : nm, default 40.0
             Depth of images used to infer polarities.
+        bfactor_increment : float, default 0.0
+            Increment of the B-factor (nm^2) from the first to the last tilt image. If
+            positive, the tilt images are multiplied by the expected decay of the signal
+            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
+            available if the tomogram is opened from a tilt series.
         update : bool, default True
             If True, update the spline orientation after inference.
 
@@ -1229,6 +1281,7 @@ class CylTomogram(Tomogram):
             depth=depth,
             mask_freq=mask_freq,
             sample_every=sample_every,
+            bfactor_increment=bfactor_increment,
         )
         pw_peak = clkwise.power_spectrum.mean(axis="a")
         r_argmax = np.argmax(pw_peak)
@@ -1380,6 +1433,21 @@ class CylTomogram(Tomogram):
                 "opened from a tilt series. Set `bfactor_increment=0`."
             )
         return self._tilt_series.bfactor_weighted(bfactor_increment).image(binsize)
+
+    def _get_mirror_image_model(
+        self, binsize: int, bfactor_increment: float
+    ) -> MirrorImageModel:
+        """The model of the mirror image in the image of `_get_image_for_cft`."""
+        if self._tilt_series is None:
+            raise ValueError(
+                "The mirror image can be corrected only if the tomogram is opened from "
+                "a tilt series. Set `correct_mirror_image=False`."
+            )
+        return MirrorImageModel(
+            self._tilt_series.bfactor_weighted(bfactor_increment),
+            binsize=binsize,
+            bfactor_increment=bfactor_increment,
+        )
 
     @_misc.batch_process
     def map_centers(
@@ -1711,6 +1779,7 @@ def _prep_radial_templates(
     input_img: ip.ImgArray | ip.LazyImgArray,
     nsamples: int = 8,
     npf_prior_mean_sd: tuple[float, float] | None = None,
+    mirror_model: MirrorImageModel | None = None,
 ) -> list[RadialTemplates | None]:
     """Leave-one-out radial templates of the h and v peaks for each anchor.
 
@@ -1736,6 +1805,9 @@ def _prep_radial_templates(
     )
     dist = spl.distances()
     exclude = [(d - depth / 2, d + depth / 2) for d in dist]
+    mirror = None
+    if mirror_model is not None:
+        mirror = mirror_model.straightened(spl, r_ref, (rmin_all, rmax_all))
     templates = LatticeAnalyzer(spl.config).estimate_radial_templates(
         img_st,
         (rmin_all + rmax_all) / 2,
@@ -1744,6 +1816,7 @@ def _prep_radial_templates(
         npf_prior_mean_sd=npf_prior_mean_sd,
         r0=r_ref,
         margin=margin,
+        mirror_image=mirror,
     )
     return _place_radial_templates(templates, radii, r_ranges, _scale)
 

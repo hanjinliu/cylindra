@@ -311,14 +311,45 @@ def test_workflow_with_many_input(ui: CylindraMainWidget):
         ui._runner.run([0], local_props=False)  # no localprops
     with exc_group.merging():
         ui._runner.run([0], global_props=False, map_monomers=False)  # no globalprops
+    with exc_group.merging():
+        ui._runner.run([0], infer_polarity=False)  # no polarity inference
 
     exc_group.raise_exceptions()
 
+
+def test_runner_widgets(ui: CylindraMainWidget):
+    ui.load_project(PROJECT_DIR_14PF, filter=None)
+    runner = ui._runner
+    polarity_params = runner.infer_polarity_params
+
     # toggle many widgets to check if they are working
-    ui._runner.fit = False
-    ui._runner.fit = True
-    ui._runner.local_props = False
-    ui._runner.local_props = True
+    for enabled in [False, True]:
+        runner.fit = enabled
+        assert runner.params1.enabled is enabled
+        runner.local_props = enabled
+        assert runner.params2.enabled is enabled
+        polarity_params.infer_polarity = enabled
+        assert polarity_params.infer_every.enabled is enabled
+
+    # check if the values in the widgets are passed to the method
+    kwargs = get_function_gui(runner.run).asdict()
+    assert kwargs["max_shift"] == 5.0
+    assert kwargs["infer_polarity"] is True
+    assert kwargs["infer_every"] == 9999.0
+    assert kwargs["bfactor_increment"] == 0.0
+    assert kwargs["correct_mirror_image"] is False
+
+    runner.fit = False
+    polarity_params.infer_polarity = False
+    polarity_params.infer_every.value = 120.0
+    runner.bfactor_increment = 20.0
+    runner.correct_mirror_image = True
+    kwargs = get_function_gui(runner.run).asdict()
+    assert kwargs["max_shift"] == -1.0
+    assert kwargs["infer_polarity"] is False
+    assert kwargs["infer_every"] == 120.0
+    assert kwargs["bfactor_increment"] == 20.0
+    assert kwargs["correct_mirror_image"] is True
 
 
 def test_workflow_undo_redo(ui: CylindraMainWidget):
