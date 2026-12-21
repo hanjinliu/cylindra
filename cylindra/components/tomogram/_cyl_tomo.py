@@ -388,8 +388,9 @@ class CylTomogram(Tomogram):
 
         degrees = np.linspace(-pf_ang / 2, pf_ang / 2, n_rotations) + 180
         max_shift_px = max_shift / scale
+        _flip_x = ip.slicer.x[::-1]
         with set_gpu():
-            inputs = subtomograms.mean(axis="y")[ip.slicer.x[::-1]]
+            inputs = subtomograms.mean(axis="y")[_flip_x]
 
             # Align twist-corrected images
             shifts_loc = _misc.multi_rotated_auto_zncc(inputs, degrees, max_shift_px)
@@ -409,14 +410,19 @@ class CylTomogram(Tomogram):
             )
             template = imgcory.affine(translation=shift, mode=Mode.constant, cval=0.0)
 
-            # Align twist-corrected images to the template
+            # Align twist-corrected images to the template. The images are reversed
+            # in x, while the missing wedge and the rotation by twisting are defined
+            # in the frame of the subtomograms. Therefore, the template is masked in
+            # that frame and the shifts are rotated by the reversed angles.
             quat = loader.molecules.quaternion()
             tasks = [
                 _misc.delayed_zncc_maximum(
                     inputs[_j],
-                    _misc.mask_missing_wedge(template, self.tilt_model, quat[_j]),
+                    _misc.mask_missing_wedge(
+                        template[_flip_x], self.tilt_model, quat[_j]
+                    )[_flip_x],
                     max_shift_px,
-                    twists[_j],
+                    -twists[_j],
                 )
                 for _j in range(ancs.size)
             ]
