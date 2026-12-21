@@ -3,6 +3,7 @@ from typing import Annotated, Sequence
 import numpy as np
 from magicclass import (
     do_not_record,
+    field,
     magicclass,
     set_design,
     vfield,
@@ -16,7 +17,7 @@ from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 
 @magicclass(widget_type="groupbox", name="Fitting parameters", record=False)
-class runner_params1:
+class runner_params1(ChildWidget):
     """Parameters used in spline fitting.
 
     Attributes
@@ -37,7 +38,7 @@ class runner_params1:
 
 
 @magicclass(widget_type="groupbox", name="Local-CFT parameters", record=False)
-class runner_params2:
+class runner_params2(ChildWidget):
     """Parameters used in calculation of local properties.
 
     Attributes
@@ -51,6 +52,31 @@ class runner_params2:
 
     interval = vfield(50.0, label="Interval (nm)").with_options(min=1.0, max=200.0)
     depth = vfield(50.0, label="FT window size (nm)").with_options(min=1.0, max=200.0)
+
+
+@magicclass(
+    record=False,
+    properties={"margins": (0, 0, 0, 0)},
+    labels=False,
+    layout="horizontal",
+)
+class runner_params3(ChildWidget):
+    """Parameters used for inferring spline polarity.
+
+    Attributes
+    ----------
+    infer_every : nm
+        Sample every this length along the spline to get polar images for polarity
+        inference.
+    """
+
+    infer_polarity = vfield(True).with_options(text="Infer polarity every ")
+    infer_every = field(9999.0).with_options(min=1.0, max=9999.0, step=1.0)  # fmt: skip
+    label_0 = vfield(" nm", widget_type="Label")
+
+    @infer_polarity.connect
+    def _toggle_infer_polarity_params(self, val: bool):
+        self.infer_every.enabled = val
 
 
 @magicclass(name="_Run cylindrical fitting", record=False)
@@ -79,6 +105,12 @@ class Runner(ChildWidget):
         inference.
     map_monomers : bool
         Map monomers on the cylinder surface using the measured lattice parameters.
+    bfactor_increment : float
+        Increment of the B-factor used in the CFT.
+    correct_mirror_image : bool
+        Correct the mirror image by the missing wedge. This option is important for
+        accurate measurement of twist parameters when the filaments are almost
+        perpendicular to the tilt axis.
     """
 
     def _get_splines(self, _=None) -> list[tuple[str, int]]:
@@ -107,13 +139,16 @@ class Runner(ChildWidget):
     monomer_diameter_prior = vfield(
         Optional[float], label="Monomer diameter prior (nm)"
     ).with_options(text="No prior", options={"value": 5.35, "step": 0.01, "min": 0.1})
+    bfactor_increment = vfield(0.0, label="B-factor increment (nm^2)").with_options(
+        min=0.0, max=1000.0, step=1.0
+    )
+    correct_mirror_image = vfield(False).with_options(
+        text="Correct the mirror image by the missing wedge"
+    )
     local_props = vfield(True, label="Calculate local properties")
     params2 = runner_params2
     global_props = vfield(True, label="Calculate global properties")
-    infer_polarity = vfield(True, label="Infer polarity")
-    infer_every = vfield(9999.0, label="Infer polarity every (nm)").with_options(
-        min=1.0, max=9999.0, step=1.0
-    )
+    infer_polarity_params = runner_params3
     map_monomers = vfield(False, label="Map monomers")
 
     @fit.connect
@@ -123,10 +158,6 @@ class Runner(ChildWidget):
     @local_props.connect
     def _toggle_localprops_params(self, val: bool):
         self.params2.enabled = val
-
-    @infer_polarity.connect
-    def _toggle_infer_polarity_params(self, val: bool):
-        self["infer_every"].enabled = val
 
     def _get_max_shift(self, w=None):
         if self.fit:
@@ -166,9 +197,11 @@ class Runner(ChildWidget):
         interval: Annotated[nm, {"bind": params2.interval}] = 50.0,
         depth: Annotated[nm, {"bind": params2.depth}] = 50.0,
         global_props: Annotated[bool, {"bind": global_props}] = True,
-        infer_polarity: Annotated[bool, {"bind": infer_polarity}] = True,
-        infer_every: Annotated[nm, {"bind": infer_every}] = 9999.0,
+        infer_polarity: Annotated[bool, {"bind": infer_polarity_params.infer_polarity}] = True,
+        infer_every: Annotated[nm, {"bind": infer_polarity_params.infer_every}] = 9999.0,
         map_monomers: Annotated[bool, {"bind": map_monomers}] = False,
+        bfactor_increment: Annotated[nm, {"bind": bfactor_increment}] = 0.0,
+        correct_mirror_image: Annotated[bool, {"bind": correct_mirror_image}] = False,
     ):  # fmt: skip
         """Run workflow."""
         main = self._get_main()
@@ -204,13 +237,8 @@ class Runner(ChildWidget):
                 depth=depth,
                 bin_size=bin_size,
                 monomer_diameter_prior=monomer_diameter_prior,
-            )
-            yield
-        if infer_polarity:
-            yield from main.infer_polarity.arun(
-                splines=splines,
-                bin_size=bin_size,
-                sample_every=infer_every,
+                bfactor_increment=bfactor_increment,
+                correct_mirror_image=correct_mirror_image,
             )
             yield
         if global_props:
@@ -218,6 +246,15 @@ class Runner(ChildWidget):
                 splines=splines,
                 bin_size=bin_size,
                 monomer_diameter_prior=monomer_diameter_prior,
+                bfactor_increment=bfactor_increment,
+                correct_mirror_image=correct_mirror_image,
+            )
+            yield
+        if infer_polarity:
+            yield from main.infer_polarity.arun(
+                splines=splines,
+                bin_size=bin_size,
+                sample_every=infer_every,
             )
             yield
         if map_monomers:

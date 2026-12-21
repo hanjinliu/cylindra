@@ -789,9 +789,23 @@ def test_open_tilt_series(
     assert spl.props.get_glob(H.npf) == 13
 
     spacing_old = spl.props.get_glob(H.spacing)
-    kwargs = {"bfactor_increment": 100.0, "correct_mirror_image": True}
-    ui.local_cft_analysis(splines=[0], **kwargs)
-    ui.global_cft_analysis(splines=[0], **kwargs)
+    ui._runner.run(
+        splines=[0],
+        bin_size=1,
+        max_shift=-1,
+        n_refine=0,
+        interval=32.6,
+        infer_polarity=False,
+        bfactor_increment=100.0,
+        correct_mirror_image=True,
+    )
+    # the options must be passed to both of the CFT methods
+    for expr, method in zip(
+        ui.macro[-2:], ["local_cft_analysis", "global_cft_analysis"], strict=True
+    ):
+        assert str(expr).startswith(f"ui.{method}(")
+        assert "bfactor_increment=100.0" in str(expr)
+        assert "correct_mirror_image=True" in str(expr)
     assert 4.08 < spl.props.get_glob(H.spacing) < 4.12
     assert spl.props.get_glob(H.spacing) != spacing_old
     assert spl.props.get_glob(H.npf) == 13
