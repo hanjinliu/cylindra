@@ -845,6 +845,7 @@ class AnalysisMenu(ChildWidget):
 
     local_cft_analysis = abstractapi()
     global_cft_analysis = abstractapi()
+    measure_bfactor_increment = abstractapi()
     sep0 = Separator
     local_ft_analysis = abstractapi()
     global_ft_analysis = abstractapi()

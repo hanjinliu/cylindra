@@ -328,87 +328,6 @@ ui.splines[0].props.get_glob("rise_angle")
 10.027519226074219
 ```
 
-### Weighting tilt images
-
-:sparkles: *New in 1.4.0*
-
-If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-the tilt images can be weighted before CFT by the `bfactor_increment` argument of
-`local_cft_analysis`, `global_cft_analysis` and `infer_polarity`.
-
-Because of the radiation damage, the signal at high resolution is weaker in the tilt
-images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,
-the preprocessed tilt images are multiplied by the expected decay of the signal in
-Fourier space, so that the images with little signal do not add noise to the
-reconstruction:
-
-$$
-w = e^{-\Delta B r k^2 / 4}
-$$
-
-where $k$ is the spatial frequency and $r$ is the order of the acquisition, from 0 (the
-first image) to 1 (the last image). This is the same model as the
-[B-factor of the simulator](simulate.md#b-factor), so $\Delta B$ can be measured by
-[`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
-The B-factor of the first image is not needed, because it is common to all the images.
-
-!!! warning
-
-    - Do not use this option if the tilt images are already dose-weighted (such as by
-      `mtffilter` of IMOD). The images would be weighted twice.
-    - The order of the acquisition is determined from the tilt angles, assuming the
-      dose-symmetric scheme.
-    - If the spline is almost perpendicular to the tilt axis, the signal of the
-      protofilament number is mainly in the images at high tilt angles, which are
-      weighted less. Check if the protofilament number is correct.
-
-### Correcting the mirror image
-
-:sparkles: *New in 1.4.0*
-
-If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
-is strongly elongated in the z direction by the missing wedge. The protofilaments on the
-upper side are extended to the lower side, and vice versa, so the mirror image of the
-cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
-Therefore, the measured twist has an error, which changes periodically with the
-rotation of the protofilaments around the cylinder axis. The error is zero if the
-cylinder is not twisted, and is small if the region is long enough to separate the two
-peaks of the opposite twists, such as global-CFT of a long spline.
-
-For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of the
-angular frequency $n$ of the cylinder at each radius and longitudinal position. The
-observed coefficient is:
-
-$$
-c_{obs} = c + \epsilon c^*
-$$
-
-where $\epsilon$ is the contamination of the mirror image. If the tomogram is
-[opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-it can be corrected by the `correct_mirror_image` argument of `local_cft_analysis` and
-`global_cft_analysis`:
-
-$$
-c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
-$$
-
-$\epsilon$ is calculated for each position of the spline. A single straight protofilament
-in the direction of the spline is projected to the tilt images and reconstructed in the
-same way as the tomogram. The blurred image of the protofilament is placed on the circle
-of the spline radius to calculate $\epsilon$ of all the protofilament numbers in the
-range of the spline config. Therefore, the protofilament number does not have to be
-determined before the correction.
-
-!!! warning
-
-    - The radius of the spline must be measured beforehand.
-    - The signal in the tilt images is supposed to decay by `bfactor_increment`. Set it
-      to the measured value if possible. Otherwise, $\epsilon$ may be wrong, especially
-      if the spline is close to 90° from the tilt axis.
-    - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
-      the direction of the spline. It is limited to 0.5, so the mirror image is not
-      fully corrected. Fit the spline precisely before the analysis.
-
 ## Properties of the splines
 
 After running CFT, splines will have the following properties:
@@ -456,3 +375,125 @@ from the toolbar, or ++f2++ key.
     This method is useful when you want to set the protofilament number, start number
     and/or orientation of the splines manually, especially when the automatic inference
     fails but you are sure about the values.
+
+### Weighting tilt images
+
+:sparkles: *New in 1.4.0*
+
+If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+the tilt images can be weighted before CFT by the `bfactor_increment` argument of
+`local_cft_analysis`, `global_cft_analysis` and `infer_polarity`.
+
+Because of the radiation damage, the signal at high resolution is weaker in the tilt
+images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,
+the preprocessed tilt images are multiplied by the expected decay of the signal in
+Fourier space, so that the images with little signal do not add noise to the
+reconstruction:
+
+$$
+w = e^{-\Delta B r k^2 / 4}
+$$
+
+where $k$ is the spatial frequency and $r$ is the order of the acquisition, from 0 (the
+first image) to 1 (the last image). This is the same model as the
+[B-factor of the simulator](simulate.md#b-factor). $\Delta B$ can be measured by
+[`measure_bfactor_increment`](#measuring-the-b-factor-increment).
+
+!!! warning
+
+    - Do not use this option if the tilt images are already dose-weighted (such as by
+      `mtffilter` of IMOD). The images would be weighted twice.
+    - If the spline is almost perpendicular to the tilt axis, the signal of the
+      protofilament number is mainly in the images at high tilt angles, which are
+      weighted less. Check if the protofilament number is correct.
+
+### Measuring the B-factor increment
+
+:sparkles: *New in 1.4.0*
+
+:material-arrow-right-thin-circle-outline: API: [`measure_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment]
+
+:material-arrow-right-thin-circle-outline: GUI: `Analysis > Measure B-factor increment`
+
+This method measures $\Delta B$ from the raw tilt images using splines. Molecules and
+template images are not needed.
+
+Each tilt image is straightened along the projected spline, and the power of the layer
+line of the pitch (~4 nm for microtubules) is measured. The power in the
+tilt image of the order $r$ is:
+
+$$
+P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
+$$
+
+The profile of the layer line $I(k)$ is unknown but the same in all the tilt images, so
+that $I(k)$ and $\Delta B$ are determined together. All the splines are used to determine
+a single $\Delta B$.
+
+1. Open the raw (not CTF-corrected, not dose-weighted) tilt series with
+   [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series], with
+   the CTF parameters.
+2. Fit splines, and measure the radius and the pitch in advance. The pitch is measured by
+   [global-CFT](#global-cft).
+3. Run this method. $\Delta B$ and the power of the layer line in each tilt image are shown
+   in the logger.
+
+The simulator has a similar method, [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
+It compares the tilt images with the template images projected to the positions of the
+molecules, using a wide range of the resolution. The results of these two methods may
+differ, because
+
+- the actual decay of the signal is not exactly the same as that of a B-factor, so the
+  result depends on the resolution.
+- the power of the layer line is not affected by the shift of the tilt images, while the
+  comparison with the templates is.
+
+Use `measure_bfactor_increment` for the analysis of the lattice parameters, and
+`estimate_noise_from_tilt_series` for the simulation.
+
+### Correcting the mirror image
+
+:sparkles: *New in 1.4.0*
+
+If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
+is strongly elongated in the z direction by the missing wedge. The protofilaments on the
+upper side are extended to the lower side, and vice versa, so the mirror image of the
+cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
+Therefore, the measured twist has an error, which changes periodically with the
+rotation of the protofilaments around the cylinder axis. The error is zero if the
+cylinder is not twisted, and is small if the region is long enough to separate the two
+peaks of the opposite twists, such as global-CFT of a long spline.
+
+For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of the
+angular frequency $n$ of the cylinder at each radius and longitudinal position. The
+observed coefficient is:
+
+$$
+c_{obs} = c + \epsilon c^*
+$$
+
+where $\epsilon$ is the contamination of the mirror image. If the tomogram is
+[opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+it can be corrected by the `correct_mirror_image` argument of `local_cft_analysis` and
+`global_cft_analysis`:
+
+$$
+c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
+$$
+
+$\epsilon$ is calculated for each position of the spline. A single straight protofilament
+in the direction of the spline is projected to the tilt images and reconstructed in the
+same way as the tomogram. The blurred image of the protofilament is placed on the circle
+of the spline radius to calculate $\epsilon$ of all the protofilament numbers in the
+range of the spline config. Therefore, the protofilament number does not have to be
+determined before the correction.
+
+!!! warning
+
+    - The radius of the spline must be measured beforehand.
+    - The signal in the tilt images is supposed to decay by `bfactor_increment`. Set it
+      to the measured value if possible. Otherwise, $\epsilon$ may be wrong, especially
+      if the spline is close to 90° from the tilt axis.
+    - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
+      the direction of the spline. It is limited to 0.5, so the mirror image is not
+      fully corrected. Fit the spline precisely before the analysis.
