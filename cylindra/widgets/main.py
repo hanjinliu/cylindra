@@ -76,7 +76,10 @@ from cylindra.widgets._annotated import (
     assert_layer,
     assert_list_of_layers,
 )
-from cylindra.widgets._callbacks import on_ctf_finished
+from cylindra.widgets._callbacks import (
+    on_bfactor_increment_measured,
+    on_ctf_finished,
+)
 from cylindra.widgets._main_utils import (
     AutoSaver,
     SplineTracker,
@@ -2621,6 +2624,51 @@ class CylindraMainWidget(MagicTemplate):
                 return tracker.as_undo_callback()
 
         return _global_cft_analysis_on_return
+
+    @set_design(text="Measure B-factor increment", location=_sw.AnalysisMenu)
+    @thread_worker.with_progress(desc="Measuring B-factor increment")
+    def measure_bfactor_increment(
+        self,
+        splines: SplinesType = None,
+        segment_length: Annotated[nm, {"label": "segment length (nm)", "min": 20.0, "max": 1000.0, "step": 5.0}] = 100.0,
+        margin: Annotated[nm, {"label": "margin (nm)", "min": 0.0, "max": 50.0, "step": 1.0}] = 6.0,
+        soft_edge: Annotated[nm, {"label": "soft edge (nm)", "min": 1.0, "max": 50.0, "step": 1.0}] = 12.0,
+        min_significance: Annotated[float, {"min": 0.0, "max": 100.0, "step": 0.5}] = 8.0,
+    ):  # fmt: skip
+        """Measure the B-factor increment of the tilt series using splines.
+
+        The power of the layer line of the pitch (~4 nm for microtubules) is measured in
+        each raw tilt image along the splines. The increment of the B-factor from the
+        first to the last tilt image is determined from its decay, which can be used for
+        the `bfactor_increment` argument of the other methods. All the given splines are
+        used together to determine a single value. Only available for tomograms opened
+        from tilt series. The radius and the pitch of the splines must be measured in
+        advance.
+
+        Parameters
+        ----------
+        {splines}
+        segment_length : float, default 100.0
+            Splines are divided into segments of this length (nm). Shorter segments are
+            less sensitive to the error of the splines, but the layer line is weaker.
+        margin : float, default 6.0
+            The window around the spline is flat up to the radius plus this distance
+            (nm).
+        soft_edge : float, default 12.0
+            Width (nm) of the soft edge of the window outside the flat part.
+        min_significance : float, default 8.0
+            Minimum power of the layer line divided by its error. An error is raised if
+            the significance is lower than this value.
+        """
+        splines = self._norm_splines(splines)
+        result = self.tomogram.measure_bfactor_increment(
+            splines,
+            segment_length=segment_length,
+            margin=margin,
+            soft_edge=soft_edge,
+            min_significance=min_significance,
+        )
+        return on_bfactor_increment_measured.with_args(result, splines)
 
     @set_design(text="Local FT analysis", location=_sw.AnalysisMenu)
     @thread_worker.with_progress(desc="Local Fourier transform", total=_NSPLINES)

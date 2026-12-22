@@ -11,6 +11,7 @@ from acryo import Molecules
 from numpy.typing import ArrayLike, NDArray
 
 from cylindra._dask import Delayed, compute
+from cylindra._layer_line import LayerLineFit, fit_layer_line
 from cylindra.components._ftprops import (
     ClockwiseResult,
     LatticeAnalyzer,
@@ -1166,6 +1167,81 @@ class CylTomogram(Tomogram):
         if update:
             spl.props.update_glob(spl.props.glob.with_columns(out), bin_size=binsize)
         return out
+
+    def measure_bfactor_increment(
+        self,
+        i: int | Iterable[int] | None = None,
+        *,
+        segment_length: nm = 100.0,
+        margin: nm = 6.0,
+        soft_edge: nm = 12.0,
+        min_significance: float = 8.0,
+    ) -> LayerLineFit:
+        """Measure how much the B-factor increases during the tilt series acquisition.
+
+        The power of the longitudinal layer line of the pitch (~4 nm for microtubules)
+        is measured in each raw tilt image along the splines. The increment of the
+        B-factor is determined from its decay. The result can be used for the
+        `bfactor_increment` argument of the other methods.
+
+        This method is only available if the tomogram is opened from a tilt series. For
+        each spline, its radius and the `pitch` parameter must be measured in advance.
+
+        Parameters
+        ----------
+        i : int or iterable of int, optional
+            Spline ID(s) used for the measurement. Use all the splines by default.
+        segment_length : float, default 100.0
+            Splines are divided into segments of this length (nm). Shorter segments are
+            less sensitive to the error of the splines, but the layer line is weaker.
+        margin : float, default 6.0
+            The window around the spline is flat up to the radius plus this distance
+            (nm).
+        soft_edge : float, default 12.0
+            Width (nm) of the soft edge of the window outside the flat part.
+        min_significance : float, default 8.0
+            Minimum power of the layer line divided by its error. An error is raised if
+            the significance is lower than this value.
+        """
+        if self._tilt_series is None:
+            raise ValueError(
+                "The increment of the B-factor can be measured only if the tomogram is "
+                "opened from a tilt series."
+            )
+        LOGGER.info(
+            f"Running: {self.__class__.__name__}.measure_bfactor_increment, i={i}"
+        )
+        if i is None:
+            indices = list(range(len(self.splines)))
+        elif isinstance(i, Iterable):
+            indices = list(i)
+        else:
+            indices = [i]
+        splines = list[CylSpline]()
+        for idx in indices:
+            spl = self.splines[idx]
+            if spl.radius is None:
+                raise ValueError("Spline radius must be given.")
+            splines.append(spl)
+        result = fit_layer_line(
+            self._tilt_series,
+            splines,
+            segment_length=segment_length,
+            margin=margin,
+            soft_edge=soft_edge,
+        )
+        if result.significance < min_significance:
+            raise ValueError(
+                "The layer line of the splines was not detected in the tilt images "
+                f"(significance = {result.significance:.1f} < {min_significance:.1f}). "
+                "Please check if the splines are fitted well, the pitch is correct "
+                "and the CTF parameters of the tilt series are correct."
+            )
+        LOGGER.info(
+            f" >> B-factor increment = {result.bfactor_increment:.1f} ± "
+            f"{result.bfactor_increment_error:.1f} nm^2"
+        )
+        return result
 
     @_misc.batch_process
     def global_cft(self, i: int = None, binsize: int = 1) -> ip.ImgArray:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import os
 from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 import numpy as np
@@ -25,7 +24,6 @@ if TYPE_CHECKING:
 _RING_WIDTH = 0.025  # 1/nm
 _SOFT_EDGE: nm = 3.0  # width of the soft edge of the window around the molecules
 _MAX_BFACTOR = 1000.0  # nm^2
-_MAX_MEMORY = 2**31  # rough limit of the memory used to process tilts in parallel
 
 
 class RingStatistics(NamedTuple):
@@ -151,15 +149,9 @@ def ring_statistics(
         window = _make_window(centers, radius, scale)
         return _ring_sums(image, model, window, edges, scale)
 
-    npixels = max((math.prod(_region_shape(r)) for r in regions if r), default=0)
-    if npixels == 0:
+    if all(region is None for region in regions):
         raise ValueError("No molecule is in the tilt images.")
-    memory = 4 * math.prod(image_shape) + 64 * npixels  # of each tilt, roughly
-    nparallel = max(min(_MAX_MEMORY // memory, os.cpu_count() or 1), 1)
-    results = list[NDArray[np.float64]]()
-    for i in range(0, ts.ntilts, nparallel):
-        tilts = range(i, min(i + nparallel, ts.ntilts))
-        results.extend(compute(*[delayed(_run)(t) for t in tilts]))
+    results = compute(*[delayed(_run)(t) for t in range(ts.ntilts)])
     image, model, cross, npix = np.stack(results, axis=1)
     return RingStatistics((edges[:-1] + edges[1:]) / 2, image, model, cross, npix)
 
@@ -442,10 +434,6 @@ def _find_region(
     if np.any(stop <= start):
         return None
     return tuple(slice(int(a), int(b)) for a, b in zip(start, stop, strict=True))
-
-
-def _region_shape(region: tuple[slice, slice]) -> tuple[int, int]:
-    return tuple(sl.stop - sl.start for sl in region)
 
 
 def _make_window(
