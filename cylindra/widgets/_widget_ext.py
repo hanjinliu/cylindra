@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Iterable, Literal, TypedDict
 
 import numpy as np
-from magicclass.widgets import ScrollableContainer
+from magicclass.widgets import ScrollableContainer, ToggleButtons
 from magicgui.backends._qtpy import widgets as backend_qtw
 from magicgui.types import ChoicesType, Undefined
 from magicgui.widgets import (
@@ -181,37 +181,89 @@ class ProtofilamentEdit(ScrollableContainer[Container[SpinBox]]):
         self.changed.emit(self.value)
 
 
-class OffsetEdit(Container[FloatSpinBox]):
+class OffsetEdit(ValuedContainerWidget[tuple[float, float] | str | None]):
     """Widget for editing offset in the axial and angular direction."""
 
-    def __init__(self, value=Undefined, *, nullable=False, **kwargs):
+    _BY_PHASE = "by_phase"
+    _BY_PROPS = "by_props"
+    _MANUAL = "manual"
+
+    def __init__(self, value=Undefined, **kwargs):
+        self._how = ToggleButtons(
+            choices=[
+                ("CFT phase", self._BY_PHASE),
+                ("Spline props", self._BY_PROPS),
+                ("Manual", self._MANUAL),
+            ],
+            value=self._BY_PHASE,
+            tooltip=(
+                "How to determine the offsets.\n"
+                "- CFT phase: use the phases measured by the global CFT analysis.\n"
+                "- Spline props: use 'offset_axial' and 'offset_angular' in the global "
+                "properties, or zero if not exist.\n"
+                "- Manual: use the values below."
+            ),
+        )
         # fmt: off
-        self._offset_y = FloatSpinBox(value=0.0, label="axial (nm)", min=-100, max=100, step=0.1, tooltip="Offset in the axial direction.")
-        self._offset_a = FloatSpinBox(value=0.0, label="angular (rad)", min=-180, max=180, step=0.1, tooltip="Offset in the angular direction.")
-        super().__init__(widgets=[self._offset_y, self._offset_a], labels=True, **kwargs)
+        self._offset_y = FloatSpinBox(value=0.0, min=-100, max=100, step=0.1, tooltip="Offset in the axial direction (nm).")
+        self._offset_a = FloatSpinBox(value=0.0, min=-180, max=180, step=0.01, tooltip="Offset in the angular direction (radian).")
         # fmt: on
-        self.changed.disconnect()
-        self._offset_y.changed.connect(self._on_value_change)
-        self._offset_a.changed.connect(self._on_value_change)
-        if value is Undefined:
-            value = (0.0, 0.0)
-        self.value = value
+        for box, unit in [(self._offset_y, "nm"), (self._offset_a, "rad")]:
+            box.native.setDecimals(4)
+            box.native.setSuffix(f" {unit}")
+        row = Container(
+            widgets=[self._offset_y, self._offset_a], layout="horizontal", labels=False
+        )
+        row.margins = (0, 0, 0, 0)
+        kwargs.setdefault("labels", False)
+        kwargs.setdefault("layout", "vertical")
+        super().__init__(widgets=[self._how, row], **kwargs)
+        self.margins = (0, 0, 0, 0)
 
-    def _on_value_change(self):
-        self.changed.emit(self.value)
-
-    @property
-    def value(self) -> tuple[float, float]:
-        """Value of the widget"""
-        return (self._offset_y.value, self._offset_a.value)
-
-    @value.setter
-    def value(self, val: tuple[float, float]) -> None:
-        y, a = val
+        self._how.changed.connect(self._on_how_changed)
+        self._offset_y.changed.connect(self._emit_value)
+        self._offset_a.changed.connect(self._emit_value)
         with self.changed.blocked():
-            self._offset_y.value = y
-            self._offset_a.value = a
-        self.changed.emit((y, a))
+            self.set_value(value)
+            self._update_visibility()
+
+    def get_value(self) -> tuple[float, float] | str | None:
+        """Value of the widget"""
+        match self._how.value:
+            case self._BY_PHASE:
+                return "by_phase"
+            case self._BY_PROPS:
+                return None
+            case _:
+                return (self._offset_y.value, self._offset_a.value)
+
+    def set_value(self, value: tuple[float, float] | str | None) -> None:
+        if value is Undefined:
+            return
+        old = self.get_value()
+        with self.changed.blocked():
+            if value is None:
+                self._how.value = self._BY_PROPS
+            elif isinstance(value, str):
+                if value != "by_phase":
+                    raise ValueError(f"Invalid value for offsets: {value!r}")
+                self._how.value = self._BY_PHASE
+            else:
+                self._offset_y.value, self._offset_a.value = value
+                self._how.value = self._MANUAL
+        if self.get_value() != old:
+            self._emit_value()
+
+    def _on_how_changed(self):
+        self._update_visibility()
+        self._emit_value()
+
+    def _update_visibility(self):
+        is_manual = self._how.value == self._MANUAL
+        self._offset_y.visible = self._offset_a.visible = is_manual
+
+    def _emit_value(self):
+        self.changed.emit(self.get_value())
 
 
 def _rotation_widgets(max: float = 180.0):

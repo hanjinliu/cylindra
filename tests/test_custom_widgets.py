@@ -104,3 +104,38 @@ def test_index_edit():
         widget.value = value
         with pytest.raises(ValueError):
             widget.value  # noqa: B018
+
+
+def test_offset_edit(qtbot: QtBot):
+    from magicgui import magicgui
+
+    from cylindra.widgets.main import _OffsetType
+
+    @magicgui
+    def func(offsets: _OffsetType = "by_phase"):
+        return offsets
+
+    widget = func.offsets
+    qtbot.addWidget(func.native)
+    assert isinstance(widget, _widget_ext.OffsetEdit)
+    assert widget.value == "by_phase"
+    assert widget._offset_y.native.isHidden()
+    assert widget._offset_y.native.text().endswith(" nm")
+    assert widget._offset_a.native.text().endswith(" rad")
+
+    emitted = []
+    widget.changed.connect(emitted.append)
+    widget.value = (1.25, -0.123)
+    assert widget.value == pytest.approx((1.25, -0.123))
+    assert not widget._offset_y.native.isHidden()
+    assert func() == widget.value
+    widget._offset_a.value = 0.2
+    widget.value = None
+    assert widget.value is None
+    assert func() is None
+    assert widget._offset_a.native.isHidden()
+    widget._how.value = "by_phase"
+    assert func() == "by_phase"
+    assert emitted == [(1.25, -0.123), (1.25, 0.2), None, "by_phase"]
+    with pytest.raises(ValueError):
+        widget.value = "xyz"

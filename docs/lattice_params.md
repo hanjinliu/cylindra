@@ -345,6 +345,14 @@ After running CFT, splines will have the following properties:
 
 ![Definition of lattice parameters](images/lattice_params.png){ loading=lazy, width=320px }
 
+??? note "Phase of peaks"
+
+    :sparkles: *New in v1.4.0*
+    Global-CFT also measures the phases of the two peaks. They represent the position of
+    the lattice, and are used by
+    [`map_monomers`](molecules/spline_to_molecules.md#molecules-on-the-cylinder-surface) to
+    place molecules at the center of the density.
+
 ## Sweep along the splines
 
 After running local-CFT, you'll find the GUI being updated.

@@ -717,6 +717,7 @@ class CylTomogram(Tomogram):
             lattice = mean_lattice_params(
                 lprops, np.mean(rc_list), spl.config.rise_sign
             )
+            spl._drop_phases_if_changed(npf=lattice.npf, start=lattice.start)
             spl.props.update_glob(lattice.to_polars(), bin_size=binsize)
         return lprops
 
@@ -1077,6 +1078,10 @@ class CylTomogram(Tomogram):
         spline. This function calls ``straighten`` beforehand, so that Fourier space is
         distorted if the cylindrical structure is curved.
 
+        The phases of the two peaks at the center of the spline are also calculated.
+        They represent the position of the lattice, and are used to map monomers on the
+        density (see `map_monomers`).
+
         Parameters
         ----------
         i : int or iterable of int, optional
@@ -1129,14 +1134,15 @@ class CylTomogram(Tomogram):
                 (rmin, rmax),
             )
         analyzer = LatticeAnalyzer(spl.config)
-        lparams = analyzer.estimate_lattice_params_polar(
+        lparams, phases = analyzer.estimate_lattice_params_and_phases_polar(
             img_st,
             rc,
+            spl.length(),
             nsamples=nsamples,
             npf_prior_mean_sd=npf_prior_mean_sd,
             mirror_image=mirror,
         )
-        out = lparams.to_polars()
+        out = pl.concat([lparams.to_polars(), phases.to_polars()], how="horizontal")
         if update:
             spl.props.update_glob(spl.props.glob.with_columns(out), bin_size=binsize)
         return out
@@ -1602,7 +1608,7 @@ class CylTomogram(Tomogram):
             Molecules object with mapped coordinates and angles.
         """
         spl = self.splines[i]
-        mole = self.map_monomers(i=i, orientation=orientation)
+        mole = self.map_monomers(i=i, offsets=None, orientation=orientation)
         if clip_extension:
             length = spl.length()
             mole = mole.filter(pl.col(Mole.position).is_between(0, length))
@@ -1659,7 +1665,7 @@ class CylTomogram(Tomogram):
         self,
         i: int = None,
         *,
-        offsets: tuple[nm, float] | None = None,
+        offsets: tuple[nm, float] | Literal["by_phase"] | None = "by_phase",
         orientation: Ori | str | None = None,
         extensions: tuple[int, int] = (0, 0),
         prop_to_use: Literal["local", "global", "both"] = "global",
@@ -1672,8 +1678,11 @@ class CylTomogram(Tomogram):
         ----------
         i : int or iterable of int, optional
             Spline ID that mapping will be calculated.
-        offsets : tuple of float, optional
-            The offset of origin of oblique coordinate system to map monomers.
+        offsets : (float, float) or "by_phase", default "by_phase"
+            The offset (nm, radian) of origin of oblique coordinate system to map
+            monomers. If "by_phase", use the phases of the peaks measured by
+            `global_cft_params` to map monomers on the center of the density. This is
+            only implemented for `prop_to_use="global"`. If None, the offsets are zero.
         orientation : Ori or str, optional
             Orientation of the y-axis of each molecule.
         extensions : tuple of int, default (0, 0)
@@ -1691,6 +1700,12 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         use_local = prop_to_use == "local"
         locate_local = prop_to_use in ("local", "both")
+        if isinstance(offsets, str) and prop_to_use != "global":
+            raise NotImplementedError(
+                f"{offsets=} is not implemented for {prop_to_use=}. Set "
+                "`offsets` to None or a tuple of (nm, radian)."
+            )
+        offsets = _norm_offsets(spl, offsets, **kwargs)
         cylinder_model = self.get_cylinder_model(
             i, offsets=offsets, use_local=use_local, **kwargs
         )
@@ -1710,7 +1725,7 @@ class CylTomogram(Tomogram):
         i: int = None,
         coords: NDArray[np.int32] = (),
         *,
-        offsets: tuple[nm, float] | None = None,
+        offsets: tuple[nm, float] | Literal["by_phase"] | None = "by_phase",
         orientation: Ori | str | None = None,
         **kwargs,
     ) -> Molecules:
@@ -1722,8 +1737,9 @@ class CylTomogram(Tomogram):
             Spline ID that mapping will be calculated.
         coords : ndarray
             Integer coordinates on the cylinder surface.
-        offsets : tuple of float, optional
-            The offset of origin of oblique coordinate system to map monomers.
+        offsets : (float, float) or "by_phase", default "by_phase"
+            The offset (nm, radian) of origin of oblique coordinate system. See
+            `map_monomers` for details.
         orientation : Ori or str, optional
             Orientation of the y-axis of each molecule.
 
@@ -1732,9 +1748,10 @@ class CylTomogram(Tomogram):
         Molecules
             Object that represents monomer positions and angles.
         """
+        spl = self.splines[i]
+        offsets = _norm_offsets(spl, offsets, **kwargs)
         model = self.get_cylinder_model(i, offsets=offsets, **kwargs)
         coords = np.asarray(coords, dtype=np.int32)
-        spl = self.splines[i]
         mole = model.locate_molecules(spl, coords)
         if spl._need_rotation(orientation):
             mole = mole.rotate_by_rotvec_internal([np.pi, 0, 0])
@@ -1746,10 +1763,14 @@ class CylTomogram(Tomogram):
         i: int = None,
         *,
         interval: nm = 1.0,
-        offsets: tuple[nm, float] = (0.0, 0.0),
+        offsets: tuple[nm, float] | Literal["by_phase"] | None = "by_phase",
         orientation: Ori | str | None = None,
+        **kwargs,
     ) -> Molecules:
-        """Mapping molecules along a protofilament line.
+        """Mapping molecules along the first protofilament.
+
+        If `interval` is the same as the spacing, the result is identical to the first
+        protofilament (`pf-id` is 0) of `map_monomers` with the same `offsets`.
 
         This method is useful when you want to visualize seam or protofilament, or
         assign molecules for subtomogram averaging of seam binding protein or doublet
@@ -1759,8 +1780,13 @@ class CylTomogram(Tomogram):
         ----------
         i : int or iterable of int, optional
             Spline ID that mapping will be calculated.
-        offsets : (float, float), default (0.0, 0.0)
-            Axial offset in nm and angular offset in degree.
+        interval : float, default 1.0
+            Interval of molecules in nm.
+        offsets : (float, float) or "by_phase", default "by_phase"
+            The offset (nm, radian) of origin of oblique coordinate system. See
+            `map_monomers` for details.
+        orientation : Ori or str, optional
+            Orientation of the y-axis of each molecule.
 
         Returns
         -------
@@ -1768,18 +1794,19 @@ class CylTomogram(Tomogram):
             Object that represents protofilament positions and angles.
         """
         spl = self.splines[i]
-        spacing = spl.props.get_glob(H.spacing)
-        twist = spl.props.get_glob(H.twist)
-
-        ny = roundint(spl.length() / interval)
-        skew_rad = np.deg2rad(twist) * interval / spacing
-
-        yoffset, aoffset = offsets
-        rcoords = np.full(ny, spl.radius)
-        ycoords = np.arange(ny) * interval + yoffset
-        acoords = np.arange(ny) * skew_rad + np.deg2rad(aoffset)
-        coords = np.stack([rcoords, ycoords, acoords], axis=1)
-        mole = spl.cylindrical_to_molecules(coords)
+        offsets = _norm_offsets(spl, offsets, **kwargs)
+        model = self.get_cylinder_model(i, offsets=offsets, **kwargs)
+        # NOTE: spacing recalculated for the given radius is slightly different from the
+        # global property, which is what users refer to for the interval.
+        spacing = kwargs.get(H.spacing, spl.props.get_glob(H.spacing, None))
+        if spacing is None:
+            spacing = spl.cylinder_params(**kwargs).spacing
+        step = interval / spacing
+        # the last molecule should not exceed that of `map_monomers`
+        ny = int((model.shape[0] - 1) / step + 1e-3) + 1
+        nth = np.arange(ny) * step  # can be fractional
+        coords = np.stack([nth, np.zeros(ny)], axis=1)
+        mole = spl.cylindrical_to_molecules(model._get_mesh(coords))
         if spl._need_rotation(orientation):
             mole = mole.rotate_by_rotvec_internal([np.pi, 0, 0])
         return mole
@@ -1822,6 +1849,21 @@ def _filter_by_corr(imgs_aligned: ip.ImgArray, corr_allowed: float) -> ip.ImgArr
     imgs_aligned = imgs_aligned[indices.tolist()]
     LOGGER.info(f" >> Correlation: {np.mean(corrs):.3f} ± {np.std(corrs):.3f}")
     return imgs_aligned
+
+
+def _norm_offsets(
+    spl: CylSpline,
+    offsets: tuple[nm, float] | Literal["by_phase"] | None,
+    **kwargs,
+) -> tuple[nm, float] | None:
+    """Calculate the offsets if they should be determined from the phases."""
+    if isinstance(offsets, str):
+        if offsets != "by_phase":
+            raise ValueError(
+                f"`offsets` must be a tuple, 'by_phase' or None, got {offsets!r}."
+            )
+        return spl.offsets_from_phases(**kwargs)
+    return offsets
 
 
 def _match_lattice_phase(

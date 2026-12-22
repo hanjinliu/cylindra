@@ -69,6 +69,29 @@ class LatticeParams(NamedTuple):
         ]
 
 
+class LatticePhases(NamedTuple):
+    """Phases of the h and v peaks at the center of the spline.
+
+    If the phase is ``p``, the peak represents a density wave of
+    ``cos(2 * pi * f * (y - length / 2) + n * a + p)``, where ``f`` is the axial
+    frequency, ``n`` is the angular order (npf or the start number) and ``a`` is the
+    angle in the cylindric image. The center is used as the origin because the phase
+    there is the least affected by the error of the frequency.
+    """
+
+    phase_h: float
+    phase_v: float
+
+    def to_polars(self) -> pl.DataFrame:
+        """Convert named tuple into a polars DataFrame."""
+        return pl.DataFrame([self], schema=self.polars_schema())
+
+    @staticmethod
+    def polars_schema() -> list[tuple[str, type[pl.DataType]]]:
+        """Return the schema of the polars DataFrame."""
+        return [(H.phase_h, pl.Float32), (H.phase_v, pl.Float32)]
+
+
 def mean_lattice_params(
     df: pl.DataFrame,
     radius: nm,
@@ -161,6 +184,16 @@ def radial_coefficients(
     ey = np.exp(-2j * np.pi * yfreq * np.arange(ny) / ny)
     ea = np.exp(-2j * np.pi * afreq * np.arange(na) / na)
     return np.einsum("rya,y,a->r", arr, ey, ea)
+
+
+def _peak_phase(polar: ip.ImgArray, peak: FTPeakInfo, center: float) -> float:
+    """Phase (degree) of the radially projected image at the peak.
+
+    The origin of the phase is `center` (pixel) in the y direction.
+    """
+    coef = radial_coefficients(polar, peak.y, roundint(peak.a)).sum()
+    phase = np.angle(coef) + 2 * np.pi * peak.y / polar.shape.y * center
+    return float(np.rad2deg(np.angle(np.exp(1j * phase))))
 
 
 def radial_y_profiles(
@@ -367,6 +400,56 @@ class LatticeAnalyzer:
         If `mirror_image` is given, the mirror image is corrected before the peaks are
         detected.
         """
+        img, peakh, peakv = self._detect_peaks(
+            img,
+            radius,
+            nsamples=nsamples,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+            radial_templates=radial_templates,
+            mirror_image=mirror_image,
+        )
+        cparams = self.get_params(img, peakh, peakv, radius)
+        return LatticeParams.from_cylinder_params(cparams)
+
+    def estimate_lattice_params_and_phases_polar(
+        self,
+        img: ip.ImgArray,
+        radius: nm,
+        length: nm,
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+        mirror_image: MirrorImageCorrector | None = None,
+    ) -> tuple[LatticeParams, LatticePhases]:
+        """Estimate lattice parameters and the phases of the peaks.
+
+        `length` is the length of the spline, whose center is the origin of the phases.
+        The other arguments are the same as `estimate_lattice_params_polar`.
+        """
+        img, peakh, peakv = self._detect_peaks(
+            img,
+            radius,
+            nsamples=nsamples,
+            npf_prior_mean_sd=npf_prior_mean_sd,
+            mirror_image=mirror_image,
+        )
+        cparams = self.get_params(img, peakh, peakv, radius)
+        center = length / 2 / img.scale.y
+        phases = LatticePhases(
+            phase_h=_peak_phase(img, peakh, center),
+            phase_v=_peak_phase(img, peakv, center),
+        )
+        return LatticeParams.from_cylinder_params(cparams), phases
+
+    def _detect_peaks(
+        self,
+        img: ip.ImgArray,
+        radius: nm,
+        nsamples: int = 8,
+        npf_prior_mean_sd: tuple[float, float] | None = None,
+        radial_templates: RadialTemplates | None = None,
+        mirror_image: MirrorImageCorrector | None = None,
+    ) -> tuple[ip.ImgArray, FTPeakInfo, FTPeakInfo]:
+        """Return the image used for the peak detection, the h peak and the v peak."""
         img = img - float(img.mean())  # normalize.
         w_h = w_v = None
         if radial_templates is not None:
@@ -382,9 +465,7 @@ class LatticeAnalyzer:
             radial_weight=w_h,
         )
         peakv = self.get_peak_v(peak_det, img, peakh.a, radial_weight=w_v)
-
-        cparams = self.get_params(img, peakh, peakv, radius)
-        return LatticeParams.from_cylinder_params(cparams)
+        return img, peakh, peakv
 
     def estimate_r_profiles_polar(
         self,

@@ -103,6 +103,10 @@ class PropertyNames(SimpleNamespace):
     """Radius (nm) of the lattice."""
     orientation = "orientation"  # global only
     """Orientation (MinusToPlus or PlusToMinus) of the lattice."""
+    phase_h = "phase_h"  # global only
+    """Phase (degrees) of the CFT peak of the protofilaments at the spline center."""
+    phase_v = "phase_v"  # global only
+    """Phase (degrees) of the CFT peak of the pitch at the spline center."""
     offset_radial = "offset_radial"  # global only
     offset_axial = "offset_axial"  # global only
     offset_angular = "offset_angular"  # global only
