@@ -616,28 +616,6 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#weighting-tilt-images" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Weighting tilt images
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#correcting-the-mirror-image" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Correcting the mirror image
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
@@ -673,6 +651,45 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Run this workflow easily">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#weighting-tilt-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weighting tilt images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#measuring-the-b-factor-increment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measuring the B-factor increment
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#correcting-the-mirror-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Correcting the mirror image
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2880,28 +2897,6 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#weighting-tilt-images" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Weighting tilt images
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#correcting-the-mirror-image" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Correcting the mirror image
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
@@ -2937,6 +2932,45 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Run this workflow easily">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#weighting-tilt-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weighting tilt images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#measuring-the-b-factor-increment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Measuring the B-factor increment
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#correcting-the-mirror-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Correcting the mirror image
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3233,6 +3267,41 @@ similarly.</p>
 </code></pre></div>
 <div class="highlight"><span class="filename">Output:</span><pre><span></span><code>10.027519226074219
 </code></pre></div>
+<h2 id="properties-of-the-splines">Properties of the splines</h2>
+<p>After running CFT, splines will have the following properties:</p>
+<ol>
+<li><code>"rise_angle"</code></li>
+<li><code>"rise_length"</code></li>
+<li><code>"pitch"</code></li>
+<li><code>"spacing"</code></li>
+<li><code>"skew_angle"</code></li>
+<li><code>"twist"</code></li>
+<li><code>"radius"</code></li>
+<li><code>"npf"</code></li>
+<li><code>"start"</code></li>
+<li><code>"orientation"</code> (global only)</li>
+</ol>
+<p><img alt="Definition of lattice parameters" loading="lazy," src="../images/lattice_params.png" width="320px" /></p>
+<h2 id="sweep-along-the-splines">Sweep along the splines</h2>
+<p>After running local-CFT, you'll find the GUI being updated.</p>
+<p>In the "Spline Control" panel, you can check the fitting results by seeing the
+projections of each sub-volume along the spline.</p>
+<p><img alt="SplineControl" loading="lazy," src="../images/spline_control.png" width="400px" /></p>
+<p>Local lattice parameters are plotted in the "Local Properties" panel. You can
+interactively see the profiles in the figures.</p>
+<p><img alt="LocalProperties" loading="lazy," src="../images/local_props_gui.png" width="400px" /></p>
+<h2 id="run-this-workflow-easily">Run this workflow easily</h2>
+<p>The "fit &rarr; refine &rarr; measure radius &rarr; CFT" workflow can be quickly run
+from the toolbar, or <span class="keys"><kbd class="key-f2">F2</kbd></span> key.</p>
+<p><img alt="Runner" loading="lazy," src="../images/run_workflow_dialog.png" width="400px" /></p>
+<details class="info">
+<summary>Manually set parameters</summary>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="set_spline_props(spline, npf=None, start=None, orientation=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.set_spline_props"><code>set_spline_props</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Splines &gt; Set spline properties</code></p>
+<p>This method is useful when you want to set the protofilament number, start number
+and/or orientation of the splines manually, especially when the automatic inference
+fails but you are sure about the values.</p>
+</details>
 <h3 id="weighting-tilt-images">Weighting tilt images</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
 <p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
@@ -3248,21 +3317,54 @@ w = e^{-\Delta B r k^2 / 4}
 \]</div>
 <p>where <span class="arithmatex">\(k\)</span> is the spatial frequency and <span class="arithmatex">\(r\)</span> is the order of the acquisition, from 0 (the
 first image) to 1 (the last image). This is the same model as the
-<a href="../simulate/#b-factor">B-factor of the simulator</a>, so <span class="arithmatex">\(\Delta B\)</span> can be measured by
-<a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a>.
-The B-factor of the first image is not needed, because it is common to all the images.</p>
+<a href="../simulate/#b-factor">B-factor of the simulator</a>. <span class="arithmatex">\(\Delta B\)</span> can be measured by
+<a href="#measuring-the-b-factor-increment"><code>measure_bfactor_increment</code></a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <ul>
 <li>Do not use this option if the tilt images are already dose-weighted (such as by
   <code>mtffilter</code> of IMOD). The images would be weighted twice.</li>
-<li>The order of the acquisition is determined from the tilt angles, assuming the
-  dose-symmetric scheme.</li>
 <li>If the spline is almost perpendicular to the tilt axis, the signal of the
   protofilament number is mainly in the images at high tilt angles, which are
   weighted less. Check if the protofilament number is correct.</li>
 </ul>
 </div>
+<h3 id="measuring-the-b-factor-increment">Measuring the B-factor increment</h3>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="measure_bfactor_increment(splines=None, segment_length=100.0, margin=6.0, soft_edge=12.0, min_significance=8.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment"><code>measure_bfactor_increment</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Measure B-factor increment</code></p>
+<p>This method measures <span class="arithmatex">\(\Delta B\)</span> from the raw tilt images using splines. Molecules and
+template images are not needed.</p>
+<p>Each tilt image is straightened along the projected spline, and the power of the layer
+line of the pitch (~4 nm for microtubules) is measured. The power in the
+tilt image of the order <span class="arithmatex">\(r\)</span> is:</p>
+<div class="arithmatex">\[
+P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
+\]</div>
+<p>The profile of the layer line <span class="arithmatex">\(I(k)\)</span> is unknown but the same in all the tilt images, so
+that <span class="arithmatex">\(I(k)\)</span> and <span class="arithmatex">\(\Delta B\)</span> are determined together. All the splines are used to determine
+a single <span class="arithmatex">\(\Delta B\)</span>.</p>
+<ol>
+<li>Open the raw (not CTF-corrected, not dose-weighted) tilt series with
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>, with
+   the CTF parameters.</li>
+<li>Fit splines, and measure the radius and the pitch in advance. The pitch is measured by
+   <a href="#global-cft">global-CFT</a>.</li>
+<li>Run this method. <span class="arithmatex">\(\Delta B\)</span> and the power of the layer line in each tilt image are shown
+   in the logger.</li>
+</ol>
+<p>The simulator has a similar method, <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a>.
+It compares the tilt images with the template images projected to the positions of the
+molecules, using a wide range of the resolution. The results of these two methods may
+differ, because</p>
+<ul>
+<li>the actual decay of the signal is not exactly the same as that of a B-factor, so the
+  result depends on the resolution.</li>
+<li>the power of the layer line is not affected by the shift of the tilt images, while the
+  comparison with the templates is.</li>
+</ul>
+<p>Use <code>measure_bfactor_increment</code> for the analysis of the lattice parameters, and
+<code>estimate_noise_from_tilt_series</code> for the simulation.</p>
 <h3 id="correcting-the-mirror-image">Correcting the mirror image</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
 <p>If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
@@ -3304,41 +3406,6 @@ determined before the correction.</p>
   fully corrected. Fit the spline precisely before the analysis.</li>
 </ul>
 </div>
-<h2 id="properties-of-the-splines">Properties of the splines</h2>
-<p>After running CFT, splines will have the following properties:</p>
-<ol>
-<li><code>"rise_angle"</code></li>
-<li><code>"rise_length"</code></li>
-<li><code>"pitch"</code></li>
-<li><code>"spacing"</code></li>
-<li><code>"skew_angle"</code></li>
-<li><code>"twist"</code></li>
-<li><code>"radius"</code></li>
-<li><code>"npf"</code></li>
-<li><code>"start"</code></li>
-<li><code>"orientation"</code> (global only)</li>
-</ol>
-<p><img alt="Definition of lattice parameters" loading="lazy," src="../images/lattice_params.png" width="320px" /></p>
-<h2 id="sweep-along-the-splines">Sweep along the splines</h2>
-<p>After running local-CFT, you'll find the GUI being updated.</p>
-<p>In the "Spline Control" panel, you can check the fitting results by seeing the
-projections of each sub-volume along the spline.</p>
-<p><img alt="SplineControl" loading="lazy," src="../images/spline_control.png" width="400px" /></p>
-<p>Local lattice parameters are plotted in the "Local Properties" panel. You can
-interactively see the profiles in the figures.</p>
-<p><img alt="LocalProperties" loading="lazy," src="../images/local_props_gui.png" width="400px" /></p>
-<h2 id="run-this-workflow-easily">Run this workflow easily</h2>
-<p>The "fit &rarr; refine &rarr; measure radius &rarr; CFT" workflow can be quickly run
-from the toolbar, or <span class="keys"><kbd class="key-f2">F2</kbd></span> key.</p>
-<p><img alt="Runner" loading="lazy," src="../images/run_workflow_dialog.png" width="400px" /></p>
-<details class="info">
-<summary>Manually set parameters</summary>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="set_spline_props(spline, npf=None, start=None, orientation=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.set_spline_props"><code>set_spline_props</code></a></p>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Splines &gt; Set spline properties</code></p>
-<p>This method is useful when you want to set the protofilament number, start number
-and/or orientation of the splines manually, especially when the automatic inference
-fails but you are sure about the values.</p>
-</details>
 
 
 
