@@ -2892,7 +2892,7 @@ mathematical term, as each method defines a map <span class="arithmatex">\(f\col
 from the spline coordinate to the world Cartesian coordinate.</p>
 </div>
 <h2 id="molecules-on-the-cylinder-surface">Molecules on the Cylinder Surface</h2>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="map_monomers(splines=None, orientation=None, offsets=None, radius=None, extensions=(0, 0), prop_to_use=&#x27;global&#x27;, edge_processing=&#x27;none&#x27;, prefix=&#x27;Mole&#x27;)" href="../../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.map_monomers"><code>map_monomers</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="map_monomers(splines=None, orientation=None, offsets=&#x27;by_phase&#x27;, radius=None, extensions=(0, 0), prop_to_use=&#x27;global&#x27;, edge_processing=&#x27;none&#x27;, prefix=&#x27;Mole&#x27;)" href="../../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.map_monomers"><code>map_monomers</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Molecules &gt; From/To Splines &gt; Map monomers</code></p>
 <p>This method places molecules on the surface of a cylinder. In most cases, this method
 will be used to determine the coodinates of monomers, such as:</p>
@@ -2910,11 +2910,17 @@ will be used to determine the coodinates of monomers, such as:</p>
    spline tangent vector. If the <code>"orientation"</code> of the spline is <code>"MinusToPlus"</code>
    and this parameter is set to <code>"MinusToPlus"</code>, the y axis will be parallel to the
    spline.</li>
-<li>"offsets" defines the starting point of the first molecule. If the spline has
-   global properties <code>"offset_axial"</code> and <code>"offset_angular"</code>, they will be used by
-   default. You don't have to set this parameter in most cases, as you can use
-   <a href="../../alignment/conventional/#align-averaged-image"><code>align_averaged</code></a> to shift
-   the molecules.</li>
+<li>"offsets" defines how to determine the axial and angular offsets of the lattice.</li>
+<li><code>"by_phase"</code> ("CFT phase" in the GUI): use the spline global properties
+     <code>"phase_h"</code> and <code>"phase_v"</code>, which are the phases of the two peaks measured by
+     the <a href="../../lattice_params/#global-cft">global CFT analysis</a>, so that molecules
+     are placed at the center of the density. This is only implemented for the
+     <code>"global"</code> option of "properties to use".</li>
+<li><code>None</code> ("Spline props"): use the spline global properties <code>"offset_axial"</code> and
+     <code>"offset_angular"</code> if they exist (added by
+     <a href="../../alignment/conventional/#align-averaged-image"><code>align_averaged</code></a>),
+     otherwise the offsets are zero.</li>
+<li><code>(float, float)</code> ("Manual"): use the given values in nm and radian.</li>
 <li>"radius" defines the radius of the cylinder. If the spline has global property
    <code>"radius"</code>, it will be used by default. If the spline has global property
    <code>"offset_radial"</code>, it will be added to the radius.</li>
@@ -2980,10 +2986,10 @@ parameters are not correct (like 14_2), the protofilament pattern or the lateral
 interactions will be missing.</p>
 <p><img alt="Helical symmetry averaging" loading="lazy," src="../../images/helical-symmetry-avg.png" width="500px" /></p>
 <h2 id="molecules-along-a-protofilament">Molecules Along a Protofilament</h2>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="map_along_pf(spline, molecule_interval=&quot;col(&#x27;spacing&#x27;)&quot;, offsets=None, orientation=None, prefix=&#x27;PF&#x27;)" href="../../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.map_along_pf"><code>map_along_pf</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="map_along_pf(spline, molecule_interval=&quot;col(&#x27;spacing&#x27;)&quot;, offsets=&#x27;by_phase&#x27;, orientation=None, prefix=&#x27;PF&#x27;)" href="../../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.map_along_pf"><code>map_along_pf</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Molecules &gt; From/To Splines &gt; Map along PF</code></p>
-<p>This method will place a subset of molecules that would be placed by <a href="#molecules-on-the-cylinder-surface"><code>map_monomers</code></a>. This method will be useful for, for example,
-placing molecules along the interface between A- and B-tubules of cilia.</p>
+<p>This method will place a subset of molecules that would be placed by <a href="#molecules-on-the-cylinder-surface"><code>map_monomers</code></a>
+with the same offsets. This method will be useful for, for example, placing molecules along the interface between A- and B-tubules of cilia.</p>
 <p><img alt="Map along PF" loading="lazy," src="../../images/map_along_pf.png" width="400px" /></p>
 <details class="info">
 <summary>List of parameters</summary>
@@ -2994,8 +3000,9 @@ placing molecules along the interface between A- and B-tubules of cilia.</p>
    function of <code>polars</code>. For example, if the <code>"spacing"</code> property is <code>4.05</code> and you
    set this parameter to <code>col("spacing") * 2</code>, this input will be evaluated to
    <code>8.1</code>. For more details, see <a href="../expressions/">Expressions</a>.</li>
-<li>"offsets" defines the starting point of the first molecule. This is important to
-   define in which protofilament molecules will be placed.</li>
+<li>"offsets" is the same as that of <a href="#molecules-on-the-cylinder-surface"><code>map_monomers</code></a>.
+   With the same offsets, molecules will be placed on the first protofilament
+   (<code>"pf-id"</code> is 0) of <code>map_monomers</code>.</li>
 <li>"orientation" defines in which direction the molecules will face. The y axis of
    the molecule local coordinates will be either parallel or anti-parallel to the
    spline tangent vector. If the <code>"orientation"</code> of the spline is <code>"MinusToPlus"</code>
