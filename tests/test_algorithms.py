@@ -381,6 +381,34 @@ def test_peak_detector_radial_weight():
         det.dft(key, [1, 3, 3], radial_weight=np.ones(2, dtype=np.complex128))
 
 
+@pytest.mark.parametrize("nsamples", [1, 3, 8])
+@pytest.mark.parametrize("range_y, range_a", [((2, 6), (5, 9)), ((-2, 3), (-4, -1))])
+def test_peak_detector_dft_of_rotated_images(nsamples: int, range_y, range_a):
+    from cylindra.components._peak import PeakDetector
+
+    rng = np.random.default_rng(0)
+    img = ip.asarray(rng.normal(size=(3, 20, 31)).astype(np.float32), axes="rya")
+    img.set_scale(r=0.5, y=0.6, a=0.7)
+    weight = rng.normal(size=3) + 1j * rng.normal(size=3)
+    key = ip.slicer.y[slice(*range_y)].a[slice(*range_a)]
+
+    # rotate the image and calculate DFT for each sample
+    pw, pw_weighted = [], []
+    for i in range(nsamples):
+        rotated = np.roll(img.value, -int(31 / nsamples * i), axis=2)
+        rotated = ip.asarray(rotated, axes="rya")
+        ft = np.asarray(rotated.local_dft(key, upsample_factor=[4, 5], dims="ya"))
+        pw.append(np.sum(np.abs(ft) ** 2, axis=0))
+        pw_weighted.append(np.abs(np.tensordot(weight.conj(), ft, axes=(0, 0))) ** 2)
+
+    det = PeakDetector(img, nsamples=nsamples)
+    out = det.dft(key, [1, 4, 5])
+    assert_allclose(out, np.mean(pw, axis=0), rtol=1e-3, atol=1e-2)
+    assert (out.scale.y, out.scale.a) == pytest.approx((0.6, 0.7))
+    out = det.dft(key, [1, 4, 5], radial_weight=weight)
+    assert_allclose(out, np.mean(pw_weighted, axis=0), rtol=1e-3, atol=1e-2)
+
+
 @pytest.mark.parametrize("sigma, width", [(1.2, 1.35), (2.5, 2.7), (4.0, 5.4)])
 def test_find_centroid_peak_subpixel(sigma: float, width: float):
     from cylindra.components._peak import find_centroid_peak
