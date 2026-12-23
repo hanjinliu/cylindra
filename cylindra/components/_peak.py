@@ -4,20 +4,13 @@ from typing import NamedTuple
 
 import impy as ip
 import numpy as np
+from impy.arrays.imgarray import wave_num
+from impy.axes import Axes
+from impy.utils.slicer import solve_slicer
 from numpy.typing import NDArray
 from scipy import ndimage as ndi
 
 from cylindra.utils import ceilint, floorint
-
-
-def int_translate(img: ip.ImgArray, shift: int, axis: str = "a") -> ip.ImgArray:
-    """Translate the image by integer pixels in the given axis."""
-    if shift == 0:
-        return img
-    sl = ip.slicer(axis)
-    img0 = img[sl[shift:]]
-    img1 = img[sl[:shift]]
-    return np.concatenate([img0, img1], axis=-1)
 
 
 class PeakDetector:
@@ -34,49 +27,55 @@ class PeakDetector:
     def dft(
         self,
         key,
-        upsample_factor: int,
+        upsample_factor: list[int],
         radial_weight: NDArray[np.complexfloating] | None = None,
     ) -> ip.ImgArray:
-        """Run discrete Fourier transform on the image with averaging over samples."""
-        if radial_weight is not None:
-            return self._dft_weighted(key, upsample_factor, radial_weight)
-        power_spectra = []
-        sample_slope = self._img.shape.a / self._nsamples
-        for i in range(self._nsamples):
-            img = int_translate(self._img, int(sample_slope * i))
-            pw = img.local_power_spectra(
-                key=key,
-                upsample_factor=upsample_factor,
-                dims="rya",
-            ).mean(axis="r")
-            power_spectra.append(pw)
-        return np.stack(power_spectra, axis=0).mean(axis=0)
+        """Power spectrum of the "ya" plane averaged over samples and radii.
 
-    def _dft_weighted(
-        self,
-        key,
-        upsample_factor: list[int],
-        radial_weight: NDArray[np.complexfloating],
-    ) -> ip.ImgArray:
-        weight_conj = np.asarray(radial_weight, dtype=np.complex128).conj()
-        if weight_conj.shape != (self._img.shape.r,):
-            raise ValueError(
-                f"Shape of radial weight {weight_conj.shape} does not match the number "
-                f"of radial samples {self._img.shape.r}."
-            )
-        power_spectra = []
-        sample_slope = self._img.shape.a / self._nsamples
-        for i in range(self._nsamples):
-            img = int_translate(self._img, int(sample_slope * i))
-            coefs = img.local_dft(
-                key=key,
-                upsample_factor=upsample_factor[1:],
-                dims="ya",
-            )
-            coh = np.tensordot(weight_conj, np.asarray(coefs), axes=(0, 0))
-            power_spectra.append(coh.real**2 + coh.imag**2)
-        out = np.stack(power_spectra, axis=0).mean(axis=0)
-        return ip.asarray(out.astype(np.float32), axes="ya")
+        `key` is the region in the Fourier space before upsampling. The samples are the
+        images rotated in the a-direction. The powers are summed along the radius, or
+        the coefficients are summed with `radial_weight` if given.
+        """
+        img = np.asarray(self._img, dtype=np.float32)  # (r, y, a)
+        nr, ny, na = img.shape
+        sl_y, sl_a = solve_slicer(key, Axes("rya"), img.shape)[1:]
+        ky = wave_num(sl_y, ny, upsample_factor[1]).ravel()
+        ka = wave_num(sl_a, na, upsample_factor[2]).ravel()
+
+        # DFT along y does not depend on the rotation.
+        exp_y = _dft_kernel(ky, ny)
+        img_t = np.ascontiguousarray(img.transpose(0, 2, 1))  # (r, a, y)
+        ft_y = (img_t @ exp_y.real + 1j * (img_t @ exp_y.imag)).transpose(0, 2, 1)
+        if radial_weight is not None:
+            weight = np.asarray(radial_weight, dtype=np.complex64)
+            if weight.shape != (nr,):
+                raise ValueError(
+                    f"Shape of radial weight {weight.shape} does not match the number "
+                    f"of radial samples {nr}."
+                )
+            ft_y = np.tensordot(weight.conj(), ft_y, axes=(0, 0))[np.newaxis]
+
+        # Rotation by `s` pixels moves the pixels before `s` to the end of the image. In
+        # the Fourier space (except for the phase, which does not affect the power), it
+        # is the multiplication of `exp(-2 * pi * i * ka)` to the DFT of these pixels.
+        # Therefore, all the samples are calculated from the DFT of the blocks between
+        # the rotations. This factor is not 1 because `ka` is not integer if upsampled.
+        exp_a = _dft_kernel(ka, na)
+        wrap = np.exp(-2j * np.pi * np.mod(ka, 1.0)).astype(np.complex64) - 1
+        starts = [int(na / self._nsamples * i) for i in range(self._nsamples)]
+        blocks = [
+            np.ascontiguousarray(ft_y[..., start:stop]) @ exp_a[start:stop]
+            for start, stop in zip(starts, starts[1:] + [na], strict=True)
+        ]
+        ft_all = np.sum(blocks, axis=0)
+        ft_moved = np.zeros_like(ft_all)
+        power = np.zeros(ft_all.shape, dtype=np.float32)
+        for block in blocks:
+            ft = ft_all + wrap * ft_moved
+            power += ft.real**2 + ft.imag**2
+            ft_moved += block
+        out = ip.asarray(power.sum(axis=0) / self._nsamples, axes="ya")
+        return out.set_scale(y=self._img.scale.y, a=self._img.scale.a)
 
     def get_peak(
         self,
@@ -165,6 +164,13 @@ class PeakDetector:
         ylen, alen = ps0.shape.y, ps0.shape.a
         ps = ps0[y_pad0 : ylen - y_pad1, a_pad0 : alen - a_pad1]
         return ps, y0i * up_y + y_pad0, a0i * up_a + a_pad0
+
+
+def _dft_kernel(freq: NDArray[np.floating], size: int) -> NDArray[np.complex64]:
+    """The (size, freq.size) matrix of DFT at the frequencies in pixel."""
+    # phases are wrapped to [0, 1) to minimize the floating error
+    phase = np.mod(np.arange(size)[:, np.newaxis] * freq / size, 1.0)
+    return np.exp(-2j * np.pi * phase).astype(np.complex64)
 
 
 def _get_boundary(rng: tuple[float, float], up_y: int):
