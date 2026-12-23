@@ -1093,7 +1093,7 @@ class SubtomogramAveraging(ChildWidget):
                 else:
                     _radius = spl.radius
                 _glob_old = spl.props.glob.clone()
-                _glob_new = _update_offset(spl, svec, _radius)
+                _glob_new = _update_offset(spl, svec, _radius, mole)
                 spl.props.glob = _glob_new
                 _spl_globs.append((weakref.ref(spl), _glob_old, _glob_new))
 
@@ -1652,6 +1652,7 @@ class SubtomogramAveraging(ChildWidget):
         ).fit(mole_opt.pos, err_max=err_max)
         spl_new.props.loc = spl_old.props.loc
         spl_new.props.glob = spl_old.props.glob
+        spl_new._drop_phases()
         spl_new.orientation = ori
         tomo.splines[spline] = spl_new
         t0.toc()
@@ -3279,7 +3280,10 @@ def _default_align_averaged_shifts(mole: Molecules) -> "NDArray[np.floating]":
     return (dy * 0.6, dy * 0.6, dx * 0.6)
 
 
-def _update_offset(spl: "CylSpline", dr: tuple[nm, nm, nm], radius: nm):
+def _update_offset(
+    spl: "CylSpline", dr: tuple[nm, nm, nm], radius: nm, mole: Molecules
+):
+    """Global properties with the offsets after moving `mole` by `dr`."""
     _dz, _dy, _dx = dr
     _offset_y = _dy
     _offset_r = np.sqrt((_dz + radius) ** 2 + _dx**2) - radius
@@ -3287,9 +3291,12 @@ def _update_offset(spl: "CylSpline", dr: tuple[nm, nm, nm], radius: nm):
     if spl.orientation is Ori.PlusToMinus:
         _offset_y = -_offset_y
         _offset_a = -_offset_a
-    if spl.props.has_glob(H.offset_axial):
+    if (_offsets := spl.offsets_of_molecules(mole)) is not None:
+        # the offsets in the global properties may not be used to map the molecules
+        _offset_y += _offsets[0]
+        _offset_a += _offsets[1]
+    elif spl.props.has_glob([H.offset_axial, H.offset_angular]):
         _offset_y += spl.props.get_glob(H.offset_axial)
-    if spl.props.has_glob(H.offset_angular):
         _offset_a += spl.props.get_glob(H.offset_angular)
     if spl.props.has_glob(H.offset_radial):
         _offset_r += spl.props.get_glob(H.offset_radial)

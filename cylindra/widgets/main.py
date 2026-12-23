@@ -120,11 +120,7 @@ _Logger = getLogger("cylindra")  # The GUI logger
 
 # annotated types
 _OffsetType = Annotated[
-    Optional[tuple[nm, float]],
-    {
-        "text": "Infer offsets from spline global properties",
-        "options": {"widget_type": OffsetEdit},
-    },
+    tuple[nm, float] | Literal["by_phase"] | None, {"widget_type": OffsetEdit}
 ]
 
 _BFactorIncrement = Annotated[
@@ -2242,7 +2238,8 @@ class CylindraMainWidget(MagicTemplate):
             created from "Mole-0", then "Spline-0" will be deleted from the list.
         inherits : bool, optional
             Which global properties to be copied to the new one. If None, all the properties
-            will be copied.
+            will be copied. The phases of the global CFT peaks are never copied because
+            they are not correct for the new spline.
         missing_ok : bool, default False
             If False, raise an error if the source spline is not found in the tomogram.
         update_sources : bool, default True
@@ -2281,6 +2278,7 @@ class CylindraMainWidget(MagicTemplate):
                 else:
                     glob = old_spl.props.glob
                     spl.props.glob = {k: glob[k] for k in glob.columns if k in inherits}
+                spl._drop_phases()
 
                 # Must be updated here, otherwise each.source_component may return
                 # None since GC may delete the old spline.
@@ -2993,7 +2991,7 @@ class CylindraMainWidget(MagicTemplate):
         self,
         splines: SplinesType = None,
         orientation: PlusOrMinusOrNoneType = None,
-        offsets: _OffsetType = None,
+        offsets: _OffsetType = "by_phase",
         radius: Optional[nm] = None,
         extensions: Annotated[tuple[int, int], {"options": {"min": -100}}] = (0, 0),
         prop_to_use: Annotated[Literal["local", "global", "both"], {"label": "properties to use", "widget_type": ToggleButtons}] = "global",
@@ -3060,7 +3058,7 @@ class CylindraMainWidget(MagicTemplate):
         spline: SplineType,
         n_extend: Annotated[dict[int, tuple[int, int]], {"label": "prepend/append", "widget_type": ProtofilamentEdit}] = {},
         orientation: PlusOrMinusOrNoneType = None,
-        offsets: _OffsetType = None,
+        offsets: _OffsetType = "by_phase",
         radius: Optional[nm] = None,
         prefix: str = "Mole",
     ):  # fmt: skip
@@ -3168,7 +3166,7 @@ class CylindraMainWidget(MagicTemplate):
         self,
         spline: SplineType,
         molecule_interval: PolarsExprStrOrScalar = "col('spacing')",
-        offsets: _OffsetType = None,
+        offsets: _OffsetType = "by_phase",
         orientation: PlusOrMinusOrNoneType = None,
         prefix: str = "PF",
     ):  # fmt: skip
@@ -3186,6 +3184,7 @@ class CylindraMainWidget(MagicTemplate):
             i=spline,
             interval=spl.props.get_glob(interv_expr),
             offsets=normalize_offsets(offsets, spl),
+            radius=normalize_radius(None, spl),
             orientation=orientation,
         )
         _name = f"{prefix}-{spline}"

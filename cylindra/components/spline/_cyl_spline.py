@@ -100,11 +100,118 @@ class CylSpline(Spline):
 
         clipped.props.glob = self.props.glob.clone()
         clipped.props._binsize_glob = self.props._binsize_glob.copy()
+        clipped._drop_phases()
         if start > stop:
             clipped.orientation = Ori.invert(self.orientation)
         else:
             clipped.orientation = self.orientation
         return clipped
+
+    def _get_phases(self) -> tuple[float, float] | None:
+        """Phases (radian) of the h and v peaks of global CFT, if available."""
+        phase_h = self.props.get_glob(H.phase_h, None)
+        phase_v = self.props.get_glob(H.phase_v, None)
+        if phase_h is None or phase_v is None:
+            return None
+        return np.deg2rad(phase_h), np.deg2rad(phase_v)
+
+    def _drop_phases(self) -> None:
+        """Drop the phases, which are only valid for this spline curve and lattice."""
+        self.props.drop_glob([H.phase_h, H.phase_v], strict=False)
+
+    def _drop_phases_if_changed(
+        self, npf: int | None = None, start: int | None = None
+    ) -> None:
+        """Drop the phases if they are not of the peaks of the new npf or start."""
+        for key, value in [(H.npf, npf), (H.start, start)]:
+            if value is not None and value != self.props.get_glob(key, None):
+                return self._drop_phases()
+
+    def offsets_from_phases(self, **kwargs) -> tuple[nm, float]:
+        """Calculate the offsets of the lattice from the phases of the CFT peaks.
+
+        If a cylinder model is created with the offsets returned by this method, the
+        molecules will be located at the maxima of the density waves of the two peaks,
+        that is, the center of the subunits in a dark-background image. Out of the
+        equivalent offsets, the one closest to (0, 0) is returned.
+
+        Parameters
+        ----------
+        **kwargs
+            Parameters that override the global properties. See `cylinder_params`.
+
+        Returns
+        -------
+        (float, float)
+            Axial offset (nm) and angular offset (radian).
+        """
+        if (phases := self._get_phases()) is None:
+            raise ValueError(
+                "Phases of the CFT peaks are not available. Run global CFT analysis "
+                "first, or set `offsets` to None or a tuple of (nm, radian)."
+            )
+        cp = self.cylinder_params(**kwargs)
+        if cp.npf != self.props.get_glob(
+            H.npf, None
+        ) or cp.start != self.props.get_glob(H.start, None):
+            raise ValueError(
+                f"Phases of the CFT peaks are not of the given npf ({cp.npf}) and start "
+                f"number ({cp.start})."
+            )
+        phase_h, phase_v = phases
+        # A subunit is at the position where the phases of both waves are zero.
+        #   2 * pi * f * (y - length / 2) + n * (pi - a) + phase = 0
+        # NOTE: angle in the cylindric image is pi - a, where a is the angle used in
+        # `cylindrical_to_world`.
+        mat = np.array(
+            [
+                [2 * np.pi / cp.moire_period, -cp.npf],
+                [2 * np.pi / cp.pitch, -cp.start_raw],
+            ]
+        )
+        vec = -np.array([phase_h + np.pi * cp.npf, phase_v + np.pi * cp.start_raw])
+        y, a = np.linalg.solve(mat, vec)
+        model = self.cylinder_model(**kwargs)
+        ly, la = model.intervals
+        tan_y, tan_a = model.tilts
+        origin = -model.nrise * ly / 2  # axial position of the first molecule
+        offset = np.array([y + self.length() / 2 - origin, a])
+        # subtract the lattice vectors
+        lattice = np.array([[ly, tan_a * ly], [tan_y * la, la]])
+        index = np.linalg.solve(lattice, offset)
+        offset_y, offset_a = lattice @ (index - np.round(index))
+        return float(offset_y), float(offset_a)
+
+    def offsets_of_molecules(self, mole: Molecules) -> tuple[nm, float] | None:
+        """Calculate the offsets with which the molecules were mapped on this spline.
+
+        Parameters
+        ----------
+        mole : Molecules
+            Molecules with the features added by `map_monomers`.
+
+        Returns
+        -------
+        (float, float) or None
+            Mean axial offset (nm) and angular offset (radian). None if the molecules do
+            not have the required features or the lattice of this spline is not known.
+        """
+        _required = [Mole.nth, Mole.pf, Mole.position]
+        if len(mole) == 0 or any(c not in mole.features.columns for c in _required):
+            return None
+        try:
+            model = self.cylinder_model()
+        except ValueError:
+            return None
+        coords = mole.features.select(Mole.nth, Mole.pf).to_numpy()
+        y = mole.features[Mole.position].to_numpy()
+        lattice = model._get_mesh(coords)
+        u = self.y_to_position(y)
+        # inverse of `cylindrical_to_world`
+        vec = self.get_rotator(u).inv().apply(mole.pos - self.map(u))
+        da = np.arctan2(vec[:, 0], vec[:, 2]) - lattice[:, 2]
+        offset_a = np.angle(np.mean(np.exp(1j * da)))
+        return float(np.mean(y - lattice[:, 1])), float(offset_a)
 
     def restore(self) -> CylSpline:
         """
@@ -213,6 +320,7 @@ class CylSpline(Spline):
             )
 
         _update_loc(loc)
+        self._drop_phases_if_changed(npf=npf, start=start)
         self.props.glob = with_columns(self.props.glob, glob)
 
         if start is not None:
@@ -257,6 +365,7 @@ class CylSpline(Spline):
             H.start: cparams.start,
             H.radius: cparams.radius,
         }
+        self._drop_phases()
         self.props.update_glob(props)
         return self
 

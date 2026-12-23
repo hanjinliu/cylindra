@@ -39,11 +39,17 @@ will be used to determine the coodinates of monomers, such as:
        spline tangent vector. If the `"orientation"` of the spline is `"MinusToPlus"`
        and this parameter is set to `"MinusToPlus"`, the y axis will be parallel to the
        spline.
-    3. "offsets" defines the starting point of the first molecule. If the spline has
-       global properties `"offset_axial"` and `"offset_angular"`, they will be used by
-       default. You don't have to set this parameter in most cases, as you can use
-       [`align_averaged`](../alignment/conventional.md#align-averaged-image) to shift
-       the molecules.
+    3. "offsets" defines how to determine the axial and angular offsets of the lattice.
+       - `"by_phase"` ("CFT phase" in the GUI): use the spline global properties
+         `"phase_h"` and `"phase_v"`, which are the phases of the two peaks measured by
+         the [global CFT analysis](../lattice_params.md#global-cft), so that molecules
+         are placed at the center of the density. This is only implemented for the
+         `"global"` option of "properties to use".
+       - `None` ("Spline props"): use the spline global properties `"offset_axial"` and
+         `"offset_angular"` if they exist (added by
+         [`align_averaged`](../alignment/conventional.md#align-averaged-image)),
+         otherwise the offsets are zero.
+       - `(float, float)` ("Manual"): use the given values in nm and radian.
     4. "radius" defines the radius of the cylinder. If the spline has global property
        `"radius"`, it will be used by default. If the spline has global property
        `"offset_radial"`, it will be added to the radius.
@@ -128,8 +134,8 @@ interactions will be missing.
 
 :material-arrow-right-thin-circle-outline: GUI: `Molecules > From/To Splines > Map along PF`
 
-This method will place a subset of molecules that would be placed by [`map_monomers`](#molecules-on-the-cylinder-surface). This method will be useful for, for example,
-placing molecules along the interface between A- and B-tubules of cilia.
+This method will place a subset of molecules that would be placed by [`map_monomers`](#molecules-on-the-cylinder-surface)
+with the same offsets. This method will be useful for, for example, placing molecules along the interface between A- and B-tubules of cilia.
 
 ![Map along PF](../images/map_along_pf.png){ loading=lazy, width=400px }
 
@@ -141,8 +147,9 @@ placing molecules along the interface between A- and B-tubules of cilia.
        function of `polars`. For example, if the `"spacing"` property is `4.05` and you
        set this parameter to `col("spacing") * 2`, this input will be evaluated to
        `8.1`. For more details, see [Expressions](expressions.md).
-    3. "offsets" defines the starting point of the first molecule. This is important to
-       define in which protofilament molecules will be placed.
+    3. "offsets" is the same as that of [`map_monomers`](#molecules-on-the-cylinder-surface).
+       With the same offsets, molecules will be placed on the first protofilament
+       (`"pf-id"` is 0) of `map_monomers`.
     4. "orientation" defines in which direction the molecules will face. The y axis of
        the molecule local coordinates will be either parallel or anti-parallel to the
        spline tangent vector. If the `"orientation"` of the spline is `"MinusToPlus"`

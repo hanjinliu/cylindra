@@ -400,8 +400,12 @@ def test_map_molecules(ui: CylindraMainWidget, tmpdir):
     ui._reserved_layers.prof.show_polarity = True
     assert ui._reserved_layers.prof.size[0] > 0.1
     assert ui.get_loader("Mole-0").molecules is ui.mole_layers["Mole-0"].molecules
-    ui.map_monomers_with_extensions(0, {0: (1, 1), 1: (-1, -1)})
-    ui.map_along_pf(0, molecule_interval=4.0)
+    # projects saved by the old versions do not have the phases
+    ui.splines[0].props.drop_glob(["phase_h", "phase_v"], strict=False)
+    with pytest.raises(ValueError, match="Phases of the CFT peaks"):
+        ui.map_along_pf(0)
+    ui.map_monomers_with_extensions(0, {0: (1, 1), 1: (-1, -1)}, offsets=None)
+    ui.map_along_pf(0, molecule_interval=4.0, offsets=None)
     ui.map_along_spline(0, molecule_interval=4.0)
     ui.map_monomers_arbitrary(0, monomer_diameter=6.0, rise_angle=10)
     ui.macro.undo()
@@ -413,7 +417,7 @@ def test_map_molecules(ui: CylindraMainWidget, tmpdir):
     ui.macro.redo()
     ui.macro.redo()
     # test expression input
-    ui.map_along_pf(0, molecule_interval=pl.col("spacing") * 2)
+    ui.map_along_pf(0, molecule_interval=pl.col("spacing") * 2, offsets=(1.0, 0.1))
     ui.map_along_spline(0, molecule_interval=pl.col("spacing") * 2)
     # this also tests coercing names
     ui.map_along_spline(0, molecule_interval=pl.col("spacing"))
@@ -424,8 +428,14 @@ def test_map_molecules(ui: CylindraMainWidget, tmpdir):
     )  # test mapping without any measurement.
     ui.map_along_spline_helical_symmetry(0)
 
-    ui.map_monomers(0, extensions=(1, 2), prop_to_use="local")
-    ui.map_monomers(0, extensions=(-1, 2), prop_to_use="both", edge_processing="flat")
+    ui.map_monomers(0, extensions=(1, 2), prop_to_use="local", offsets=None)
+    ui.map_monomers(
+        0,
+        extensions=(-1, 2),
+        prop_to_use="both",
+        edge_processing="flat",
+        offsets=None,
+    )
     ui.SplinesMenu.Show.show_splines()
     ui.SplinesMenu.Show.show_splines_as_meshes()
     ui.SplinesMenu.Show.show_splines_as_meshes(color_by="spacing")
@@ -673,6 +683,7 @@ def test_preview(ui: CylindraMainWidget):
     assert len(ui.parent_viewer.layers) == nlayer
 
     tester = mcls_testing.FunctionGuiTester(ui.map_along_pf)
+    tester.update_parameters(offsets=None)
     nlayer = len(ui.parent_viewer.layers)
     tester.click_preview()
     assert len(ui.parent_viewer.layers) == nlayer + 1
@@ -680,6 +691,7 @@ def test_preview(ui: CylindraMainWidget):
     assert len(ui.parent_viewer.layers) == nlayer
 
     tester = mcls_testing.FunctionGuiTester(ui.map_monomers_with_extensions)
+    tester.update_parameters(offsets=None)
     nlayer = len(ui.parent_viewer.layers)
     tester.click_preview()
     assert len(ui.parent_viewer.layers) == nlayer + 1
@@ -728,7 +740,9 @@ def test_preview(ui: CylindraMainWidget):
 
     # two preview layers
     mcls_testing.FunctionGuiTester(ui.translate_molecules).click_preview()
-    mcls_testing.FunctionGuiTester(ui.map_along_pf).click_preview()
+    tester = mcls_testing.FunctionGuiTester(ui.map_along_pf)
+    tester.update_parameters(offsets=(1.0, 0.1))
+    tester.click_preview()
 
 
 def test_slicer_radius_and_cft_up(ui: CylindraMainWidget):
@@ -1003,6 +1017,25 @@ def test_sta(ui: CylindraMainWidget, bin_size: int, tmpdir):
     assert "offset_axial" not in ui.splines[0].props.glob.columns
     ui.macro.redo()
     assert "offset_axial" in ui.splines[0].props.glob.columns
+    # `offsets=None` uses the updated offsets
+    ui.map_monomers(0, offsets=None, prefix="Remapped")
+    ui.map_along_pf(0, offsets=None, prefix="PF-line")
+    ui.map_monomers_with_extensions(0, {}, offsets=None, prefix="Grid")
+    _pos = ui.mole_layers["Remapped-0"].molecules.pos
+    _pf0 = ui.mole_layers["Remapped-0"].features[Mole.pf] == 0
+    assert_allclose(ui.mole_layers["PF-line-0"].molecules.pos, _pos[_pf0], atol=1e-3)
+    assert_allclose(
+        np.sort(ui.mole_layers["Grid-0"].molecules.pos, axis=0),
+        np.sort(_pos, axis=0),
+        atol=1e-3,
+    )
+    for _name in ["Remapped-0", "PF-line-0", "Grid-0"]:
+        del ui.mole_layers[_name]
+
+    # the updated offsets must be of the aligned molecules
+    _spl = ui.splines[0]
+    _offsets = _spl.offsets_of_molecules(ui.mole_layers["Mole-0-ALN1"].molecules)
+    assert _spl.props.get_glob("offset_axial") == pytest.approx(_offsets[0], abs=0.1)
     ui.sta.align_all(
         layers=["Mole-0"],
         template_path=template_path,
@@ -1900,7 +1933,7 @@ def test_calc_lattice_structures(ui: CylindraMainWidget):
         if invert:
             ui.invert_spline(spline=0)
         ui.mole_layers.clear()
-        ui.map_monomers(splines=[0], orientation=orientation)
+        ui.map_monomers(splines=[0], orientation=orientation, offsets=None)
         layer = ui.mole_layers.last()
         ui.calculate_lattice_structure(
             layer, ["spacing", "skew_angle", "twist", "rise_angle"]
@@ -1942,7 +1975,7 @@ def test_calc_misc(ui: CylindraMainWidget, tmpdir):
     plt.close("all")
     ui.load_project(PROJECT_DIR_13PF, filter=None)
     ui.mole_layers.clear()
-    ui.map_monomers(splines=[0])
+    ui.map_monomers(splines=[0], offsets=None)
     ui.load_volumes([TEST_DIR / "beta-tubulin.mrc"])
     layer = ui.mole_layers.last()
     all_props = cylmeasure.LatticeParameters.choices()
@@ -2227,7 +2260,7 @@ def test_annealing(ui: CylindraMainWidget):
     tester.update_parameters(range_lat=("4.05", "4.3"))
     tester.update_parameters(range_lat=("d.mean() - ", "4.3"))  # syntax error
     # molecules mapped with flat edges have negative `nth`
-    ui.map_monomers(0, edge_processing="flat")
+    ui.map_monomers(0, edge_processing="flat", offsets=None)
     assert ui.mole_layers.last().molecules.features["nth"].min() < 0
     tester.update_parameters(layer=ui.mole_layers.last())
     tester.click_preview()
@@ -2346,11 +2379,11 @@ def test_landscape_and_interaction(ui: CylindraMainWidget, tmpdir):
     )
 
     # check interactions
-    # Mole-0 and Mole-1 are lattices on the same MT, whose relative offset depends on
-    # the fitting results (nearest neighbors are ~2.8 nm apart). Use an upper bound
-    # that does not depend on the offset.
+    # Mole-0 and Mole-1 are lattices on the same MT. Molecules are at the same positions
+    # because both are mapped on the density center. Use the longitudinal neighbors
+    # (~4.1 nm apart).
     ui.construct_molecule_interaction(
-        "Mole-0", "Mole-1", dist_range=(1.8, 4.0), layer_name="Itr"
+        "Mole-0", "Mole-1", dist_range=(1.8, 4.5), layer_name="Itr"
     )
     ui.construct_closest_molecule_interaction("Mole-0", layer_filt)
     assert ui.parent_viewer.layers[-1].data.size > 0

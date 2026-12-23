@@ -212,8 +212,8 @@ def test_map_monomers_heterogeneous(prop_to_use):
     spl.props.update_glob(
         {H.spacing: 4.1, H.twist: 0.0, H.npf: 13, H.start: 3, H.radius: 11.0}
     )
-    mole_glob = tomo.map_monomers(i=0, radius=11.0, prop_to_use="global")
-    mole = tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use)
+    mole_glob = tomo.map_monomers(i=0, radius=11.0, offsets=None)
+    mole = tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use, offsets=None)
 
     # longitudinal intervals should follow the local spacing
     df = mole.features.with_columns(pl.Series("i", np.arange(mole.count())))
@@ -230,7 +230,7 @@ def test_map_monomers_heterogeneous(prop_to_use):
 
     # the result should not depend on the extensions
     mole_ext = tomo.map_monomers(
-        i=0, radius=11.0, prop_to_use=prop_to_use, extensions=(3, 2)
+        i=0, radius=11.0, prop_to_use=prop_to_use, extensions=(3, 2), offsets=None
     )
     sl = (mole_ext.features["nth"] >= 0) & (
         mole_ext.features["nth"] < mole.features["nth"].max() + 1
@@ -240,18 +240,101 @@ def test_map_monomers_heterogeneous(prop_to_use):
     if prop_to_use == "both":
         # skew is used if twist is not available
         spl.props.drop_loc(H.twist)
-        mole_skew = tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use)
+        mole_skew = tomo.map_monomers(
+            i=0, radius=11.0, prop_to_use=prop_to_use, offsets=None
+        )
         assert_allclose(mole_skew.pos, mole.pos, atol=1e-3)
 
     # global radius is used if local radius is not available
     spl.props.drop_loc(H.radius)
-    mole_no_local_radius = tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use)
+    mole_no_local_radius = tomo.map_monomers(
+        i=0, radius=11.0, prop_to_use=prop_to_use, offsets=None
+    )
     assert_allclose(mole_no_local_radius.pos, mole.pos, atol=1e-3)
 
     # either local or global radius is required
     spl.props.drop_glob(H.radius)
     with pytest.raises(ValueError, match="Neither local nor global radius"):
+        tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use, offsets=None)
+
+    # not implemented yet
+    with pytest.raises(NotImplementedError, match="by_phase"):
         tomo.map_monomers(i=0, radius=11.0, prop_to_use=prop_to_use)
+
+
+@pytest.mark.parametrize("npf, start, twist", [(13, 3, 0.05), (12, 2, 0.4)])
+def test_map_monomers_by_phase(npf: int, start: int, twist: float):
+    from scipy.spatial import cKDTree
+
+    scale = 1.0
+    shape = (40, 90, 40)
+    glob = {H.spacing: 4.08, H.twist: twist, H.npf: npf, H.start: start, H.radius: 9.0}
+    tomo = CylTomogram.dummy(scale=scale, shape=shape)
+    tomo.add_spline([[17.0, 10.0, 16.0], [21.0, 80.0, 23.0]])
+    tomo.splines[0].props.update_glob(glob)
+    offsets = (1.3, 0.15)
+    truth = tomo.map_monomers(i=0, offsets=offsets, extensions=(3, 3))
+
+    # dark-background image of Gaussian blobs
+    zz, yy, xx = np.indices(shape, dtype=np.float32) * scale
+    img = np.zeros(shape, dtype=np.float32)
+    for z, y, x in truth.pos:
+        img += np.exp(-((zz - z) ** 2 + (yy - y) ** 2 + (xx - x) ** 2) / 2)
+
+    def _max_dist(tomo: CylTomogram, **kwargs):
+        mole = tomo.map_monomers(i=0, **kwargs)
+        return cKDTree(truth.pos).query(mole.pos)[0].max()
+
+    spl = tomo.splines[0].copy(copy_props=False)
+    spl.radius = 9.0
+    tomo = CylTomogram.from_image(ip.asarray(img, axes="zyx"), scale=scale)
+    tomo.splines.append(spl)
+    df = tomo.global_cft_params(i=0, nsamples=2)
+    assert (df[H.npf][0], df[H.start][0]) == (npf, start)
+    assert spl.props.has_glob([H.phase_h, H.phase_v])
+    assert _max_dist(tomo) < 0.15
+    assert _max_dist(tomo, offsets=None) > 1.0
+
+    # offsets can be restored from the molecules
+    mole = tomo.map_monomers(i=0)
+    assert_allclose(
+        spl.offsets_of_molecules(mole), spl.offsets_from_phases(), atol=1e-3
+    )
+
+    # other mapping methods must be consistent with `map_monomers`
+    coords = mole.features.select("nth", "pf-id").to_numpy()
+    assert_allclose(tomo.map_on_grid(i=0, coords=coords).pos, mole.pos, atol=1e-3)
+    for kwargs in [{}, {"offsets": None}, {"offsets": offsets}, {"radius": 8.0}]:
+        spacing = spl.props.get_glob(H.spacing)
+        mole = tomo.map_monomers(i=0, **kwargs)
+        mole_pf = tomo.map_pf_line(i=0, interval=spacing, **kwargs)
+        mole_pf0 = mole.filter(pl.col("pf-id") == 0)
+        assert_allclose(mole_pf.pos, mole_pf0.pos, atol=1e-3)
+        assert_allclose(mole_pf.y, mole_pf0.y, atol=1e-3)
+        mole_pf = tomo.map_pf_line(i=0, interval=spacing * 2, **kwargs)
+        assert_allclose(mole_pf.pos, mole_pf0.pos[::2], atol=1e-3)
+
+    # the phases are not correct after the spline coordinates are changed
+    for lims in [(0.1, 0.8), (1.0, 0.0)]:
+        tomo.splines[0] = spl.clip(*lims)
+        with pytest.raises(ValueError, match="not available"):
+            tomo.map_monomers(i=0)
+    # measure again using the inverted spline
+    tomo.global_cft_params(i=0, nsamples=2)
+    assert _max_dist(tomo) < 0.15
+
+    # phases are not correct for different lattice
+    spl_new = spl.copy().update_props(npf=npf, start=start)
+    assert spl_new.offsets_from_phases() == spl.offsets_from_phases()
+    with pytest.raises(ValueError, match="not of the given npf"):
+        spl.offsets_from_phases(npf=npf + 1)
+    spl_new.update_props(npf=npf + 1)
+    assert not spl_new.props.has_glob(H.phase_h)
+    tomo.splines[0] = spl_new
+    with pytest.raises(ValueError, match="not available"):
+        tomo.map_monomers(i=0)
+    with pytest.raises(ValueError, match="'by_phase' or None"):
+        tomo.map_monomers(i=0, offsets="xyz")
 
 
 def test_local_cft():

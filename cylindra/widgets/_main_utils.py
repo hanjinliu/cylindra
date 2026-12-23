@@ -3,7 +3,7 @@ from __future__ import annotations
 import weakref
 from timeit import default_timer
 from types import TracebackType
-from typing import TYPE_CHECKING, ContextManager, Iterable, overload
+from typing import TYPE_CHECKING, ContextManager, Iterable, Literal, overload
 
 import numpy as np
 import polars as pl
@@ -103,13 +103,20 @@ class SplineTracker(ContextManager):
 
 
 def normalize_offsets(
-    offsets: tuple[float, float] | None, spl: CylSpline
-) -> tuple[float, float]:
+    offsets: tuple[float, float] | Literal["by_phase"] | None, spl: CylSpline
+) -> tuple[float, float] | Literal["by_phase"]:
+    """Use the offsets in the global properties (such as set by STA) if None."""
     if offsets is None:
+        # NOTE: properties may be null
         offsets = (
-            spl.props.get_glob(H.offset_axial, 0.0),
-            spl.props.get_glob(H.offset_angular, 0.0),
+            spl.props.get_glob(H.offset_axial, None) or 0.0,
+            spl.props.get_glob(H.offset_angular, None) or 0.0,
         )
+    elif isinstance(offsets, str):
+        if offsets != "by_phase":
+            raise ValueError(
+                f"offsets must be a tuple, 'by_phase' or None, got {offsets!r}"
+            )
     elif len(offsets) != 2:
         raise ValueError(f"offsets must be a tuple of length 2, got {offsets!r}")
     return offsets

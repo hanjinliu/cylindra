@@ -102,7 +102,7 @@ def _preview_map_along_pf(
     self: CylindraMainWidget,
     spline: int,
     molecule_interval: str,
-    offsets: tuple[float, float] | None = None,
+    offsets: tuple[float, float] | Literal["by_phase"] | None = "by_phase",
     orientation: str | None = None,
 ):  # fmt: skip
     tomo = self.tomogram
@@ -115,6 +115,7 @@ def _preview_map_along_pf(
         interval=interval,
         offsets=normalize_offsets(offsets, spl),
         orientation=orientation,
+        radius=normalize_radius(None, spl),
     )
     layer = _update_existing_layer(self, out)
     layer.face_color = "crimson"
@@ -129,7 +130,7 @@ def _preview_map_monomers_with_extensions(
     spline: int,
     n_extend: dict[int, tuple[int, int]],
     orientation=None,
-    offsets: tuple[float, float] | None = None,
+    offsets: tuple[float, float] | Literal["by_phase"] | None = "by_phase",
     radius: float | None = None,
 ):
     tomo = self.tomogram
