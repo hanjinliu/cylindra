@@ -2379,11 +2379,11 @@ def test_landscape_and_interaction(ui: CylindraMainWidget, tmpdir):
     )
 
     # check interactions
-    # Mole-0 and Mole-1 are lattices on the same MT, whose relative offset depends on
-    # the fitting results (nearest neighbors are ~2.8 nm apart). Use an upper bound
-    # that does not depend on the offset.
+    # Mole-0 and Mole-1 are lattices on the same MT. Molecules are at the same positions
+    # because both are mapped on the density center. Use the longitudinal neighbors
+    # (~4.1 nm apart).
     ui.construct_molecule_interaction(
-        "Mole-0", "Mole-1", dist_range=(1.8, 4.0), layer_name="Itr"
+        "Mole-0", "Mole-1", dist_range=(1.8, 4.5), layer_name="Itr"
     )
     ui.construct_closest_molecule_interaction("Mole-0", layer_filt)
     assert ui.parent_viewer.layers[-1].data.size > 0
