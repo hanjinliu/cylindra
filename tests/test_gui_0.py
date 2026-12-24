@@ -11,7 +11,7 @@ import napari
 import numpy as np
 import polars as pl
 import pytest
-from acryo import Molecules
+from acryo import Molecules, pipe
 from magicclass import get_function_gui
 from magicclass import testing as mcls_testing
 from magicclass.utils import thread_worker
@@ -24,6 +24,7 @@ from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import PropertyNames as H
 from cylindra.utils import layer_line_power
 from cylindra.widgets import CylindraMainWidget
+from cylindra.widgets._process_template import TemplateImage
 from cylindra.widgets.sta import MaskChoice, TemplateChoice
 from cylindra.widgets.subwidgets.measure import (
     GLOBAL_CFT,
@@ -2033,6 +2034,55 @@ def test_calc_misc(ui: CylindraMainWidget, tmpdir):
         npf=4,
         radius=4.0,
     )
+
+
+def test_simulated_cylinder_is_centered(qtbot, monkeypatch, tmpdir):
+    # the main widget is not needed if the result is not plotted
+    monkeypatch.setattr(TemplateImage, "_plot_template", lambda *_, **__: None)
+    widget = TemplateImage()
+    fp_template = Path(tmpdir) / "gaussian.mrc"
+    fp_img = Path(tmpdir) / "cylinder.mrc"
+    scale = 0.5
+    y_profiles = []
+    # odd and even template sizes; the start number should not affect the center
+    for size, start in [(9, 3), (10, 3), (10, -3)]:
+        template = pipe.from_gaussian((size * scale,) * 3, sigma=0.6).provide(scale)
+        assert template.shape == (size,) * 3
+        ip.asarray(template, axes="zyx").set_scale(zyx=scale, unit="nm").imsave(
+            fp_template
+        )
+        # spacing is small enough to make the density uniform along the y axis
+        widget.simulate_cylinder(
+            fp_template,
+            fp_img,
+            length=6.0,
+            edge_sigma=0.5,
+            scale=scale,
+            spacing=1.0,
+            start=start,
+            radius=5.0,
+            view_in_canvas=False,
+        )
+        img = np.asarray(ip.imread(fp_img))
+        centroid = [np.sum(ind * img) / np.sum(img) for ind in np.indices(img.shape)]
+        assert_allclose(centroid, (np.array(img.shape) - 1) / 2, atol=0.05)
+
+        # a sparse lattice, to check the positions of the molecules along the y axis
+        widget.simulate_cylinder(
+            fp_template,
+            fp_img,
+            length=10.0,
+            edge_sigma=0.5,
+            scale=scale,
+            spacing=6.0,
+            start=0,
+            npf=4,
+            radius=5.0,
+            view_in_canvas=False,
+        )
+        profile = np.asarray(ip.imread(fp_img)).sum(axis=(0, 2))
+        y_profiles.append(profile / profile.max())
+    assert_allclose(y_profiles[1], y_profiles[0], atol=0.02)
 
 
 def test_lattice_structure_of_curved_microtubule(ui: CylindraMainWidget):

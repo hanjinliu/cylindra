@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 import impy as ip
 import numpy as np
 import polars as pl
-from acryo import pipe
+from acryo import Molecules, pipe
 from acryo.simulator import TomogramSimulator
 from magicclass import (
     do_not_record,
@@ -16,6 +16,7 @@ from magicclass.ext.dask import dask_thread_worker
 from magicclass.ext.vispy import Vispy3DCanvas
 from magicclass.logging import getLogger
 from magicclass.types import Optional, Path
+from numpy.typing import NDArray
 
 from cylindra.components import CylSpline
 from cylindra.const import FileFilter, nm
@@ -207,9 +208,13 @@ class TemplateImage(ChildWidget):
         lz = lx = radius * 2 + template_image.shape[1] * scale + 1
         ly = length + edge_sigma * 8  # four sigma on each side
         shape_px = (roundint(lz / scale), roundint(ly / scale), roundint(lx / scale))
+        # The i-th voxel is at i * scale, so that the image center is at the middle of
+        # the first and the last voxels.
+        extent = tuple((s - 1) * scale for s in shape_px)
         mole = self._prep_molecules(
-            (lz, ly, lx), spacing, twist, start, npf, rise_sign, radius
+            extent, spacing, twist, start, npf, rise_sign, radius
         )
+        template_image, mole = _pad_to_odd_shape(template_image, mole, scale)
         simulator = TomogramSimulator(scale=scale)
         simulator.add_molecules(mole, template_image)
         simulated_image = ip.asarray(simulator.simulate(shape_px), axes="zyx")
@@ -239,7 +244,7 @@ class TemplateImage(ChildWidget):
         radius: nm,
     ):
         lz, ly, lx = shape
-        extra_length = (start / 2 + 0.5) * spacing
+        extra_length = (abs(start) / 2 + 0.5) * spacing
         spl_start = (lz / 2, -extra_length, lx / 2)
         spl_end = (lz / 2, ly + extra_length, lx / 2)
         spl = CylSpline.line(spl_start, spl_end).with_config({"rise_sign": rise_sign})
@@ -273,6 +278,21 @@ class TemplateImage(ChildWidget):
         if view_in_canvas:
             self._get_main().sta._show_rec(img, name="Created template", store=False)
         return None
+
+
+def _pad_to_odd_shape(
+    template: NDArray[np.float32], mole: Molecules, scale: nm
+) -> tuple[NDArray[np.float32], Molecules]:
+    """Pad the template to odd sizes without moving the density in the output.
+
+    `TomogramSimulator.simulate` puts the center of an even-sized template 0.5 voxel
+    away from the molecule position. Odd-sized templates are not affected.
+    """
+    pads = [(0, 1 - size % 2) for size in template.shape]
+    # Padding the end moves the array center by 0.5 voxel from the original center, so
+    # the molecules have to follow it.
+    shifts = np.array([after / 2 for _, after in pads]) * scale
+    return np.pad(template, pads), mole.translate_internal(shifts)
 
 
 @impl_preview(TemplateImage.simulate_cylinder)
