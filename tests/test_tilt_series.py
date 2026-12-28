@@ -408,6 +408,17 @@ def test_correct_mirror_image():
         assert corrected.scale == observed.scale
         assert not np.allclose(observed, expected, atol=1e-1)
 
+    # correcting many frequencies at once is the same as correcting one by one
+    npfs = np.array([11, 12, 13])
+    eps = rng.normal(scale=0.1, size=(20, 3)) + 0.1j
+    for eps_ in [eps, eps[0]]:
+        one_by_one = observed
+        for i, npf in enumerate(npfs):
+            one_by_one = correct_mirror_image(one_by_one, npf, eps_[..., i])
+        at_once = correct_mirror_image(observed, npfs, eps_)
+        np.testing.assert_allclose(at_once, one_by_one, atol=1e-4)
+        assert at_once.scale == observed.scale
+
 
 @pytest.mark.parametrize("angle", [45.0, 78.0])
 @pytest.mark.parametrize("tomo_hand", [1, -1])
