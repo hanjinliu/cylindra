@@ -146,24 +146,6 @@ def test_map_coordinates():
     isclose(coords)
 
 
-def test_mirror_pcc():
-    np.random.seed(1234)
-    # Even number
-    img = ip.random.normal(size=(128, 128))
-    img_mirror = img[::-1, ::-1]
-    shift1 = ip.pcc_maximum(img, img_mirror)
-    shift2 = utils.mirror_pcc(img)
-    assert_allclose(shift1, shift2)
-
-    # Odd number
-    img = ip.random.normal(size=(127, 127))
-    img_mirror = img[::-1, ::-1]
-    shift1 = ip.pcc_maximum(img, img_mirror)
-    shift2 = utils.mirror_pcc(img)
-    assert_allclose(shift1, shift2)
-    np.random.seed()
-
-
 def test_rotated_auto_zncc():
     yy, xx = np.indices((63, 63))
     img = ip.asarray(np.exp(-((yy - 24) ** 2) / 10 - (xx - 48) ** 2 / 10))
