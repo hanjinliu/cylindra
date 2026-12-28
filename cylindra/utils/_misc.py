@@ -367,6 +367,11 @@ def _delayed_map_coordinates(
         cval = cval(img)
     if prefilter is None:
         prefilter = order > 1
+    if prefilter and order > 1 and mode not in (Mode.nearest, Mode.grid_constant):
+        # `ndi.map_coordinates` does the same thing in float64. The image has to be
+        # padded before filtering in the other modes, which is left to scipy.
+        img = ndi.spline_filter(img, order, output=np.float32, mode=mode)
+        prefilter = False
     out = ndi.map_coordinates(
         img,
         coordinates=coordinates,
