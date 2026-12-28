@@ -722,6 +722,7 @@ class CylindraMainWidget(MagicTemplate):
         filter: Annotated[ImageFilter | None, {"bind": _ts_loader.filter}] = None,
         save_coarse_tomogram: Annotated[bool, {"bind": _ts_loader.save_reference}] = False,
         halves: Annotated[Literal["odd_even", "checkerboard"] | None, {"bind": _ts_loader.halves}] = None,
+        bfactor_increment: Annotated[float, {"bind": _ts_loader.bfactor_increment}] = 0.0,
     ):  # fmt: skip
         """Open a tilt series and reconstruct its coarse tomogram.
 
@@ -762,6 +763,7 @@ class CylindraMainWidget(MagicTemplate):
             If given ("odd_even"), split the tilt series into halves by this method to
             use the methods that need half tomograms, such as `detect_defects`. See
             `CylTomogram.with_halves` for details ("checkerboard" is not supported yet).
+        {bfactor_increment}
         """
         from cylindra.components.tomogram import _tilt_series as _ts
 
@@ -780,7 +782,7 @@ class CylindraMainWidget(MagicTemplate):
         )
         tomo = CylTomogram.from_tilt_series(
             path, ref, scale=scale, tomo_hand=tomo_hand, binsize=bin_size, shape=shape,
-            ctf=ctf,
+            ctf=ctf, bfactor_increment=bfactor_increment,
         )  # fmt: skip
         if halves is not None:
             tomo.with_halves(halves)
@@ -795,6 +797,7 @@ class CylindraMainWidget(MagicTemplate):
                 f"tomo_hand = {tomo_hand}\n"
                 f"tomo_height = {tomo_height}\n"
                 f"reference_scale = {reference_scale}\n"
+                f"bfactor_increment = {float(bfactor_increment)}\n"
             )
         self._init_macro_state()
         cb = self._send_tomogram_to_viewer.with_args(tomo, filter)
@@ -823,6 +826,7 @@ class CylindraMainWidget(MagicTemplate):
         filter: Annotated[ImageFilter | None, {"bind": _ts_loader.filter}] = None,
         invert_reference: Annotated[bool, {"bind": _ts_loader.invert_reference}] = True,
         halves: Annotated[Literal["odd_even", "checkerboard"] | None, {"bind": _ts_loader.halves}] = None,
+        bfactor_increment: Annotated[float, {"bind": _ts_loader.bfactor_increment}] = 0.0,
     ):  # fmt: skip
         """Open a tilt series with its coarse tomogram.
 
@@ -857,6 +861,7 @@ class CylindraMainWidget(MagicTemplate):
             If given ("odd_even"), split the tilt series into halves by this method to
             use the methods that need half tomograms, such as `detect_defects`. See
             `CylTomogram.with_halves` for details ("checkerboard" is not supported yet).
+        {bfactor_increment}
         """
         from cylindra.components.tomogram import _tilt_series as _ts
 
@@ -868,6 +873,7 @@ class CylindraMainWidget(MagicTemplate):
             tomo_hand=tomo_hand,
             binsize=bin_size,
             ctf=ctf,
+            bfactor_increment=bfactor_increment,
         )
         if halves is not None:
             tomo.with_halves(halves)
@@ -1616,7 +1622,6 @@ class CylindraMainWidget(MagicTemplate):
         depth: Annotated[nm, {"label": "depth (nm)", "min": 5.0, "max": 500.0, "step": 5.0}] = 40,
         bin_size: BinSizeType = 1,
         sample_every: Annotated[nm, {"label": "sample every (nm)", "min": 10.0, "max": 9999, "step": 1.0}] = 9999,
-        bfactor_increment: _BFactorIncrement = 0.0,
     ):  # fmt: skip
         """Automatically detect the cylinder polarities.
 
@@ -1633,14 +1638,13 @@ class CylindraMainWidget(MagicTemplate):
             Sample the spline every this length (nm) for polarity inference. If the
             spline is not fitted well, or the tilt series alignment is not good,
             decreasing this value may help to get more accurate result.
-        {bfactor_increment}
         """
         tomo = self.tomogram
         _old_orientations = [spl.orientation for spl in self.tomogram.splines]
         for i in self._norm_splines(splines):
             tomo.infer_polarity(
                 i=i, binsize=bin_size, depth=depth, sample_every=sample_every,
-                bfactor_increment=bfactor_increment, update=True
+                update=True
             )  # fmt: skip
             yield
         _new_orientations = [spl.orientation for spl in self.tomogram.splines]
@@ -2525,7 +2529,6 @@ class CylindraMainWidget(MagicTemplate):
         update_glob: Annotated[bool, {"text": "Also update the global properties"}] = False,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
         radial_templates: Annotated[Literal[None, "global"], {"label": "Use the global CFT as a radial matched filter"}] = None,
-        bfactor_increment: _BFactorIncrement = 0.0,
         correct_mirror_image: _CorrectMirrorImage = False,
     ):  # fmt: skip
         """Determine local lattice parameters by local cylindric Fourier transformation.
@@ -2548,7 +2551,7 @@ class CylindraMainWidget(MagicTemplate):
             templates are arrays of complex numbers w(r) that are used for projection of
             power spectra along the radial direction. If given, projection will be done
             by `sum(w(r).conj() * F(r))` instead of `sum(abs(F(r))**2)`.
-        {bfactor_increment}{correct_mirror_image}
+        {correct_mirror_image}
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2573,7 +2576,6 @@ class CylindraMainWidget(MagicTemplate):
                     i=i, depth=depth, binsize=bin_size, radius=radius,
                     update_glob=update_glob, npf_prior_mean_sd=npf_prior_mean_sd,
                     radial_templates=radial_templates,
-                    bfactor_increment=bfactor_increment,
                     correct_mirror_image=correct_mirror_image,
                 )  # fmt: skip
                 yield _local_cft_analysis_on_yield.with_args(i)
@@ -2586,15 +2588,13 @@ class CylindraMainWidget(MagicTemplate):
         splines: SplinesType = None,
         bin_size: BinSizeType = 1,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
-        bfactor_increment: _BFactorIncrement = 0.0,
         correct_mirror_image: _CorrectMirrorImage = False,
     ):  # fmt: skip
         """Determine cylindrical global structural parameters by Fourier transformation.
 
         Parameters
         ----------
-        {splines}{bin_size}{monomer_diameter_prior}{bfactor_increment}
-        {correct_mirror_image}
+        {splines}{bin_size}{monomer_diameter_prior}{correct_mirror_image}
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
@@ -2608,7 +2608,6 @@ class CylindraMainWidget(MagicTemplate):
                     i=i,
                     binsize=bin_size,
                     npf_prior_mean_sd=npf_prior_mean_sd,
-                    bfactor_increment=bfactor_increment,
                     correct_mirror_image=correct_mirror_image,
                 )
                 yield
@@ -2625,7 +2624,7 @@ class CylindraMainWidget(MagicTemplate):
 
         return _global_cft_analysis_on_return
 
-    @set_design(text="Measure B-factor increment", location=_sw.AnalysisMenu)
+    @set_design(text="Measure B-factor increment", location=_sw.AnalysisMenu.BFactor)
     @thread_worker.with_progress(desc="Measuring B-factor increment")
     def measure_bfactor_increment(
         self,
@@ -2634,16 +2633,17 @@ class CylindraMainWidget(MagicTemplate):
         margin: Annotated[nm, {"label": "margin (nm)", "min": 0.0, "max": 50.0, "step": 1.0}] = 6.0,
         soft_edge: Annotated[nm, {"label": "soft edge (nm)", "min": 1.0, "max": 50.0, "step": 1.0}] = 12.0,
         min_significance: Annotated[float, {"min": 0.0, "max": 100.0, "step": 0.5}] = 8.0,
+        update_now: Annotated[bool, {"text": "Update the tilt series now"}] = True,
     ):  # fmt: skip
         """Measure the B-factor increment of the tilt series using splines.
 
         The power of the layer line of the pitch (~4 nm for microtubules) is measured in
         each raw tilt image along the splines. The increment of the B-factor from the
-        first to the last tilt image is determined from its decay, which can be used for
-        the `bfactor_increment` argument of the other methods. All the given splines are
-        used together to determine a single value. Only available for tomograms opened
-        from tilt series. The radius and the pitch of the splines must be measured in
-        advance.
+        first to the last tilt image is determined from its decay, and is used to weight
+        the tilt images (see `set_bfactor_increment`) if `update_now` is true. All the
+        given splines are used together to determine a single value. Only available for
+        tomograms opened from tilt series. The radius and the pitch of the splines must
+        be measured in advance.
 
         Parameters
         ----------
@@ -2659,6 +2659,10 @@ class CylindraMainWidget(MagicTemplate):
         min_significance : float, default 8.0
             Minimum power of the layer line divided by its error. An error is raised if
             the significance is lower than this value.
+        update_now : bool, default True
+            If true, tilt series will be updated with the measured B-factor increment
+            immediately. Existing results may be affected, so re-analysis must be
+            performed by the user if needed.
         """
         splines = self._norm_splines(splines)
         result = self.tomogram.measure_bfactor_increment(
@@ -2668,7 +2672,49 @@ class CylindraMainWidget(MagicTemplate):
             soft_edge=soft_edge,
             min_significance=min_significance,
         )
-        return on_bfactor_increment_measured.with_args(result, splines)
+
+        @thread_worker.callback
+        def _on_return():
+            on_bfactor_increment_measured(result, splines)
+            if update_now:
+                return self._update_bfactor_increment(max(result.bfactor_increment, 0))
+
+        return _on_return
+
+    @set_design(text="Set B-factor increment", location=_sw.AnalysisMenu.BFactor)
+    def set_bfactor_increment(self, bfactor_increment: _BFactorIncrement = 0.0):
+        """Set the B-factor increment used to weight the tilt images.
+
+        Tilt images taken later have weaker signal at high resolution. Each tilt image
+        is multiplied by the expected decay of the signal before the reconstruction, so
+        that the results of all the methods that use the images or the subtomograms
+        reconstructed from the tilt series will be affected. The existing results, such
+        as splines and their properties, are not updated.
+
+        Parameters
+        ----------
+        {bfactor_increment}
+        """
+        return self._update_bfactor_increment(bfactor_increment)
+
+    def _update_bfactor_increment(self, value: float):
+        tomo = self.tomogram
+        ts = tomo.tilt_series
+        old = 0.0 if ts is None else ts.bfactor_increment
+
+        def _apply(val: float):
+            removed = tomo.set_bfactor_increment(val)
+            if removed:
+                _Logger.print(
+                    f"Multi-scale images of bin size {removed} are removed. They are "
+                    "reconstructed from the weighted tilt images on demand."
+                )
+            self.GeneralInfo._refer_tomogram(tomo)
+            if self.SplineControl.need_resample:
+                self.sample_subtomograms()
+
+        _apply(value)
+        return undo_callback(_apply).with_args(old).with_redo(lambda: _apply(value))
 
     @set_design(text="Local FT analysis", location=_sw.AnalysisMenu)
     @thread_worker.with_progress(desc="Local Fourier transform", total=_NSPLINES)

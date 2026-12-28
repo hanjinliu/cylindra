@@ -200,8 +200,14 @@ def test_measure_bfactor_increment_in_gui(
     for spl in ui.splines:
         spl.radius = 11.8
         spl.props.update_glob([pl.Series(H.pitch, [4.1])])
-    ui.measure_bfactor_increment(splines=[0])
-    ui.measure_bfactor_increment(splines="all", segment_length=80, min_significance=6)
-    ui.measure_bfactor_increment(splines=[1], margin=4, soft_edge=10)
+    ui.measure_bfactor_increment(splines=[0], update_now=False)
+    ui.measure_bfactor_increment(
+        splines="all", segment_length=80, min_significance=6, update_now=False
+    )
+    ui.measure_bfactor_increment(splines=[1], margin=4, soft_edge=10, update_now=False)
     assert str(ui.macro[-1]).startswith("ui.measure_bfactor_increment(")
+    src = ui.tomogram.tilt_series
+    assert src.bfactor_increment == 0.0
+    ui.measure_bfactor_increment(splines=[0])
+    assert src.bfactor_increment > 0.0
     ui.tomogram.tilt_series.release_cache()

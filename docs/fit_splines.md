@@ -106,8 +106,7 @@ to pass nearby the estimated centers as much as possible, while avoiding the out
 This method is to further refine the splines after rough fitting. In this function, the
 lattice helical parameters at this moment are determined by
 [global-CFT analysis](lattice_params.md), and the average projection along the
-spline axis is calculated. Each sub-volume along the spline is aligned to the average
-to update the spline positions.
+spline axis is calculated.
 
 ![refine_splines](images/refine_splines.png){ loading=lazy, width=400px }
 

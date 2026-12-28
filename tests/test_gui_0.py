@@ -337,19 +337,16 @@ def test_runner_widgets(ui: CylindraMainWidget):
     assert kwargs["max_shift"] == 5.0
     assert kwargs["infer_polarity"] is True
     assert kwargs["infer_every"] == 9999.0
-    assert kwargs["bfactor_increment"] == 0.0
     assert kwargs["correct_mirror_image"] is False
 
     runner.fit = False
     polarity_params.infer_polarity = False
     polarity_params.infer_every.value = 120.0
-    runner.bfactor_increment = 20.0
     runner.correct_mirror_image = True
     kwargs = get_function_gui(runner.run).asdict()
     assert kwargs["max_shift"] == -1.0
     assert kwargs["infer_polarity"] is False
     assert kwargs["infer_every"] == 120.0
-    assert kwargs["bfactor_increment"] == 20.0
     assert kwargs["correct_mirror_image"] is True
 
 

@@ -290,17 +290,34 @@ def delayed_zncc_maximum(
     return shift @ zxrot
 
 
-def mask_missing_wedge(
-    img: ip.ImgArray,
+def create_cross_section_mask(
     tilt_model: TiltSeriesModel,
     quat: NDArray[np.float32],
-) -> ip.ImgArray:
-    """Mask the missing wedge of the image and return the real image."""
-    shape = (img.shape[0], 1, img.shape[1])
+    shape: tuple[int, int],
+) -> NDArray[np.float32]:
+    """Missing wedge mask of the projection along the y axis of a subtomogram."""
     # central slice theorem
-    mask3d = tilt_model.create_mask(Rotation(quat), shape)
-    mask = mask3d[:, 0, :]
+    mask3d = tilt_model.create_mask(Rotation(quat), (shape[0], 1, shape[1]))
+    return mask3d[:, 0, :].astype(np.float32)
+
+
+def mask_missing_wedge(img: ip.ImgArray, mask: NDArray[np.float32]) -> ip.ImgArray:
+    """Mask the missing wedge of the image and return the real image."""
     return ip.asarray(ifft2(fft2(img.value) * mask).real, like=img)
+
+
+def average_without_missing_wedge(
+    imgs: ip.ImgArray, masks: NDArray[np.float32]
+) -> ip.ImgArray:
+    """Average images whose missing wedges are in different directions.
+
+    Each frequency is averaged only over the images in which it is not missing. In the
+    simple average, the frequencies missing in some of the images are weaker, and will
+    be further weakened if the average is masked by the missing wedge.
+    """
+    ft = (fft2(imgs.value, axes=(-2, -1)) * masks).sum(axis=0)
+    ft /= np.maximum(masks.sum(axis=0), 1)
+    return ip.asarray(ifft2(ft).real.astype(np.float32), like=imgs[0])
 
 
 def get_thickness(spl: CylSpline, scale: nm) -> tuple[nm, nm]:

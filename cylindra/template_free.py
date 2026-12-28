@@ -20,6 +20,7 @@ from cylindra.components.landscape import (
     _to_epoch_size,
     _update_mole_pos,
 )
+from cylindra.components.tomogram._tilt_series import AverageNormalizer
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import nm
 from cylindra.widget_utils import FscResult
@@ -267,6 +268,8 @@ class BaseAlignmentState[R: "AlignmentResult"]:
     min_rotation_step: float = 1.0
     max_rotation_step: float = 30.0
     results: list[R] = field(default_factory=list)
+    # restores the amplitude of the averages if the tilt images are weighted
+    normalizer: AverageNormalizer = field(default_factory=AverageNormalizer)
     # alignment models of the last result, for all (None) or each half set
     _model_cache: tuple[R, dict[int | None, TomographyInput]] | None = field(
         default=None, init=False, repr=False
@@ -370,7 +373,9 @@ class AlignmentState(BaseAlignmentState[AlignmentResult]):
         yet, the mask is created from the initial average, and used for both the FSC
         and the first alignment.
         """
-        fsc, avg, half_avgs, mask = _fsc_with_average(loader, self.mask, self.rng)
+        fsc, avg, half_avgs, mask = _fsc_with_average(
+            loader, self.mask, self.rng, self.normalizer
+        )
         cutoff = cutoff_of(
             fsc, _scale_of(loader), min(avg.shape), half_avgs is not None
         )
@@ -392,7 +397,9 @@ class AlignmentState(BaseAlignmentState[AlignmentResult]):
         """
         scale = _scale_of(loader)
         mask = self._prep_mask(self.results[-1].avg.value, scale)
-        fsc, avg, half_avgs, _ = _fsc_with_average(loader, mask, self.rng)
+        fsc, avg, half_avgs, _ = _fsc_with_average(
+            loader, mask, self.rng, self.normalizer
+        )
         params = self._next_params(
             self.results[-1].params, fsc, scale, min(avg.shape), half_avgs is not None
         )
@@ -492,7 +499,9 @@ class BaseAnnealingAlignmentState(BaseAlignmentState[RMAAlignmentResult]):
         `fsc_step` for details. As there is no template yet, the mask is created from
         the initial average, and used for both the FSC and the first alignment.
         """
-        fsc, avg, half_avgs, mask = _fsc_with_average(loader, self.mask, self.rng)
+        fsc, avg, half_avgs, mask = _fsc_with_average(
+            loader, self.mask, self.rng, self.normalizer
+        )
         cutoff = cutoff_of(
             fsc, _scale_of(loader), min(avg.shape), half_avgs is not None
         )
@@ -541,7 +550,9 @@ class BaseAnnealingAlignmentState(BaseAlignmentState[RMAAlignmentResult]):
         """
         scale = _scale_of(loader)
         mask = self._prep_mask(self.results[-1].avg.value, scale)
-        fsc, avg, half_avgs, _ = _fsc_with_average(loader, mask, self.rng)
+        fsc, avg, half_avgs, _ = _fsc_with_average(
+            loader, mask, self.rng, self.normalizer
+        )
         params = self._next_params(
             self.results[-1].params, fsc, scale, min(avg.shape), half_avgs is not None
         )
@@ -1068,6 +1079,7 @@ def _fsc_with_average(
     loader: LoaderBase | tuple[LoaderBase, LoaderBase],
     mask: NDArray[np.float32] | pipe.ImageProvider | pipe.ImageConverter | None,
     rng: np.random.Generator,
+    normalizer: AverageNormalizer | None = None,
 ) -> tuple[
     FscResult,
     ip.ImgArray,
@@ -1081,8 +1093,10 @@ def _fsc_with_average(
     half sets, which are also returned. Otherwise, molecules are randomly split into
     two sets to calculate FSC, and None is returned for the half sets. If `mask` is an
     image converter, the mask is created from the average. The mask array used for FSC
-    is returned as well.
+    is returned as well. The averages are normalized by `normalizer`.
     """
+    if normalizer is None:
+        normalizer = AverageNormalizer()
     if isinstance(loader, tuple):
         halves = np.stack([each.average() for each in loader])
         counts = [each.molecules.count() for each in loader]
@@ -1096,10 +1110,12 @@ def _fsc_with_average(
             mask, seed=rng.integers(0, 2**32)
         )
         fsc = FscResult.from_dataframe(fsc_result, loader.scale)
-        avg = _as_imgarray((img0 + img1) / 2, loader.scale)
+        avg = normalizer((img0 + img1) / 2, loader.scale)
+        avg = _as_imgarray(avg, loader.scale)
         return fsc, avg, None, None if mask is None else _mask
     any_loader = loader[0] if isinstance(loader, tuple) else loader
     scale = any_loader.scale
+    halves = normalizer(halves, scale)
     avg = np.average(halves, axis=0, weights=counts).astype(np.float32)
     # the mask is created before normalization, as `fsc_with_halfmaps` of acryo does
     mask = _resolve_mask(mask, avg, scale)

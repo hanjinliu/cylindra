@@ -214,8 +214,7 @@ class CylSpline(Spline):
         return float(np.mean(y - lattice[:, 1])), float(offset_a)
 
     def restore(self) -> CylSpline:
-        """
-        Restore the original, not-clipped spline.
+        """Restore the original, not-clipped spline.
 
         Returns
         -------

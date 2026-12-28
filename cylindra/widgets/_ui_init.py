@@ -435,7 +435,6 @@ def _infer_polarity_preview(
     depth: float,
     bin_size: int,
     sample_every: float,
-    bfactor_increment: float,
 ):
     import matplotlib.pyplot as plt
 
@@ -444,7 +443,6 @@ def _infer_polarity_preview(
         for i in self._norm_splines(splines):
             result = tomo._calc_clockwise_result(
                 i, binsize=bin_size, depth=depth, sample_every=sample_every,
-                bfactor_increment=bfactor_increment,
             )  # fmt: skip
             plt.figure()
             plt.title(f"Spline {i} Power Spectrum")

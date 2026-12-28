@@ -33,6 +33,7 @@ from magicgui.widgets import Container, FunctionGui
 from cylindra import _shared_doc, template_free
 from cylindra.components.landscape import Landscape
 from cylindra.components.spline import CylSpline
+from cylindra.components.tomogram._tilt_series import AverageNormalizer
 from cylindra.const import ALN_SUFFIX, nm
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.utils import create_random_seeds, roundint
@@ -58,6 +59,7 @@ from cylindra.widgets.sta import (
     METHOD_CHOICES,
     StaParameters,
     _get_alignment,
+    _normalize_average,
     _plot_current_fsc,
     _store_halfmaps,
 )
@@ -302,10 +304,10 @@ class BatchSubtomogramAveraging(MagicTemplate):
             .binning(bin_size, compute=False)
         )
         shape = self._get_shape_in_px(size, loader)
-        img = ip.asarray(
-            loader.replace(output_shape=shape).order_optimize().average(),
-            axes="zyx",
-        ).set_scale(zyx=loader.scale, unit="nm")
+        avg = loader.replace(output_shape=shape).order_optimize().average()
+        img = ip.asarray(_normalize_average(avg, loader), axes="zyx").set_scale(
+            zyx=loader.scale, unit="nm"
+        )
         t0.toc()
         return self._show_rec.with_args(img, f"[AVG]{loader_name}")
 
@@ -340,14 +342,16 @@ class BatchSubtomogramAveraging(MagicTemplate):
             .binning(bin_size, compute=False)
         )
         shape = self._get_shape_in_px(size, loader)
-        img = ip.asarray(
+        avgs = (
             loader.replace(output_shape=shape)
             .order_optimize()
             .groupby(norm_polars_expr(by))
             .average()
-            .value_stack(axis=0),
-            axes="pzyx",
-        ).set_scale(zyx=loader.scale, unit="nm")
+            .value_stack(axis=0)
+        )
+        img = ip.asarray(_normalize_average(avgs, loader), axes="pzyx").set_scale(
+            zyx=loader.scale, unit="nm"
+        )
         t0.toc()
         return self._show_rec.with_args(img, f"[AVG]{loader_name}", store=False)
 
@@ -449,6 +453,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
             mask=mask,
             alignment_model=_get_alignment(method),
             min_rotation_step=min_rotation_step,
+            normalizer=AverageNormalizer.from_loader(loader),
         )
         # loaders of each tomogram, which have their own tilt models
         sub_loaders = list(loader.loaders.iter_loaders())
@@ -649,6 +654,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
             mask=mask,
             alignment_model=_get_alignment(method),
             max_num_iters=max_num_iters,
+            normalizer=AverageNormalizer.from_loader(loader),
         )
         sub_inputs = list(self._group_loader_by_spline(loader_name, loader))
         num_splines = len(sub_inputs)
@@ -810,6 +816,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
             mask=mask,
             alignment_model=_get_alignment(method),
             max_num_iters=max_num_iters,
+            normalizer=AverageNormalizer.from_loader(loader),
         )
         sub_inputs = list(self._group_loader_by_spline(loader_name, loader))
         num_splines = len(sub_inputs)
@@ -994,6 +1001,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
                 mask, seed=seed, n_set=n_pairs, dfreq=dfreq, squeeze=False
             )
         )
+        img_0, img_1 = (_normalize_average(img, loader) for img in (img_0, img_1))
 
         def _as_imgarray(im, axes: str = "zyx") -> ip.ImgArray | None:
             if np.isscalar(im):

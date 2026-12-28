@@ -2,10 +2,17 @@ import impy as ip
 import numpy as np
 import polars as pl
 import pytest
+from acryo.tilt import single_axis
 from matplotlib import pyplot as plt
 from numpy.testing import assert_allclose, assert_array_equal
+from scipy.spatial.transform import Rotation
 
 from cylindra.components import CylSpline, CylTomogram, RadialTemplates
+from cylindra.components.tomogram._misc import (
+    average_without_missing_wedge,
+    create_cross_section_mask,
+    mask_missing_wedge,
+)
 from cylindra.components.visualize import flat_view
 from cylindra.const import PropertyNames as H
 from cylindra.project._base import MissingWedge
@@ -978,3 +985,23 @@ def test_check_handedness():
     tomo.fit()
     tomo.measure_radius(0)
     assert not tomo.check_handedness(0)
+
+
+@pytest.mark.parametrize("degree", [0.0, 45.0, 80.0])
+def test_missing_wedge_is_applied_once_to_average(degree):
+    rng = np.random.default_rng(0)
+    ideal = ip.asarray(rng.normal(size=(39, 41)), axes="zx", dtype=np.float32)
+    # the cylinder is rotated by `degree` from the tilt axis, and around its axis
+    rotators = Rotation.from_rotvec([[np.deg2rad(degree), 0, 0]] * 4)
+    rotators = rotators * Rotation.from_rotvec([[0, a, 0] for a in (0, 0.1, 0.2, 0.3)])
+    model = single_axis((-60, 60))
+    masks = np.stack(
+        [create_cross_section_mask(model, q, ideal.shape) for q in rotators.as_quat()]
+    )
+    images = np.stack([mask_missing_wedge(ideal, mask) for mask in masks], axis="p")
+    average = average_without_missing_wedge(images, masks)
+    for img, mask in zip(images, masks, strict=True):
+        assert_allclose(mask_missing_wedge(average, mask), img, atol=1e-5)
+        # not the same if averaged without considering the missing wedge
+        simple = mask_missing_wedge(images.mean(axis="p"), mask)
+        assert np.abs(simple - img).max() > 1e-2

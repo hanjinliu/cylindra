@@ -123,7 +123,13 @@ You can open a reconstructed tomogram or a tilt series project for analysis.
     5. "Perform patch CTF correction" is checked by default, and the CTF parameters in
        the tilt series file are used to correct the CTF of the tilt images (including
        the coarse tomogram). Uncheck it to ignore them. This is saved in the project.
-    6. Click "Open tilt series" or "Open tilt series with reference" to start analysis.
+    6. If you know how fast the signal decays by the radiation damage, set the
+       "B-factor increment". The tilt images are weighted by the expected decay of the
+       signal in all the analyses (see
+       [Weighting tilt images](lattice_params.md#weighting-tilt-images)). It can also be
+       measured or set later from the `Analysis > B-factor` menu, and is saved in the
+       project.
+    7. Click "Open tilt series" or "Open tilt series with reference" to start analysis.
 
     Tilt series requires preprocessing when any subvolumes are to be cropped. The
     preprocessed tilt series images of each bin size will be cached in memory until next

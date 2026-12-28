@@ -71,6 +71,9 @@ class TiltSeriesSource:
     ctf : bool, default True
         Whether the CTF of the tilt images is corrected using the CTF parameters of the
         tilt series. If false, the CTF parameters of the tilt series are ignored.
+    bfactor_increment : float, default 0.0
+        Increment of the B-factor (nm^2) from the first to the last tilt image, used to
+        weight the tilt images (see `set_bfactor_increment`).
     """
 
     def __init__(
@@ -86,6 +89,7 @@ class TiltSeriesSource:
         chunk_margin: int = 16,
         chunk_cache_size: int = 2**30,
         ctf: bool = True,
+        bfactor_increment: float = 0.0,
     ):
         if not ctf and loader.tilt_series.ctf is not None:
             loader = loader.with_tilt_series(loader.tilt_series.replace(ctf=None))
@@ -96,7 +100,9 @@ class TiltSeriesSource:
         self._binsizes = sorted({int(b) for b in binsizes})
         if any(b < 1 for b in self._binsizes):
             raise ValueError(f"Bin sizes must be positive, got {self._binsizes}.")
-        self._loader = loader
+        self._bfactor_increment = float(bfactor_increment)
+        self._unweighted_loader = loader
+        self._loader = weight_by_bfactor(loader, self._bfactor_increment)
         self._ctf = bool(ctf)
         self._shape = tuple(int(s) for s in shape)
         self._reference = reference
@@ -118,8 +124,6 @@ class TiltSeriesSource:
         self._halves_method: HalvesMethod | None = None
         # loaders of the half tilt series, created from the loader on demand
         self._half_loaders: tuple[BackProjectionLoader, BackProjectionLoader] | None = None  # fmt: skip
-        # the increment of the B-factor and the weighted source (see `bfactor_weighted`)
-        self._weighted: tuple[float, TiltSeriesSource] | None = None
         # whether the tilt series and the reference differ from the files
         self._unsaved_tilt_series = False
         self._unsaved_reference = reference is not None and reference.source is None
@@ -132,7 +136,7 @@ class TiltSeriesSource:
 
     @property
     def loader(self) -> BackProjectionLoader:
-        """The base subtomogram loader."""
+        """The base subtomogram loader, whose tilt images are weighted if needed."""
         return self._loader
 
     @property
@@ -211,10 +215,12 @@ class TiltSeriesSource:
         if not self._ctf and tilt_series.ctf is not None:
             tilt_series = tilt_series.replace(ctf=None)
         with self._lock:
-            self._loader = self._loader.with_tilt_series(tilt_series)
+            loader = self._unweighted_loader.with_tilt_series(tilt_series)
+            self._unweighted_loader = loader
+            # the order of the acquisition is determined by the new tilt angles
+            self._loader = weight_by_bfactor(loader, self._bfactor_increment)
             self._chunks.clear()
             self._half_loaders = None
-            self._release_weighted()
         self._unsaved_tilt_series = True
 
     def set_reference(self, reference: ip.ImgArray) -> None:
@@ -357,7 +363,8 @@ class TiltSeriesSource:
         with self._lock:
             if self._cache_stack is None:
                 stack = ExitStack()
-                stack.enter_context(self._loader.cache_tilt_images())
+                # the preprocessed images are shared with the weighted loader
+                stack.enter_context(self._unweighted_loader.cache_tilt_images())
                 self._cache_stack = stack
 
     def release_cache(self) -> None:
@@ -367,7 +374,6 @@ class TiltSeriesSource:
                 self._cache_stack.close()
                 self._cache_stack = None
             self._chunks.clear()
-            self._release_weighted()
 
     def get_loader(
         self,
@@ -467,57 +473,34 @@ class TiltSeriesSource:
         )
         return HalfMapLoader.sum_and_difference(loader0, loader1)
 
-    def bfactor_weighted(self, bfactor_increment: float) -> TiltSeriesSource:
-        """The same tilt series, with the tilt images weighted by the B-factor.
+    @property
+    def bfactor_increment(self) -> float:
+        """Increment of the B-factor (nm^2) used to weight the tilt images."""
+        return self._bfactor_increment
 
-        The signal at high resolution is weaker in the images taken later, while the
-        noise is not. To reduce the noise of the reconstruction, each preprocessed tilt
-        image is multiplied by the expected decay of its signal,
-        ``exp(-bfactor * freq**2 / 4)``, in Fourier space. The B-factor increases
-        linearly from 0 (the first image) to ``bfactor_increment`` (the last image). The
-        B-factor common to all the images does not change the relative weights.
+    def set_bfactor_increment(self, bfactor_increment: float) -> None:
+        """Weight the tilt images by the expected decay of the signal.
 
-        The weights are applied when the subtomograms and the chunks of the tomogram are
-        reconstructed, so the preprocessed tilt images are shared with this source. The
-        source of the last ``bfactor_increment``, which has its own cache of the
-        chunks, is kept until `release_cache` is called.
+        See `weight_by_bfactor` for the weights. They are applied to the subtomograms
+        and the images reconstructed from the tilt series, including those of the
+        halves, but not to the reference and the methods that directly use the tilt
+        images. The preprocessed tilt images are kept, while the reconstructed chunks
+        are released.
 
         Parameters
         ----------
         bfactor_increment : float
             Difference of the B-factor between the first and the last image in nm^2.
-            The order of the acquisition is determined by `tilt_ranks`.
+            Tilt images are not weighted if 0.
         """
         bfactor_increment = float(bfactor_increment)
-        # also raises an error if negative
-        bfactors = tilt_bfactors(self.tilt_series.tilt_angles, 0.0, bfactor_increment)
-        if bfactor_increment == 0:
-            return self
         with self._lock:
-            if self._weighted is not None:
-                if self._weighted[0] == bfactor_increment:
-                    return self._weighted[1]
-                self._release_weighted()
-            source = TiltSeriesSource(
-                self._loader.with_reconstruction_filters(
-                    _BFactorWeight(tuple(bfactors.tolist()))
-                ),
-                self._shape,
-                binsizes=self._binsizes,
-                name=self._name,
-                chunk_size=self._chunk_size,
-                chunk_margin=self._chunk_margin,
-                chunk_cache_size=self._chunks.max_bytes,
-                ctf=self._ctf,
-            )
-            self._weighted = (bfactor_increment, source)
-        return source
-
-    def _release_weighted(self) -> None:
-        """Release the cache of the weighted source (the lock must be acquired)."""
-        if self._weighted is not None:
-            self._weighted[1].release_cache()
-            self._weighted = None
+            # raises an error if the value is not valid
+            loader = weight_by_bfactor(self._unweighted_loader, bfactor_increment)
+            self._loader = loader
+            self._bfactor_increment = bfactor_increment
+            self._chunks.clear()
+            self._half_loaders = None
 
     @property
     def chunk_size(self) -> int:
@@ -614,6 +597,101 @@ class _BFactorWeight:
         self, freq_y: NDArray[np.float32], freq_x: NDArray[np.float32], index: int
     ) -> NDArray[np.float32]:
         return np.exp(-self.bfactors[index] / 4 * (freq_y**2 + freq_x**2))
+
+    def select_tilts(self, indices: Iterable[int]) -> _BFactorWeight:
+        """The weights of the selected tilt images."""
+        return _BFactorWeight(tuple(self.bfactors[int(i)] for i in indices))
+
+    def mean_square(self, freq2: NDArray[np.floating]) -> NDArray[np.floating]:
+        """Mean of the squared weights of all the tilts at the squared frequencies."""
+        out = np.zeros_like(freq2)
+        for bfactor in self.bfactors:
+            out += np.exp(-bfactor / 2 * freq2)
+        return out / len(self.bfactors)
+
+
+def weight_by_bfactor(
+    loader: BackProjectionLoader, bfactor_increment: float
+) -> BackProjectionLoader:
+    """Weight the tilt images by the expected decay of the signal.
+
+    The signal at high resolution is weaker in the images taken later, while the noise
+    is not. To reduce the noise of the reconstruction, each preprocessed tilt image is
+    multiplied by the expected decay of its signal, ``exp(-bfactor * freq**2 / 4)``, in
+    Fourier space. The B-factor increases linearly from 0 (the first image) to
+    ``bfactor_increment`` (the last image), in the order of the acquisition determined
+    by `tilt_ranks`. The B-factor common to all the images does not change the relative
+    weights.
+
+    The weights are applied when the subtomograms are reconstructed, so the preprocessed
+    tilt images are shared with the input loader.
+    """
+    # also raises an error if negative
+    bfactors = tilt_bfactors(loader.tilt_series.tilt_angles, 0.0, bfactor_increment)
+    if bfactor_increment == 0:
+        return loader
+    return loader.with_reconstruction_filters(_BFactorWeight(tuple(bfactors.tolist())))
+
+
+@dataclass(frozen=True)
+class AverageNormalizer:
+    """Restores the amplitude of the averages of weighted subtomograms.
+
+    High frequencies of the averages are weaker if the tilt images are weighted by the
+    B-factor (see `weight_by_bfactor`). The averages are divided by the root mean square
+    of the weights at each frequency, so that the noise level is the same as that of the
+    average of the subtomograms without the weights. As the filter is isotropic, it does
+    not change the signal-to-noise ratio at each frequency.
+
+    Parameters
+    ----------
+    weights : list of (_BFactorWeight or None, int)
+        Weights of the tilt images and the number of the molecules of each tomogram.
+    """
+
+    weights: tuple[tuple[_BFactorWeight | None, int], ...] = ()
+
+    @classmethod
+    def from_loader(cls, loader: LoaderBase) -> AverageNormalizer:
+        """Create the normalizer of the average of all the molecules of a loader.
+
+        This must be called before extracting the subtomograms, as the extracted
+        subtomograms do not know how they were reconstructed.
+        """
+        from acryo import BatchLoader
+
+        if isinstance(loader, BatchLoader):
+            loaders = list(loader.loaders)
+        else:
+            loaders = [loader]
+        return cls(tuple((_weight_of(ldr), ldr.molecules.count()) for ldr in loaders))
+
+    def __call__(self, img: NDArray[np.float32], scale: nm) -> NDArray[np.float32]:
+        """Normalize the average, or the stack of averages, of the given pixel size."""
+        total = sum(count for _, count in self.weights)
+        if total == 0 or all(weight is None for weight, _ in self.weights):
+            return img
+        img = np.asarray(img)
+        shape = img.shape[-3:]
+        freqs = [np.fft.fftfreq(s, d=scale) for s in shape[:2]]
+        freqs.append(np.fft.rfftfreq(shape[2], d=scale))
+        grids = np.meshgrid(*freqs, indexing="ij", sparse=True)
+        freq2 = sum(grid**2 for grid in grids).astype(np.float32)
+        mean_square = np.zeros_like(freq2)
+        for weight, count in self.weights:
+            mean_square += (
+                1.0 if weight is None else weight.mean_square(freq2)
+            ) * (count / total)  # fmt: skip
+        ft = np.fft.rfftn(img, axes=(-3, -2, -1)) / np.sqrt(mean_square)
+        return np.fft.irfftn(ft, s=shape, axes=(-3, -2, -1)).astype(np.float32)
+
+
+def _weight_of(loader: LoaderBase) -> _BFactorWeight | None:
+    """The weights of the tilt images in the loader, if any."""
+    for filt in getattr(loader, "reconstruction_filters", ()):
+        if isinstance(filt, _BFactorWeight):
+            return filt
+    return None
 
 
 def check_halves_method(method: HalvesMethod | None) -> None:

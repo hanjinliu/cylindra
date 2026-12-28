@@ -162,6 +162,40 @@ class Tomogram:
         if self._tilt_series is None:
             raise ValueError("The tomogram is not opened from a tilt series.")
         self._tilt_series.set_tilt_series(tilt_series)
+        return self._clear_multiscaled()
+
+    def set_bfactor_increment(self, bfactor_increment: float) -> list[int]:
+        """Weight the tilt images by the expected decay of the signal.
+
+        The weights are used in all the methods that use the images or the subtomograms
+        reconstructed from the tilt series. The multi-scale images are removed as in
+        `update_tilt_series`.
+
+        Parameters
+        ----------
+        bfactor_increment : float
+            Increment of the B-factor (nm^2) from the first to the last tilt image. Tilt
+            images are not weighted if 0.
+
+        Returns
+        -------
+        list of int
+            Bin sizes of the removed multi-scale images.
+        """
+        if self._tilt_series is None:
+            if bfactor_increment == 0:
+                return []
+            raise ValueError(
+                "Tilt images can be weighted by the B-factor only if the tomogram is "
+                "opened from a tilt series."
+            )
+        if self._tilt_series.bfactor_increment == bfactor_increment:
+            return []
+        self._tilt_series.set_bfactor_increment(bfactor_increment)
+        return self._clear_multiscaled()
+
+    def _clear_multiscaled(self) -> list[int]:
+        """Remove the multi-scale images and return their bin sizes."""
         removed = [b for b, _ in self._multiscaled]
         self._multiscaled.clear()
         return removed
@@ -414,6 +448,7 @@ class Tomogram:
         shape: tuple[int, int, int] | None = None,
         tomogram_center: tuple[nm, nm, nm] | None = None,
         ctf: bool = True,
+        bfactor_increment: float = 0.0,
     ) -> Self:
         """Construct a Tomogram object from a tilt series and its coarse tomogram.
 
@@ -463,6 +498,9 @@ class Tomogram:
         ctf : bool, default True
             Whether to perform CTF correction. If false, the CTF parameters of the tilt
             series (file or object) are ignored.
+        bfactor_increment : float, default 0.0
+            Increment of the B-factor (nm^2) from the first to the last tilt image, used
+            to weight the tilt images (see `set_bfactor_increment`).
 
         Returns
         -------
@@ -516,6 +554,7 @@ class Tomogram:
             binsizes=binsize,
             name=ts_path.stem if ts_path is not None else img_ref.name,
             ctf=ctf,
+            bfactor_increment=bfactor_increment,
         )
 
         self = cls()
