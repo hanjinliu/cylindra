@@ -1237,14 +1237,23 @@ def _assert_fitted(spl: Spline):
         raise ValueError("Spline is not fitted yet.")
 
 
-def _rot_with_vector[T: np.generic](
-    maps: NDArray[T], ax_coords: NDArray[T], vectors: NDArray[T]
-) -> NDArray[T]:
-    rot = axes_to_rotator(None, vectors)
-    mat = rot.as_matrix()
-    out = np.einsum("nij,vhj->vnhi", mat, maps)
-    out += ax_coords[np.newaxis, :, np.newaxis]
-    return out
+def _rot_with_vector(
+    maps: NDArray[np.float32],
+    ax_coords: NDArray[np.floating],
+    vectors: NDArray[np.floating],
+) -> NDArray[np.float32]:
+    """Rotate the (V, H, 3) coordinates at each of the N points on the axis.
+
+    The output is in the (V, N, H, 3) shape. It can be very large for a long spline, so
+    everything is calculated in float32.
+    """
+    nv, nh, _ = maps.shape
+    # `Rotation.as_matrix` always returns float64
+    mat = axes_to_rotator(None, vectors).as_matrix().astype(np.float32)
+    # much faster than `np.einsum("nij,vhj->vnhi", mat, maps)`
+    out = maps.reshape(1, -1, 3).astype(np.float32, copy=False) @ mat.swapaxes(1, 2)
+    out += ax_coords[:, np.newaxis]
+    return out.reshape(-1, nv, nh, 3).swapaxes(0, 1)
 
 
 @lru_cache(maxsize=12)

@@ -70,11 +70,13 @@ def correct_mirror_image(
     wave: NDArray[np.complex64] = np.exp(2j * np.pi * npf * np.arange(na) / na).astype(
         np.complex64
     )
+    # otherwise, the whole polar image will be calculated in complex128
+    contamination = np.asarray(contamination, dtype=np.complex64)
     arr = arr - arr.mean(axis=(1, 2), keepdims=True)
     c = arr @ wave.conj() / na
     c_new = (c - contamination * c.conj()) / (1 - np.abs(contamination) ** 2)
     diff = 2 * np.real((c_new - c)[..., np.newaxis] * wave)
-    return polar + diff.astype(np.float32)
+    return polar + diff.astype(np.float32, copy=False)
 
 
 def contamination_for_vector(
@@ -460,11 +462,13 @@ class _ProtofilamentProjections:
         x = (np.arange(self.size) - self.size // 2) * self.scale
         origins = np.einsum("j,tjk->tk", offset, self.rotations[:, :, 1:])
         dist_yx = (x - origins[..., np.newaxis]) * self.directions[..., np.newaxis]
-        dist = dist_yx[:, 0, :, np.newaxis] + dist_yx[:, 1, np.newaxis]  # (T, Y, X)
         ntilts, nsamples = self.profiles.shape
-        coords = np.empty((2, *dist.shape), dtype=np.float32)
+        # (T, 2, Y or X) in the unit of the samples
+        pos_yx = (dist_yx / self.step).astype(np.float32)
+        coords = np.empty((2, ntilts, self.size, self.size), dtype=np.float32)
         coords[0] = np.arange(ntilts)[:, np.newaxis, np.newaxis]
-        coords[1] = dist / self.step + nsamples // 2
+        np.add(pos_yx[:, 0, :, np.newaxis], pos_yx[:, 1, np.newaxis], out=coords[1])
+        coords[1] += nsamples // 2
         # a single call is much faster than `np.interp` for each image in threads
         return ndi.map_coordinates(self.profiles, coords, order=1)
 

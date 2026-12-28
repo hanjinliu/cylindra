@@ -146,6 +146,7 @@ class Mode(SimpleNamespace):
     mirror = "mirror"
     constant = "constant"
     nearest = "nearest"
+    grid_constant = "grid-constant"
 
 
 class MoleculesHeader(SimpleNamespace):

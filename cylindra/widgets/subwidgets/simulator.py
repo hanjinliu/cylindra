@@ -1428,7 +1428,11 @@ def _add_noise(
     """Add Gaussian noise of standard deviation `sd` to the tilt series."""
     if sd < 1e-6:
         return ts
-    return ts + rng.normal(scale=sd, size=ts.shape, axes=ts.axes)
+    # `rng.normal` generates the noise of the whole tilt series in float64
+    out = rng.standard_normal(size=ts.shape, dtype=np.float32, axes=ts.axes)
+    out *= sd
+    out += ts
+    return ip.asarray(out, like=ts)
 
 
 @thread_worker.callback
