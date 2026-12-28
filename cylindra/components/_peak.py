@@ -45,7 +45,10 @@ class PeakDetector:
         # DFT along y does not depend on the rotation.
         exp_y = _dft_kernel(ky, ny)
         img_t = np.ascontiguousarray(img.transpose(0, 2, 1))  # (r, a, y)
-        ft_y = (img_t @ exp_y.real + 1j * (img_t @ exp_y.imag)).transpose(0, 2, 1)
+        ft_y = np.empty((nr, na, ky.size), dtype=np.complex64)
+        ft_y.real = img_t @ exp_y.real
+        ft_y.imag = img_t @ exp_y.imag
+        ft_y = ft_y.transpose(0, 2, 1)
         if radial_weight is not None:
             weight = np.asarray(radial_weight, dtype=np.complex64)
             if weight.shape != (nr,):
@@ -70,9 +73,18 @@ class PeakDetector:
         ft_all = np.sum(blocks, axis=0)
         ft_moved = np.zeros_like(ft_all)
         power = np.zeros(ft_all.shape, dtype=np.float32)
+        # This array is large. Reallocating it in the loop is slow, especially when this
+        # method is called in many threads.
+        ft = np.empty_like(ft_all)
+        real, imag = ft.real, ft.imag  # views
         for block in blocks:
-            ft = ft_all + wrap * ft_moved
-            power += ft.real**2 + ft.imag**2
+            np.multiply(wrap, ft_moved, out=ft)
+            ft += ft_all
+            # calculate the power in place
+            np.square(real, out=real)
+            np.square(imag, out=imag)
+            real += imag
+            power += real
             ft_moved += block
         out = ip.asarray(power.sum(axis=0) / self._nsamples, axes="ya")
         return out.set_scale(y=self._img.scale.y, a=self._img.scale.a)

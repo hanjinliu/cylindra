@@ -179,12 +179,13 @@ def project_molecules(
                 yx + center[1:],
                 shape[1:],
                 transfer=transfer,
+                out=image,
             )
-            for tilt, yx, transfer in zip(
-                tilts, coords[:, :, 1:], transfers, strict=True
+            for tilt, yx, transfer, image in zip(
+                tilts, coords[:, :, 1:], transfers, out, strict=True
             )
         ]
-        out += np.stack(compute(*tasks))
+        compute(*tasks)
     return out
 
 
@@ -339,15 +340,18 @@ def _project_one_tilt(
     yx: NDArray[np.floating],
     shape: tuple[int, int],
     transfer: Callable[[NDArray[np.intp]], NDArray[np.floating]] | None = None,
+    out: NDArray[np.float32] | None = None,
 ) -> NDArray[np.float32]:
     """Sum of the projections of molecules at `yx` (pixel) in a tilt image.
 
     `transfer` returns the filters of the projections (see `TemplateProjector.project`)
-    of the molecules of the given indices.
+    of the molecules of the given indices. If `out` is given, the projections are added
+    to it in place.
     """
     n = projector.size
     ny, nx = shape
-    out = np.zeros((ny, nx), dtype=np.float32)
+    if out is None:
+        out = np.zeros((ny, nx), dtype=np.float32)
     nearest = np.rint(yx).astype(np.int64)
     starts = nearest - n // 2
     visible = np.flatnonzero(np.all((starts < (ny, nx)) & (starts > -n), axis=1))

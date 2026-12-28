@@ -216,17 +216,26 @@ def _collect_images_for_layer_line(
     imgs: Iterable[NDArray[np.float32]],
     upsample: int = 10,
 ) -> tuple[NDArray[np.float64], int]:
-    total: NDArray[np.float64] | None = None
+    """Upsampled power spectrum along y, summed over all the images and positions.
+
+    The sum of the power spectra is the Fourier transform of the sum of the
+    autocorrelations. This is much more efficient than the FFT of the images padded
+    with zeros by `upsample` times.
+    """
+    cov: NDArray[np.float64] | None = None
     ny = 0
     for img in imgs:
         img = np.asarray(img, dtype=np.float32)
         ny = img.shape[1]
-        img = img - img.mean(axis=1, keepdims=True)
-        ft = np.fft.rfft(img, n=ny * upsample, axis=1)
-        pw = (ft.real**2 + ft.imag**2).sum(axis=(0, 2), dtype=np.float64)
-        total = pw if total is None else total + pw
-    if total is None:
+        cols = img.transpose(1, 0, 2).reshape(ny, -1)
+        cols = cols - cols.mean(axis=0)
+        cov_img = (cols @ cols.T).astype(np.float64)
+        cov = cov_img if cov is None else cov + cov_img
+    if cov is None:
         raise ValueError("No image is given.")
+    autocorr = np.array([np.trace(cov, offset=i) for i in range(ny)])
+    # the autocorrelation is symmetric
+    total = 2 * np.fft.rfft(autocorr, n=ny * upsample).real - autocorr[0]
     return total, ny
 
 

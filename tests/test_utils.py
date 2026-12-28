@@ -306,6 +306,20 @@ def test_cluster_molecules():
     assert_array_equal(out, [0, 0, 0, 0, 0, 0, 1, 1, 1])
 
 
+def test_power_spectrum_for_layer_line():
+    from cylindra.utils._misc import _collect_images_for_layer_line
+
+    rng = np.random.default_rng(0)
+    for ny in [20, 21]:
+        imgs = rng.normal(loc=10.0, size=(3, 8, ny, 9)).astype(np.float32)
+        total, size = _collect_images_for_layer_line(imgs, upsample=5)
+        assert size == ny
+        imgs = imgs - imgs.mean(axis=2, keepdims=True)
+        ft = np.fft.rfft(imgs, n=ny * 5, axis=2)
+        expected = np.sum(np.abs(ft) ** 2, axis=(0, 1, 3))
+        assert_allclose(total, expected, atol=expected.max() * 1e-5)
+
+
 def test_layer_line_power():
     # periodic line at (z, x) = (5, 15) and non-periodic line at (15, 5). The layer
     # line (64 / 4.1 = 15.6) is between the FFT bins.

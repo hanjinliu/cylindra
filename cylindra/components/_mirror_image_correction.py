@@ -40,7 +40,7 @@ _SIGMA_RATIO = 0.3
 
 def correct_mirror_image(
     polar: NDArray[np.float32],
-    npf: int,
+    npf: int | NDArray[np.integer],
     contamination: complex | NDArray[np.complexfloating],
 ) -> NDArray[np.float32]:
     """Correct mirror image contamination in polar data.
@@ -59,23 +59,28 @@ def correct_mirror_image(
     ----------
     polar : (R, Y, A) array
         Polar image. Its metadata is kept if it is an `ip.ImgArray`.
-    npf : int
-        Number of protofilaments. Only this angular frequency is corrected.
-    contamination : complex or (Y,) array of complex
-        The contamination eps, which can be different for each y. See
+    npf : int or (M,) array of int
+        Number of protofilaments. Only this angular frequency is corrected. If an array
+        is given, all of them are corrected at once. They must be unique and below the
+        Nyquist frequency, so that the corrections are independent of each other.
+    contamination : complex or array of complex
+        The contamination eps, which can be different for each y. The shape is () or
+        (Y,) if `npf` is an integer, and (M,) or (Y, M) if `npf` is an array. See
         `contamination_for_vector`.
     """
     arr = np.asarray(polar)
     na = arr.shape[2]
-    wave: NDArray[np.complex64] = np.exp(2j * np.pi * npf * np.arange(na) / na).astype(
-        np.complex64
-    )
-    # otherwise, the whole polar image will be calculated in complex128
-    contamination = np.asarray(contamination, dtype=np.complex64)
+    eps = np.asarray(contamination, dtype=np.complex64)
+    if np.ndim(npf) == 0:
+        eps = eps[..., np.newaxis]
+    phase = 2 * np.pi * np.arange(na)[:, np.newaxis] * np.atleast_1d(npf) / na
+    cos, sin = np.cos(phase).astype(np.float32), np.sin(phase).astype(np.float32)
     arr = arr - arr.mean(axis=(1, 2), keepdims=True)
-    c = arr @ wave.conj() / na
-    c_new = (c - contamination * c.conj()) / (1 - np.abs(contamination) ** 2)
-    diff = 2 * np.real((c_new - c)[..., np.newaxis] * wave)
+    c = (arr @ cos - 1j * (arr @ sin)) / na  # (R, Y, M)
+    dc = (c - eps * c.conj()) / (1 - np.abs(eps) ** 2) - c
+    # real part of 2 * dc * exp(i * phase)
+    diff = dc.real @ (2 * cos.T)
+    diff -= dc.imag @ (2 * sin.T)
     return polar + diff.astype(np.float32, copy=False)
 
 
@@ -342,10 +347,8 @@ class MirrorImageCorrector:
         eps = eps / np.maximum(np.abs(eps) / _MAX_CONTAMINATION, 1.0)
         _, ny, na = polar.shape
         segments = np.arange(ny) * eps.shape[0] // ny
-        for npf, eps_npf in zip(self.npfs, eps.T, strict=True):
-            if 2 * npf < na:  # below the Nyquist frequency
-                polar = correct_mirror_image(polar, npf, eps_npf[segments])
-        return polar
+        ok = 2 * self.npfs < na  # below the Nyquist frequency
+        return correct_mirror_image(polar, self.npfs[ok], eps[segments][:, ok])
 
     def contaminations(self) -> NDArray[np.complex128]:
         """Contamination of the mirror image in each segment, in the (N, M) shape."""
