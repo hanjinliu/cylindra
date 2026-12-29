@@ -12,7 +12,7 @@
 
 This function uses the `.edf` files in an IMOD project to open a tomogram. Tilt angles
 are automatically detected based on the files inside the project directory.
-For the meaning of each parameter, see the [`open_image` function](../open_image.md#open-an-image).
+For the meaning of each parameter, see the [`open_image` function](../open_image.md#open-your-data).
 
 ### Open Multiple Tomograms from IMOD Projects
 

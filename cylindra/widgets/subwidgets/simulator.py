@@ -991,7 +991,7 @@ class Simulator(ChildWidget):
         by: Annotated[float, {"min": -100, "max": 100}] = 0.0,
         yrange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
         arange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
-        allev: bool = False,
+        allev: Annotated[bool, {"label": "Smoothen local shifts"}] = False,
     ):
         """Apply local expansion to molecules.
 
@@ -1023,7 +1023,7 @@ class Simulator(ChildWidget):
         by: Annotated[float, {"min": -100, "max": 100}] = 0.0,
         yrange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
         arange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
-        allev: bool = False,
+        allev: Annotated[bool, {"label": "Smoothen local shifts"}] = False,
     ):
         """Apply local twist to molecules.
 
@@ -1055,7 +1055,7 @@ class Simulator(ChildWidget):
         by: Annotated[float, {"min": -100, "max": 100}] = 0.0,
         yrange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
         arange: Annotated[tuple[int, int], {"widget_type": RangeSlider}] = (0, 1),
-        allev: bool = False,
+        allev: Annotated[bool, {"label": "Smoothen local shifts"}] = False,
     ):
         """Apply local dilation to molecules.
 

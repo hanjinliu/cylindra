@@ -95,8 +95,9 @@ class Runner(ChildWidget):
         Iteration number of spline refinement.
     monomer_diameter_prior : nm, optional
         Prior for the monomer diameter. If given, it will be used to compute the
-        expected PF number and apply a Gaussian prior to the power spectrum of local-CFT
-        and global-CFT. 5.35 nm is useful for typical microtubules.
+        expected PF number and apply a Gaussian prior to the power spectrum of spline
+        refinement, local-CFT and global-CFT. 5.35 nm is useful for typical
+        microtubules.
     local_props : bool
         Check if calculate local properties.
     global_props : bool
@@ -218,6 +219,7 @@ class Runner(ChildWidget):
                 splines=splines,
                 max_interval=max(interval, 30),
                 bin_size=bin_size,
+                monomer_diameter_prior=monomer_diameter_prior,
             )
             yield
         yield from main.measure_radius.arun(splines=splines, bin_size=bin_size)

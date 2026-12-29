@@ -42,7 +42,7 @@ variables are pushed to the console global namespace:
 - `plt`: `matplotlib.pyplot` module.
 - `Path`: `pathlib.Path` class.
 
-### Open an Image
+### Open Your Data
 
 You can open a reconstructed tomogram or a tilt series project for analysis.
 
@@ -204,7 +204,7 @@ scaled images, and the reference image) using this method.
     image processing methods such as cross-correlation calculation and coordinate
     transformation.
 
-Note that [`open_image`](#open-an-image) can also run this method by specifying the
+Note that [`open_image`](#open-your-data) can also run this method by specifying the
 `invert` argument.
 
 ### Use a Custom Reference Image
@@ -244,7 +244,7 @@ Currently, following filters are implemented:
 - `method="DoG"`: Difference of Gaussian (DoG) filter
 - `method="LoG"`: Laplacian of Gaussian (LoG) filter
 
-Note that [`open_image`](#open-an-image) can also run this method by specifying the
+Note that [`open_image`](#open-your-data) can also run this method by specifying the
 `filter` argument.
 
 #### Deconvolve the Reference Image

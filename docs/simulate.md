@@ -122,7 +122,10 @@ automatically be rescaled to the pixel scale of the tomogram.
 
 There are several methods to simulate images from molecules.
 
-!!! warning "Change in v1.4.0"
+??? warning "Changes in v1.4.0"
+
+    v1.4.0 introduced several breaking changes.
+
     1. Projection and back-projection are now performed in Fourier space. Results may
        differ from previous versions that performed projection in real space.
     2. The noise-to-signal ratio `nsr` was replaced by `noise_sd_relative`, which is

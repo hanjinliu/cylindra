@@ -120,6 +120,10 @@ spline axis is calculated.
     4. "correlation allowed" is the top correlation coefficients allowed to make the
        average. Setting to <1 will exclude the badly aligned sub-volumes.
     5. Available bin sizes are listed up in the "bin size" combo box.
+    6. "monomer diameter prior (nm)" is the prior for the monomer diameter. If given,
+       the expected number of protofilaments is calculated from the radius and used as a
+       prior in the global-CFT analysis. It is not used for the splines that already have
+       the global properties.
 
 ## Fit Manually
 
@@ -136,17 +140,17 @@ structure. You can move along the spline by changing the "Position" box (++up++,
 ++down++), or go to other splines by changing the "Spline No." box (++left++,
 ++right++).
 
-### Fit filaments perpendicular to the tilt axis
+??? tip "Fit filaments perpendicular to the tilt axis"
 
-:sparkles: *New in 1.4.0*
+    :sparkles: *New in 1.4.0*
 
-If the filament is nearly perpendicular to the tilt axis, the projection is elongated
-along the z axis. In this case, switch on "Layer-line projection" to show the power of
-the axial layer line, where the cylinder appears as a ring. Example below shows
-layer-line projection extracts more information of the microtubule cross section,
-especially the resolution along the z axis.
+    If the filament is nearly perpendicular to the tilt axis, the projection is elongated
+    along the z axis. In this case, switch on "Layer-line projection" to show the power of
+    the axial layer line, where the cylinder appears as a ring. Example below shows
+    layer-line projection extracts more information of the microtubule cross section,
+    especially the resolution along the z axis.
 
-![layer_line_projection](images/layer-line-projection.png){ loading=lazy, width=400px }
+    ![layer_line_projection](images/layer-line-projection.png){ loading=lazy, width=400px }
 
 ## The Spline Object
 
