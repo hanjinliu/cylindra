@@ -1353,6 +1353,98 @@ def test_simulate_tomogram(ui: CylindraMainWidget, tmpdir):
 
 
 @pytest_group("simulate", maxfail=1)
+@pytest.mark.parametrize(
+    "as_tilt_series, correct",
+    [(False, "phaseflip"), (True, "none"), (True, "phaseflip")],
+)
+def test_simulate_and_open(
+    ui: CylindraMainWidget, as_tilt_series: bool, correct: str, tmpdir
+):
+    from acryo import TomogramSimulator, pipe
+    from skimage.registration import phase_cross_correlation
+
+    scale = 0.5
+    template = TEST_DIR / "beta-tubulin.mrc"
+    ui.simulator.create_image_with_straight_line(25, (40, 42, 41.5), scale=scale)
+    ui.simulator.generate_molecules(0, 4.06, -0.05, 3, 13, 11.8, (0.0, 0.0))
+    shape = tuple(ui.tomogram.shape)
+    layer = ui.mole_layers.last()
+    mole = layer.molecules
+    # layers of the same spline, and without spline
+    layer1 = ui.add_molecules(mole.subset([0]), name="same", source=ui.splines[0])
+    layer2 = ui.add_molecules(mole.subset([0]), name="no-spline")
+    ui.simulator.simulate_tomogram_and_open(
+        components=[(each.name, template) for each in (layer, layer1, layer2)],
+        noise_sd_relative=0,
+        n_tilt=21,
+        ctf={
+            "kv": 300,
+            "spherical_aberration": 2.7,
+            "defocus": -3.0,
+            "correct": correct,
+        },
+        bfactor_increment=20.0,
+        as_tilt_series=as_tilt_series,
+        seed=0,
+    )
+    tomo = ui.tomogram
+    source = tomo.tilt_series
+    assert tuple(tomo.shape) == shape
+    assert tomo.scale == pytest.approx(scale)
+    assert (source is not None) == as_tilt_series
+    # shown in the same way as `open_image` or `open_tilt_series`
+    assert ui._reserved_layers.ref_inverted == as_tilt_series
+    if as_tilt_series:
+        assert source.bfactor_increment == 20.0
+        assert (source.tilt_series.ctf is None) == (correct == "phaseflip")
+        assert source.reference_binsize == 3
+        assert source.reference.shape == (27, 28, 27)
+        assert ui._reserved_layers.image.data.shape == source.reference.shape
+    assert len(ui.splines) == 1
+    assert len(ui.mole_layers) == 3
+    assert layer.source_spline is ui.splines[0]
+    assert layer1.source_spline is ui.splines[0]
+    assert layer2.source_spline is None
+
+    # the density is bright and at the true molecules
+    def _truth(scale, shape):
+        simulator = TomogramSimulator(order=1, scale=scale)
+        for each in (mole, layer1.molecules, layer2.molecules):
+            simulator.add_molecules(each, pipe.from_file(template))
+        return simulator.simulate(shape)
+
+    truth = _truth(scale, shape)
+    sl = (slice(6, 74), slice(6, 78), slice(6, 76))
+    img = np.asarray(tomo.image[sl].compute())
+    assert np.corrcoef(truth[sl].ravel(), img.ravel())[0, 1] > 0.5
+    shift, *_ = phase_cross_correlation(truth[sl], img, upsample_factor=20)
+    assert_allclose(shift, 0.0, atol=0.15)
+    if as_tilt_series:
+        # the coarse tomogram is only for visualization
+        ref = np.asarray(source.reference)
+        shift, *_ = phase_cross_correlation(
+            _truth(scale * 3, ref.shape), ref, upsample_factor=20
+        )
+        assert np.abs(shift).max() < 1.0
+
+    # the macro to generate the molecules is not lost
+    ui.save_project(Path(tmpdir) / "project")
+    script = (Path(tmpdir) / "project" / "script.py").read_text()
+    assert "generate_molecules" in script
+    assert "simulate_tomogram_and_open" in script
+
+    # the files are in the cache directory, and deleted when another image is opened
+    path = tomo.source
+    assert path.parent == Path(_config.get_config().tomogram_cache_dir).resolve()
+    assert path.suffix == (".json" if as_tilt_series else ".mrc")
+    assert path.with_suffix(".mrc").exists()
+    del tomo, source
+    ui.simulator.create_empty_image(size=(10, 10, 10), scale=1)
+    assert len(list(path.parent.glob(f"{path.stem}.*"))) == 0
+    ui.simulator.close()
+
+
+@pytest_group("simulate", maxfail=1)
 def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     """The simulated tomogram is in the frame of the simulation, for even sizes."""
     from acryo import TomogramSimulator, pipe
@@ -1639,6 +1731,15 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     expected = np.asarray(ip.imread(tmpdir / "tomogram" / "image-0.mrc"))
     img = np.asarray(ui.tomogram.image)
     assert_allclose(img, -expected, atol=np.abs(expected).max() * 0.005)
+    # opened from the cache directory
+    cached = ui.tomogram.source
+    assert cached.parent == Path(_config.get_config().tomogram_cache_dir).resolve()
+    ui.simulator.simulate_tomogram_from_tilt_series(
+        path_light, noise_sd_relative=0, height=40.0, invert=True
+    )
+    assert not cached.exists()
+    assert ui.tomogram.source.exists()
+    assert_allclose(np.asarray(ui.tomogram.image), -img, atol=1e-6)
     for removed in [{"tilt_range": (-60.0, 60.0)}, {"ctf": None}]:
         with pytest.raises(TypeError, match="cannot be given anymore"):
             ui.simulator.simulate_tomogram_from_tilt_series(path_dark, **removed)

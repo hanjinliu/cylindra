@@ -50,7 +50,7 @@ def filter_image_fmt(method: ImageFilter):
 def _tilt_cache_needed(self: SubtomogramAveraging):
     main = self._get_main()
     if ts := main.tomogram.tilt_series:
-        return ts.is_cache_enabled
+        return not ts.is_cache_enabled
     return False
 
 

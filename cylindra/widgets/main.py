@@ -2528,7 +2528,7 @@ class CylindraMainWidget(MagicTemplate):
         radius: Annotated[Literal["local", "global"], {"widget_type": ToggleButtons}] = "global",
         update_glob: Annotated[bool, {"text": "Also update the global properties"}] = False,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
-        radial_templates: Annotated[Literal[None, "global"], {"label": "Use the global CFT as a radial matched filter"}] = None,
+        radial_templates: Annotated[Literal[None, "global"], {"label": "Radial matched filter"}] = None,
         correct_mirror_image: _CorrectMirrorImage = False,
     ):  # fmt: skip
         """Determine local lattice parameters by local cylindric Fourier transformation.
@@ -4583,12 +4583,13 @@ class CylindraMainWidget(MagicTemplate):
 
         self._current_binsize = bin_size
         self._update_reference_image(imgb)
-        if old_tomo.metadata.get("cache_image", False):
-            # delete old cache, because it will not be used anymore.
-            _config.uncache_tomogram(old_tomo.source)
         if old_tomo is not tomo and (old_ts := old_tomo.tilt_series) is not None:
             # release the preprocessed tilt images of the old tilt series
             old_ts.release_cache()
+        old_source = old_tomo.metadata.get("source", None)
+        if old_source is not None and old_source != tomo.metadata.get("source", None):
+            # delete old cache, because it will not be used anymore.
+            _config.uncache_tomogram(old_source)
 
         # update viewer dimensions
         viewer.dims.axis_labels = ("z", "y", "x")

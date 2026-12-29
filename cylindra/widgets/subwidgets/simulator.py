@@ -31,6 +31,7 @@ from magicgui.widgets import FunctionGui, Label, RangeSlider
 from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
+from cylindra import _config
 from cylindra._napari import MoleculesLayer
 from cylindra._noise_estimation import (
     RingStatistics,
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
     from napari.layers import Layer
 
     from cylindra.components.tomogram._tilt_series import TiltSeriesSource
+    from cylindra.widgets import CylindraMainWidget
 
 _TiltRange = Annotated[
     tuple[float, float],
@@ -120,7 +122,6 @@ _Point3D = Annotated[
 PROJECT_NAME = "simulation-project.tar"
 SIMULATION_INFO_NAME = "simulation-info.json"
 SIMULATION_MODEL_KEY = "simulation-model"
-SIMULATED_IMAGE_NAME = "Simulated tomogram"
 _Logger = getLogger("cylindra")
 _ICON_PATH = Path(__file__).parent.parent / "icons"
 
@@ -647,7 +648,8 @@ class Simulator(ChildWidget):
         (`correct="none"`), it is corrected by phase flipping after adding the noise, in
         the same way as `open_tilt_series`. The B-factor is already applied to the tilt
         series. The tomogram is reconstructed by direct Fourier inversion, in the same
-        frame as the tomogram of the simulation.
+        frame as the tomogram of the simulation. It is saved in the cache directory and
+        opened by `open_image`, and will be deleted when another image is opened.
 
         Parameters
         ----------
@@ -699,13 +701,13 @@ class Simulator(ChildWidget):
                 rec.mean("z"), _noise_title(noise_sd_relative)
             ).with_desc("(2/3) Reading tomogram")
         )
-        rec.name = SIMULATED_IMAGE_NAME
         tilt_range = (float(degrees.min()), float(degrees.max()))
-        tomo = CylTomogram.from_image(
-            rec, scale=scale, tilt=tilt_range, binsize=bin_size
+        cache_path = _new_cache_path()
+        rec.imsave(cache_path)
+        del rec
+        yield from _open_cached_image(
+            main, cache_path, scale, tilt_range, bin_size, invert=invert
         )
-        main._init_macro_state()
-        return main._send_tomogram_to_viewer.with_args(tomo, invert=invert)
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress(desc="Simulating tomogram...")
@@ -724,12 +726,15 @@ class Simulator(ChildWidget):
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         bfactor: _BFactor = 5.0,
         bfactor_increment: _BFactorIncrement = 100.0,
+        as_tilt_series: Annotated[bool, {"text": "Open as tilt series"}] = False,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate a tomogram and open the image immediately.
 
         This function projects the template image to each tilt series, adding
-        Gaussian noise, and back-projects the noisy tilt series to the tomogram.
+        Gaussian noise, and back-projects the noisy tilt series to the tomogram. The
+        simulated image is saved in the cache directory and opened by `open_image` or
+        `open_tilt_series`. It will be deleted when another image is opened.
 
         Parameters
         ----------
@@ -757,6 +762,10 @@ class Simulator(ChildWidget):
         bfactor_increment : float, default 100.0
             Increase of the B-factor (nm^2) from the first to the last image of the tilt
             series due to the radiation damage and the weaker electron dose.
+        as_tilt_series : bool, default False
+            If true, open the simulated tilt series by `open_tilt_series`, instead of
+            opening the tomogram reconstructed from it by `open_image`. The tilt images
+            are weighted using `bfactor_increment` in the analysis.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -765,10 +774,7 @@ class Simulator(ChildWidget):
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         mole_layers = [main.mole_layers[layer_name] for layer_name, _ in components]
-        sources: list[CylSpline] = []
-        for layer in mole_layers:
-            if spl := layer.source_spline:
-                sources.append(spl)
+        sources = [layer.source_spline for layer in mole_layers]
         yield thread_worker.callback().with_desc("Simulating projections")
         _ctf = CTFInput.from_dict(ctf)
         sim = self._simulate(components, degrees, _ctf, bfactor, bfactor_increment)
@@ -778,31 +784,51 @@ class Simulator(ChildWidget):
         ).with_desc("Back-projection ...")
 
         rng = np.random.default_rng(seed)
-        rec = back_project(
-            sim.with_noise(noise_sd_relative, rng),
-            degrees,
-            scale=sim.scale,
-            height=main.tomogram.shape[0],
-        )
-        yield _on_back_projection_finished.with_args(
-            rec.mean("z"), _noise_title(noise_sd_relative)
-        )
+        img_ts = sim.with_noise(noise_sd_relative, rng)
+        height = main.tomogram.shape[0]
+        # the molecules are generated by the macro recorded before opening the image
+        macro_state = main._macro_offset, main._plugins_called.copy()
+        cache_path = _new_cache_path()
 
-        rec.name = SIMULATED_IMAGE_NAME
-        tomo = CylTomogram.from_image(
-            rec, scale=sim.scale, tilt=tilt_range, binsize=bin_size
+        if as_tilt_series:
+            json_path = sim.save(cache_path, img_ts, light_background=True)
+            yield from main.open_tilt_series.arun(
+                json_path,
+                scale=sim.scale,
+                # must not be finer than the tilt images
+                reference_scale=max(1.5, sim.scale),
+                tomo_hand=-1,
+                tomo_height=height * sim.scale,
+                bin_size=bin_size,
+                bfactor_increment=bfactor_increment,
+            )
+            proj = main.tomogram.tilt_series.reference.mean("z")
+        else:
+            rec = back_project(img_ts, degrees, scale=sim.scale, height=height)
+            rec.imsave(cache_path)
+            proj = rec.mean("z")
+            del rec
+            yield from _open_cached_image(
+                main, cache_path, sim.scale, tilt_range, bin_size
+            )
+        yield _on_back_projection_finished.with_args(
+            proj, _noise_title(noise_sd_relative)
         )
-        tomo.splines.extend(sources)
-        yield main._send_tomogram_to_viewer.with_args(tomo)
 
         @thread_worker.callback
         def _on_return():
+            main._macro_offset, main._plugins_called = macro_state
+            splines = main.tomogram.splines
             for layer, source_spline in zip(mole_layers, sources, strict=True):
                 main.parent_viewer.add_layer(layer)
                 if source_spline is not None:
                     layer.source_component = source_spline
-            if len(main.splines) > 0:
+                    # layers may share the same spline
+                    if all(source_spline is not spl for spl in splines):
+                        splines.append(source_spline)
+            if len(splines) > 0:
                 main._update_splines_in_images()
+                main.reset_choices()
 
         return _on_return
 
@@ -1357,6 +1383,30 @@ def _estimate_noise(
         is_light_background=est.sign < 0,
         has_ctf=source.tilt_series.ctf is not None,
         thon_rings=rings,
+    )
+
+
+def _new_cache_path() -> Path:
+    return _config.new_cache_path(".mrc", prefix="simulated")
+
+
+def _open_cached_image(
+    main: "CylindraMainWidget",
+    path: Path,
+    scale: nm,
+    tilt_range: tuple[float, float],
+    bin_size: list[int],
+    invert: bool = False,
+):
+    """Open the simulated tomogram, which must be called with `yield from`."""
+    yield from main.open_image.arun(
+        path,
+        scale=scale,
+        tilt_range=tilt_range,
+        bin_size=bin_size,
+        filter=None,
+        invert=invert,
+        eager=True,
     )
 
 
