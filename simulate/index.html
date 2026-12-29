@@ -2274,6 +2274,8 @@
       
         
       
+        
+      
     
     
     
@@ -2415,6 +2417,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/simulate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  cylindra.simulate
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/cylmeasure/" class="md-nav__link">
         
   
@@ -2516,10 +2545,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -2537,8 +2566,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_8">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_9">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2689,10 +2718,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_10" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_10" id="__nav_5_10_label" tabindex="0">
             
   
   
@@ -2710,8 +2739,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_9">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_10">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -3214,11 +3243,11 @@ otherwise, some components will be dimmer than others.</p>
    correction is usually performed on the tilt series images. You can simulate this step
    by setting the <code>correct</code> parameter. The phase is flipped with the defocus at each
    position of the tilt images, in the same way as
-   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.</li>
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.</li>
 <li><strong>Back-projection</strong>: The tilt series images are back-projected to generate a
    tomogram by direct Fourier inversion (<code>acryo.projection.reconstruct_tomogram</code>),
    which is also used by
-   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>.
    The simulated tomogram has the same shape as the current tomogram and the molecules
    are at the same coordinates.</li>
 <li><strong>Save as image files</strong>: The simulated tomograms are saved as image files. The
@@ -3235,8 +3264,12 @@ B = B_0 + \Delta B r
 <p>where <span class="arithmatex">\(r\)</span> is the order of the acquisition, from 0 (the first image) to 1 (the last
 image). <span class="arithmatex">\(\Delta B\)</span> simulates the radiation damage, which is accumulated during the
 acquisition of the tilt series.</p>
-<p>The order is determined from the tilt angles. For example, the tilt angles of -6°, -3°,
-0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and <span class="arithmatex">\(r\)</span> is 0.75, 0.5, 0, 0.25 and 1.</p>
+<p>The order is determined from the tilt angles in the JSON file of the
+<a href="#3-simulate-tilt-series">tilt series</a>, in the same way as the
+<a href="../lattice_params/">analysis</a> of the tilt series. For example, the tilt angles of -6°,
+-3°, 0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and <span class="arithmatex">\(r\)</span> is 0.75, 0.5, 0, 0.25 and
+1. Note that the signs of the tilt angles in the JSON file are opposite to those of
+<code>tilt_range</code>.</p>
 <h4 id="noise-level">Noise level</h4>
 <p><code>noise_sd_relative</code> is the standard deviation of the noise relative to the
 <a href="#template-2d-intensity">2D intensity of the templates</a>. All the tilt images have the
@@ -3257,11 +3290,24 @@ of molecules as weights.</p>
 electron dose at any pixel size. At 1 Å/pixel, <code>noise_sd_relative</code> is roughly the ratio
 of the noise SD to the maximum of the projections of the template.</p>
 <h3 id="2-simulate-a-tomogram-and-open-it-in-the-viewer">2. Simulate a tomogram and open it in the viewer</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_and_open(components, noise_sd_relative=10.0, bin_size=[1], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open"><code>simulate_tomogram_and_open</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram_and_open(components, noise_sd_relative=10.0, bin_size=[1], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, as_tilt_series=False, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open"><code>simulate_tomogram_and_open</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tomogram and open</code></p>
 <p>This method is similar to the <a href="#1-simulate-tomograms-and-save-as-image-files">previous one</a>,
 but the simulated tomogram is immediately opened in the viewer. Because only one
 tomogram can be opened at a time, only one <code>noise_sd_relative</code> can be specified.</p>
+<p>The simulated image is saved in the cache directory and opened by
+<a class="autorefs autorefs-internal" title="open_image(path, scale=None, tilt_range=None, bin_size=[1], filter=ImageFilter.Lowpass, invert=False, eager=False, cache_image=False)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_image"><code>open_image</code></a>. If
+<code>as_tilt_series=True</code>, the tilt series is saved and opened by
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a> instead.
+In this case, <code>bfactor_increment</code> is also used to
+<a href="../lattice_params/">weight the tilt images</a> in the analysis.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The files in the cache directory are deleted when another image is opened or the
+application is closed, so they cannot be read again from a saved project. If you
+need the files, use <a href="#1-simulate-tomograms-and-save-as-image-files"><code>simulate_tomogram</code></a>
+or <a href="#3-simulate-tilt-series"><code>simulate_tilt_series</code></a>.</p>
+</div>
 <h3 id="3-simulate-tilt-series">3. Simulate tilt series</h3>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tilt_series(components, save_dir, noise_sd_relative=[0], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None, light_background=False)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tilt_series"><code>simulate_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tilt series</code></p>
@@ -3269,7 +3315,7 @@ tomogram can be opened at a time, only one <code>noise_sd_relative</code> can be
 without back-projection. The simulated tilt series will be saved as an image stack
 ("image-{i}.mrc"), together with a JSON file of the tilt series ("image-{i}.json").
 The JSON file can be directly opened by
-<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>
 (with the default handedness <code>tomo_hand=-1</code>), so that you can simulate the analysis of
 tilt series. If the CTF is simulated with <code>correct="none"</code>, the CTF parameters are
 written to the JSON file and the CTF is corrected when the tilt series is opened. A
@@ -3296,13 +3342,15 @@ noise. The tilt axis is always the y-axis.</p>
 the image ("image-{i}.json"), so they don't have to be specified again. Keep the JSON
 file in the same directory as the image. If the CTF was simulated with <code>correct="none"</code>,
 it is corrected by phase flipping after adding the noise, as in
-<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>. The CTF
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>. The CTF
 and the <a href="#b-factor">B-factor</a> are those specified when the tilt series was simulated.</p>
 <p>To add noise, the <a href="#template-2d-intensity">template 2D intensity</a> is needed. If
 <code>template_2d_intensity</code> is not given, it is read from <code>simulation-info.json</code> saved by
 <code>simulate_tilt_series</code> in the same directory as the tilt series. Because the template 2D
 intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
 series. It is not used if <code>noise_sd_relative</code> is zero.</p>
+<p>The tomogram is saved in the cache directory and opened, as in the case of
+<a href="#2-simulate-a-tomogram-and-open-it-in-the-viewer"><code>simulate_tomogram_and_open</code></a>.</p>
 <h2 id="estimate-the-noise-level-of-real-data">Estimate the Noise Level of Real Data</h2>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Estimate noise from tilt series</code></p>
@@ -3311,7 +3359,7 @@ experimentally acquired tilt series, so that you can simulate images of similar 
 and frequency profile.</p>
 <ol>
 <li>Open the raw (not CTF-corrected) tilt series with
-   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>,
+   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>,
    with the CTF parameters.</li>
 <li>Prepare molecules that are aligned to the structures in the tomogram, for example by
    mapping monomers and running

@@ -2009,6 +2009,8 @@
       
         
       
+        
+      
     
     
     
@@ -2150,6 +2152,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../simulate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  cylindra.simulate
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../cylmeasure/" class="md-nav__link">
         
   
@@ -2253,10 +2282,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" checked>
         
           
-          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
             
   
   
@@ -2274,8 +2303,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_5_8">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_9">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2856,10 +2885,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_10" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_10" id="__nav_5_10_label" tabindex="0">
             
   
   
@@ -2877,8 +2906,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_9">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_10">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -3437,7 +3466,10 @@
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 230</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 227</span>
+<span class="normal"> 228</span>
+<span class="normal"> 229</span>
+<span class="normal"> 230</span>
 <span class="normal"> 231</span>
 <span class="normal"> 232</span>
 <span class="normal"> 233</span>
@@ -4309,7 +4341,19 @@
 <span class="normal">1099</span>
 <span class="normal">1100</span>
 <span class="normal">1101</span>
-<span class="normal">1102</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="normal">1102</span>
+<span class="normal">1103</span>
+<span class="normal">1104</span>
+<span class="normal">1105</span>
+<span class="normal">1106</span>
+<span class="normal">1107</span>
+<span class="normal">1108</span>
+<span class="normal">1109</span>
+<span class="normal">1110</span>
+<span class="normal">1111</span>
+<span class="normal">1112</span>
+<span class="normal">1113</span>
+<span class="normal">1114</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Simulator</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
     <span class="nd">@magicmenu</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Create"</span><span class="p">)</span>
     <span class="k">class</span><span class="w"> </span><span class="nc">CreateMenu</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
@@ -4338,33 +4382,30 @@
 
     <span class="n">component_list</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">ComponentList</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"components"</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_prep_radon</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_simulate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">components</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]],</span>
         <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">],</span>
-        <span class="n">ctf_model</span><span class="p">:</span> <span class="n">CTFModel</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">bfactors</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">],</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"tuple[ip.ImgArray, float, list[_ComponentInfo]]"</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The noise-free tilt series, the template 2D intensity and the components.</span>
-
-<span class="sd">        The CTF (if given) and the B-factor of each tilt are applied to the projection</span>
-<span class="sd">        of each molecule.</span>
-<span class="sd">        """</span>
-        <span class="n">tomo</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span><span class="o">.</span><span class="n">tomogram</span>
-        <span class="n">scale</span> <span class="o">=</span> <span class="n">tomo</span><span class="o">.</span><span class="n">scale</span>
-        <span class="n">_components</span><span class="p">,</span> <span class="n">infos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_components</span><span class="p">(</span><span class="n">components</span><span class="p">)</span>
-        <span class="n">intensity</span> <span class="o">=</span> <span class="n">_template_2d_intensity</span><span class="p">(</span><span class="n">infos</span><span class="p">)</span>
+        <span class="n">ctf</span><span class="p">:</span> <span class="n">CTFInput</span><span class="p">,</span>
+        <span class="n">bfactor</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">bfactor_increment</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimulatedTiltSeries</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Simulate the noise-free tilt series of the current tomogram."""</span>
+        <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
+        <span class="n">sim</span> <span class="o">=</span> <span class="n">simulate_tilt_series</span><span class="p">(</span>
+            <span class="p">[(</span><span class="n">main</span><span class="o">.</span><span class="n">mole_layers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">molecules</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">components</span><span class="p">],</span>
+            <span class="n">degrees</span><span class="p">,</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
+            <span class="n">bfactor</span><span class="o">=</span><span class="n">bfactor</span><span class="p">,</span>
+            <span class="n">bfactor_increment</span><span class="o">=</span><span class="n">bfactor_increment</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Template 2D intensity: </span><span class="si">{</span><span class="n">intensity</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2"> (per "</span>
+            <span class="sa">f</span><span class="s2">"Template 2D intensity: </span><span class="si">{</span><span class="n">sim</span><span class="o">.</span><span class="n">template_2d_intensity</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2"> (per "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TEMPLATE_2D_INTENSITY_SCALE</span><span class="si">}</span><span class="s2"> nm/pixel)"</span>
         <span class="p">)</span>
-        <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">project_molecules</span><span class="p">(</span>
-            <span class="n">_components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">tomo</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="o">=</span><span class="n">bfactors</span>
-        <span class="p">)</span>
-        <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-            <span class="n">tilt_series</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="s2">"degree"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Simulated"</span>
-        <span class="p">)</span>
-        <span class="k">return</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="n">scale</span><span class="p">),</span> <span class="n">intensity</span><span class="p">,</span> <span class="n">infos</span>
+        <span class="k">return</span> <span class="n">sim</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_components</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">components</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span>
@@ -4383,7 +4424,7 @@
                     <span class="n">layer</span><span class="o">=</span><span class="n">layer_name</span><span class="p">,</span>
                     <span class="n">template</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">temp_path</span><span class="p">),</span>
                     <span class="n">count</span><span class="o">=</span><span class="n">mole</span><span class="o">.</span><span class="n">count</span><span class="p">(),</span>
-                    <span class="n">template_2d_intensity</span><span class="o">=</span><span class="n">_template_2d_intensity_of</span><span class="p">(</span><span class="n">temp_path</span><span class="p">),</span>
+                    <span class="n">template_2d_intensity</span><span class="o">=</span><span class="n">template_2d_intensity</span><span class="p">(</span><span class="n">temp_path</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_components</span><span class="p">,</span> <span class="n">infos</span>
@@ -4684,21 +4725,19 @@
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Simulating projections"</span><span class="p">)</span>
         <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
         <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
-        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
-        <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
-        <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+        <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
 
         <span class="k">yield</span> <span class="n">_on_radon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-            <span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
+            <span class="n">sim</span><span class="o">.</span><span class="n">images</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
         <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Back-projection of 0/</span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s2">-th image"</span><span class="p">)</span>
 
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">sd</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">):</span>
-            <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">)</span>
-            <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
-                <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">),</span>
+            <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span>
+                <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span>
                 <span class="n">degrees</span><span class="p">,</span>
-                <span class="n">scale</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+                <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
                 <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
             <span class="p">)</span>
             <span class="k">yield</span> <span class="p">(</span>
@@ -4738,7 +4777,8 @@
 <span class="sd">        (`correct="none"`), it is corrected by phase flipping after adding the noise, in</span>
 <span class="sd">        the same way as `open_tilt_series`. The B-factor is already applied to the tilt</span>
 <span class="sd">        series. The tomogram is reconstructed by direct Fourier inversion, in the same</span>
-<span class="sd">        frame as the tomogram of the simulation.</span>
+<span class="sd">        frame as the tomogram of the simulation. It is saved in the cache directory and</span>
+<span class="sd">        opened by `open_image`, and will be deleted when another image is opened.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -4777,26 +4817,26 @@
                 <span class="n">template_2d_intensity</span> <span class="o">=</span> <span class="n">_read_template_2d_intensity</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">template_2d_intensity</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># not used</span>
-        <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">template_2d_intensity</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">sd</span> <span class="o">=</span> <span class="n">noise_sd</span><span class="p">(</span><span class="n">template_2d_intensity</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
         <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span> <span class="o">=</span> <span class="n">_read_degrees_and_ctf</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(1/3) Back-projection"</span><span class="p">)</span>
-        <span class="n">ts</span> <span class="o">=</span> <span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="n">ts</span> <span class="o">=</span> <span class="n">add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ctf</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">ts</span> <span class="o">=</span> <span class="n">_flip_phase</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">))</span>
+            <span class="n">ts</span> <span class="o">=</span> <span class="n">flip_phase</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">))</span>
         <span class="k">yield</span> <span class="p">(</span>
             <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
                 <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
             <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(2/3) Reading tomogram"</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
         <span class="n">tilt_range</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">degrees</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">degrees</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
-        <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
-            <span class="n">rec</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">tilt</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span>
+        <span class="n">cache_path</span> <span class="o">=</span> <span class="n">_new_cache_path</span><span class="p">()</span>
+        <span class="n">rec</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
+        <span class="k">del</span> <span class="n">rec</span>
+        <span class="k">yield from</span> <span class="n">_open_cached_image</span><span class="p">(</span>
+            <span class="n">main</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">tilt_range</span><span class="p">,</span> <span class="n">bin_size</span><span class="p">,</span> <span class="n">invert</span><span class="o">=</span><span class="n">invert</span>
         <span class="p">)</span>
-        <span class="n">main</span><span class="o">.</span><span class="n">_init_macro_state</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">main</span><span class="o">.</span><span class="n">_send_tomogram_to_viewer</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">tomo</span><span class="p">,</span> <span class="n">invert</span><span class="o">=</span><span class="n">invert</span><span class="p">)</span>
 
     <span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
     <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulating tomogram..."</span><span class="p">)</span>
@@ -4815,12 +4855,15 @@
         <span class="n">ctf</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">CTFDict</span><span class="p">,</span> <span class="p">{</span><span class="s2">"widget_type"</span><span class="p">:</span> <span class="n">CTFParams</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"CTF Parameters"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">bfactor</span><span class="p">:</span> <span class="n">_BFactor</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
         <span class="n">bfactor_increment</span><span class="p">:</span> <span class="n">_BFactorIncrement</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span>
+        <span class="n">as_tilt_series</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Open as tilt series"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">1e8</span><span class="p">}]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>  <span class="c1"># fmt: skip</span>
 <span class="w">        </span><span class="sd">"""Simulate a tomogram and open the image immediately.</span>
 
 <span class="sd">        This function projects the template image to each tilt series, adding</span>
-<span class="sd">        Gaussian noise, and back-projects the noisy tilt series to the tomogram.</span>
+<span class="sd">        Gaussian noise, and back-projects the noisy tilt series to the tomogram. The</span>
+<span class="sd">        simulated image is saved in the cache directory and opened by `open_image` or</span>
+<span class="sd">        `open_tilt_series`. It will be deleted when another image is opened.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -4848,6 +4891,10 @@
 <span class="sd">        bfactor_increment : float, default 100.0</span>
 <span class="sd">            Increase of the B-factor (nm^2) from the first to the last image of the tilt</span>
 <span class="sd">            series due to the radiation damage and the weaker electron dose.</span>
+<span class="sd">        as_tilt_series : bool, default False</span>
+<span class="sd">            If true, open the simulated tilt series by `open_tilt_series`, instead of</span>
+<span class="sd">            opening the tomogram reconstructed from it by `open_image`. The tilt images</span>
+<span class="sd">            are weighted using `bfactor_increment` in the analysis.</span>
 <span class="sd">        seed : int, optional</span>
 <span class="sd">            Random seed used for the Gaussian noise.</span>
 <span class="sd">        """</span>
@@ -4856,46 +4903,61 @@
         <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
         <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
         <span class="n">mole_layers</span> <span class="o">=</span> <span class="p">[</span><span class="n">main</span><span class="o">.</span><span class="n">mole_layers</span><span class="p">[</span><span class="n">layer_name</span><span class="p">]</span> <span class="k">for</span> <span class="n">layer_name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">components</span><span class="p">]</span>
-        <span class="n">sources</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">CylSpline</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="n">mole_layers</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">spl</span> <span class="o">:=</span> <span class="n">layer</span><span class="o">.</span><span class="n">source_spline</span><span class="p">:</span>
-                <span class="n">sources</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spl</span><span class="p">)</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="p">[</span><span class="n">layer</span><span class="o">.</span><span class="n">source_spline</span> <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="n">mole_layers</span><span class="p">]</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Simulating projections"</span><span class="p">)</span>
-        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
-        <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
-        <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+        <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
 
         <span class="k">yield</span> <span class="n">_on_radon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-            <span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
+            <span class="n">sim</span><span class="o">.</span><span class="n">images</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
         <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Back-projection ..."</span><span class="p">)</span>
 
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-        <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">)</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
-            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">),</span>
-            <span class="n">degrees</span><span class="p">,</span>
-            <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
-            <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-        <span class="p">)</span>
-        <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-            <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">img_ts</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="n">height</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="c1"># the molecules are generated by the macro recorded before opening the image</span>
+        <span class="n">macro_state</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">_macro_offset</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">_plugins_called</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">cache_path</span> <span class="o">=</span> <span class="n">_new_cache_path</span><span class="p">()</span>
 
-        <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
-        <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
-            <span class="n">rec</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">tilt</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span>
+        <span class="k">if</span> <span class="n">as_tilt_series</span><span class="p">:</span>
+            <span class="n">json_path</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">img_ts</span><span class="p">,</span> <span class="n">light_background</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">yield from</span> <span class="n">main</span><span class="o">.</span><span class="n">open_tilt_series</span><span class="o">.</span><span class="n">arun</span><span class="p">(</span>
+                <span class="n">json_path</span><span class="p">,</span>
+                <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+                <span class="c1"># must not be finer than the tilt images</span>
+                <span class="n">reference_scale</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">),</span>
+                <span class="n">tomo_hand</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
+                <span class="n">tomo_height</span><span class="o">=</span><span class="n">height</span> <span class="o">*</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+                <span class="n">bin_size</span><span class="o">=</span><span class="n">bin_size</span><span class="p">,</span>
+                <span class="n">bfactor_increment</span><span class="o">=</span><span class="n">bfactor_increment</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">proj</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">tilt_series</span><span class="o">.</span><span class="n">reference</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span><span class="n">img_ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">height</span><span class="p">)</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
+            <span class="n">proj</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">)</span>
+            <span class="k">del</span> <span class="n">rec</span>
+            <span class="k">yield from</span> <span class="n">_open_cached_image</span><span class="p">(</span>
+                <span class="n">main</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">tilt_range</span><span class="p">,</span> <span class="n">bin_size</span>
+            <span class="p">)</span>
+        <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+            <span class="n">proj</span><span class="p">,</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="n">tomo</span><span class="o">.</span><span class="n">splines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span>
-        <span class="k">yield</span> <span class="n">main</span><span class="o">.</span><span class="n">_send_tomogram_to_viewer</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
 
         <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">callback</span>
         <span class="k">def</span><span class="w"> </span><span class="nf">_on_return</span><span class="p">():</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">_macro_offset</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">_plugins_called</span> <span class="o">=</span> <span class="n">macro_state</span>
+            <span class="n">splines</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">splines</span>
             <span class="k">for</span> <span class="n">layer</span><span class="p">,</span> <span class="n">source_spline</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">mole_layers</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
                 <span class="n">main</span><span class="o">.</span><span class="n">parent_viewer</span><span class="o">.</span><span class="n">add_layer</span><span class="p">(</span><span class="n">layer</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">source_spline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">layer</span><span class="o">.</span><span class="n">source_component</span> <span class="o">=</span> <span class="n">source_spline</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">main</span><span class="o">.</span><span class="n">splines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="c1"># layers may share the same spline</span>
+                    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">source_spline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">spl</span> <span class="k">for</span> <span class="n">spl</span> <span class="ow">in</span> <span class="n">splines</span><span class="p">):</span>
+                        <span class="n">splines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">source_spline</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">splines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="n">main</span><span class="o">.</span><span class="n">_update_splines_in_images</span><span class="p">()</span>
+                <span class="n">main</span><span class="o">.</span><span class="n">reset_choices</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="n">_on_return</span>
 
@@ -4969,32 +5031,23 @@
         <span class="n">save_dir</span> <span class="o">=</span> <span class="n">_norm_save_dir</span><span class="p">(</span><span class="n">save_dir</span><span class="p">)</span>
         <span class="n">components</span> <span class="o">=</span> <span class="n">_norm_components</span><span class="p">(</span><span class="n">components</span><span class="p">)</span>
         <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
-        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+        <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
         <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span>
-        <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
         <span class="k">yield</span> <span class="n">on_ctf_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">),</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">)</span>
-        <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">infos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+        <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
+        <span class="n">ts</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">images</span>
         <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Tilt series simulated. Shape: </span><span class="si">{</span><span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, size: </span><span class="si">{</span><span class="n">ts</span><span class="o">.</span><span class="n">nbytes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="o">**</span><span class="mi">20</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> MB"</span>
         <span class="p">)</span>
 
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-        <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">_simulated_tilt_series</span><span class="p">(</span>
-            <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">ctf</span><span class="o">=</span><span class="n">_ctf</span><span class="o">.</span><span class="n">remaining_ctf</span><span class="p">(</span><span class="n">n_tilt</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="n">image_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]()</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">sd</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">):</span>
-            <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
-            <span class="n">ts_noise</span> <span class="o">=</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">light_background</span><span class="p">:</span>
-                <span class="n">ts_noise</span> <span class="o">=</span> <span class="o">-</span><span class="n">ts_noise</span>
             <span class="n">save_path</span> <span class="o">=</span> <span class="n">save_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"image-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.mrc"</span>
             <span class="n">image_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">save_path</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-            <span class="n">ts_noise</span><span class="o">.</span><span class="n">set_axes</span><span class="p">(</span><span class="s2">"zyx"</span><span class="p">)</span><span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">save_path</span><span class="p">)</span>
-            <span class="n">json_path</span> <span class="o">=</span> <span class="n">save_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
-            <span class="c1"># relative to the JSON file</span>
-            <span class="n">ts_i</span> <span class="o">=</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">image_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">save_path</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-            <span class="n">json_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">ts_i</span><span class="o">.</span><span class="n">dump_json</span><span class="p">())</span>
+            <span class="n">json_path</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">save</span><span class="p">(</span>
+                <span class="n">save_path</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">light_background</span><span class="o">=</span><span class="n">light_background</span>
+            <span class="p">)</span>
             <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-th tilt series saved at </span><span class="si">{</span><span class="n">save_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">json_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">)."</span>
             <span class="p">)</span>
@@ -5003,7 +5056,13 @@
         <span class="n">_write_simulation_info</span><span class="p">(</span>
             <span class="n">save_dir</span><span class="p">,</span>
             <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
-            <span class="n">components</span><span class="o">=</span><span class="n">infos</span><span class="p">,</span>
+            <span class="n">template_2d_intensity</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">template_2d_intensity</span><span class="p">,</span>
+            <span class="n">components</span><span class="o">=</span><span class="p">[</span>
+                <span class="n">_ComponentInfo</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">mole_layers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">molecules</span><span class="o">.</span><span class="n">count</span><span class="p">(),</span> <span class="n">v</span><span class="p">)</span>
+                <span class="k">for</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">),</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                    <span class="n">components</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">template_2d_intensities</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span>
+                <span class="p">)</span>
+            <span class="p">],</span>
             <span class="n">images</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">image_names</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
             <span class="n">tilt_range</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span>
             <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
@@ -5265,7 +5324,13 @@ corresponding molecules layer.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">325</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span>
+<span class="normal">325</span>
 <span class="normal">326</span>
 <span class="normal">327</span>
 <span class="normal">328</span>
@@ -5283,13 +5348,7 @@ corresponding molecules layer.</p>
 <span class="normal">340</span>
 <span class="normal">341</span>
 <span class="normal">342</span>
-<span class="normal">343</span>
-<span class="normal">344</span>
-<span class="normal">345</span>
-<span class="normal">346</span>
-<span class="normal">347</span>
-<span class="normal">348</span>
-<span class="normal">349</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:cloud-add-16-filled"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">343</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:cloud-add-16-filled"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">add_component</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -5383,7 +5442,13 @@ corresponding molecules layer.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">351</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">345</span>
+<span class="normal">346</span>
+<span class="normal">347</span>
+<span class="normal">348</span>
+<span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
 <span class="normal">352</span>
 <span class="normal">353</span>
 <span class="normal">354</span>
@@ -5411,13 +5476,7 @@ corresponding molecules layer.</p>
 <span class="normal">376</span>
 <span class="normal">377</span>
 <span class="normal">378</span>
-<span class="normal">379</span>
-<span class="normal">380</span>
-<span class="normal">381</span>
-<span class="normal">382</span>
-<span class="normal">383</span>
-<span class="normal">384</span>
-<span class="normal">385</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
+<span class="normal">379</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Creating an image"</span><span class="p">)</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -5569,7 +5628,13 @@ corresponding molecules layer.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">404</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">398</span>
+<span class="normal">399</span>
+<span class="normal">400</span>
+<span class="normal">401</span>
+<span class="normal">402</span>
+<span class="normal">403</span>
+<span class="normal">404</span>
 <span class="normal">405</span>
 <span class="normal">406</span>
 <span class="normal">407</span>
@@ -5599,13 +5664,7 @@ corresponding molecules layer.</p>
 <span class="normal">431</span>
 <span class="normal">432</span>
 <span class="normal">433</span>
-<span class="normal">434</span>
-<span class="normal">435</span>
-<span class="normal">436</span>
-<span class="normal">437</span>
-<span class="normal">438</span>
-<span class="normal">439</span>
-<span class="normal">440</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
+<span class="normal">434</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Creating an image"</span><span class="p">)</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -5711,7 +5770,13 @@ corresponding molecules layer.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">387</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span>
+<span class="normal">385</span>
+<span class="normal">386</span>
+<span class="normal">387</span>
 <span class="normal">388</span>
 <span class="normal">389</span>
 <span class="normal">390</span>
@@ -5720,13 +5785,7 @@ corresponding molecules layer.</p>
 <span class="normal">393</span>
 <span class="normal">394</span>
 <span class="normal">395</span>
-<span class="normal">396</span>
-<span class="normal">397</span>
-<span class="normal">398</span>
-<span class="normal">399</span>
-<span class="normal">400</span>
-<span class="normal">401</span>
-<span class="normal">402</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
+<span class="normal">396</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">CreateMenu</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">create_straight_line</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="n">_Point3D</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="n">_Point3D</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create a straight line as a spline.</span>
 
@@ -5860,19 +5919,7 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1039</span>
-<span class="normal">1040</span>
-<span class="normal">1041</span>
-<span class="normal">1042</span>
-<span class="normal">1043</span>
-<span class="normal">1044</span>
-<span class="normal">1045</span>
-<span class="normal">1046</span>
-<span class="normal">1047</span>
-<span class="normal">1048</span>
-<span class="normal">1049</span>
-<span class="normal">1050</span>
-<span class="normal">1051</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1051</span>
 <span class="normal">1052</span>
 <span class="normal">1053</span>
 <span class="normal">1054</span>
@@ -5890,7 +5937,19 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">1066</span>
 <span class="normal">1067</span>
 <span class="normal">1068</span>
-<span class="normal">1069</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"dilate.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">1069</span>
+<span class="normal">1070</span>
+<span class="normal">1071</span>
+<span class="normal">1072</span>
+<span class="normal">1073</span>
+<span class="normal">1074</span>
+<span class="normal">1075</span>
+<span class="normal">1076</span>
+<span class="normal">1077</span>
+<span class="normal">1078</span>
+<span class="normal">1079</span>
+<span class="normal">1080</span>
+<span class="normal">1081</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"dilate.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">dilate</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -6027,19 +6086,7 @@ with odd numbering by 0.1 nm, you can set <code>expand</code> to
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1071</span>
-<span class="normal">1072</span>
-<span class="normal">1073</span>
-<span class="normal">1074</span>
-<span class="normal">1075</span>
-<span class="normal">1076</span>
-<span class="normal">1077</span>
-<span class="normal">1078</span>
-<span class="normal">1079</span>
-<span class="normal">1080</span>
-<span class="normal">1081</span>
-<span class="normal">1082</span>
-<span class="normal">1083</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1083</span>
 <span class="normal">1084</span>
 <span class="normal">1085</span>
 <span class="normal">1086</span>
@@ -6058,7 +6105,19 @@ with odd numbering by 0.1 nm, you can set <code>expand</code> to
 <span class="normal">1099</span>
 <span class="normal">1100</span>
 <span class="normal">1101</span>
-<span class="normal">1102</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"displace.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">1102</span>
+<span class="normal">1103</span>
+<span class="normal">1104</span>
+<span class="normal">1105</span>
+<span class="normal">1106</span>
+<span class="normal">1107</span>
+<span class="normal">1108</span>
+<span class="normal">1109</span>
+<span class="normal">1110</span>
+<span class="normal">1111</span>
+<span class="normal">1112</span>
+<span class="normal">1113</span>
+<span class="normal">1114</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"displace.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">displace</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -6181,19 +6240,7 @@ variation of the background such as the thickness of the ice.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">935</span>
-<span class="normal">936</span>
-<span class="normal">937</span>
-<span class="normal">938</span>
-<span class="normal">939</span>
-<span class="normal">940</span>
-<span class="normal">941</span>
-<span class="normal">942</span>
-<span class="normal">943</span>
-<span class="normal">944</span>
-<span class="normal">945</span>
-<span class="normal">946</span>
-<span class="normal">947</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">947</span>
 <span class="normal">948</span>
 <span class="normal">949</span>
 <span class="normal">950</span>
@@ -6219,7 +6266,19 @@ variation of the background such as the thickness of the ice.</p>
 <span class="normal">970</span>
 <span class="normal">971</span>
 <span class="normal">972</span>
-<span class="normal">973</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">973</span>
+<span class="normal">974</span>
+<span class="normal">975</span>
+<span class="normal">976</span>
+<span class="normal">977</span>
+<span class="normal">978</span>
+<span class="normal">979</span>
+<span class="normal">980</span>
+<span class="normal">981</span>
+<span class="normal">982</span>
+<span class="normal">983</span>
+<span class="normal">984</span>
+<span class="normal">985</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Estimating noise level..."</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">estimate_noise_from_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -6376,19 +6435,7 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 975</span>
-<span class="normal"> 976</span>
-<span class="normal"> 977</span>
-<span class="normal"> 978</span>
-<span class="normal"> 979</span>
-<span class="normal"> 980</span>
-<span class="normal"> 981</span>
-<span class="normal"> 982</span>
-<span class="normal"> 983</span>
-<span class="normal"> 984</span>
-<span class="normal"> 985</span>
-<span class="normal"> 986</span>
-<span class="normal"> 987</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 987</span>
 <span class="normal"> 988</span>
 <span class="normal"> 989</span>
 <span class="normal"> 990</span>
@@ -6406,7 +6453,19 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">1002</span>
 <span class="normal">1003</span>
 <span class="normal">1004</span>
-<span class="normal">1005</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"expand.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">1005</span>
+<span class="normal">1006</span>
+<span class="normal">1007</span>
+<span class="normal">1008</span>
+<span class="normal">1009</span>
+<span class="normal">1010</span>
+<span class="normal">1011</span>
+<span class="normal">1012</span>
+<span class="normal">1013</span>
+<span class="normal">1014</span>
+<span class="normal">1015</span>
+<span class="normal">1016</span>
+<span class="normal">1017</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"expand.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">expand</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
@@ -6556,7 +6615,13 @@ the number of molecules. This function should be called first.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">445</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">439</span>
+<span class="normal">440</span>
+<span class="normal">441</span>
+<span class="normal">442</span>
+<span class="normal">443</span>
+<span class="normal">444</span>
+<span class="normal">445</span>
 <span class="normal">446</span>
 <span class="normal">447</span>
 <span class="normal">448</span>
@@ -6600,13 +6665,7 @@ the number of molecules. This function should be called first.</p>
 <span class="normal">486</span>
 <span class="normal">487</span>
 <span class="normal">488</span>
-<span class="normal">489</span>
-<span class="normal">490</span>
-<span class="normal">491</span>
-<span class="normal">492</span>
-<span class="normal">493</span>
-<span class="normal">494</span>
-<span class="normal">495</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:select-object-skew-20-regular"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">489</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:select-object-skew-20-regular"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">generate_molecules</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">spline</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="p">{</span><span class="s2">"bind"</span><span class="p">:</span> <span class="n">_get_spline_idx</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
@@ -6879,22 +6938,7 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">820</span>
-<span class="normal">821</span>
-<span class="normal">822</span>
-<span class="normal">823</span>
-<span class="normal">824</span>
-<span class="normal">825</span>
-<span class="normal">826</span>
-<span class="normal">827</span>
-<span class="normal">828</span>
-<span class="normal">829</span>
-<span class="normal">830</span>
-<span class="normal">831</span>
-<span class="normal">832</span>
-<span class="normal">833</span>
-<span class="normal">834</span>
-<span class="normal">835</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">835</span>
 <span class="normal">836</span>
 <span class="normal">837</span>
 <span class="normal">838</span>
@@ -6992,7 +7036,19 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
 <span class="normal">930</span>
 <span class="normal">931</span>
 <span class="normal">932</span>
-<span class="normal">933</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">933</span>
+<span class="normal">934</span>
+<span class="normal">935</span>
+<span class="normal">936</span>
+<span class="normal">937</span>
+<span class="normal">938</span>
+<span class="normal">939</span>
+<span class="normal">940</span>
+<span class="normal">941</span>
+<span class="normal">942</span>
+<span class="normal">943</span>
+<span class="normal">944</span>
+<span class="normal">945</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulating tilt series..."</span><span class="p">)</span>
 <span class="nd">@set_preprocessor</span><span class="p">(</span><span class="n">_check_removed_args</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">simulate_tilt_series</span><span class="p">(</span>
@@ -7062,32 +7118,23 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
     <span class="n">save_dir</span> <span class="o">=</span> <span class="n">_norm_save_dir</span><span class="p">(</span><span class="n">save_dir</span><span class="p">)</span>
     <span class="n">components</span> <span class="o">=</span> <span class="n">_norm_components</span><span class="p">(</span><span class="n">components</span><span class="p">)</span>
     <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
-    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
     <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span>
-    <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">on_ctf_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">),</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">)</span>
-    <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">infos</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+    <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
+    <span class="n">ts</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">images</span>
     <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">"Tilt series simulated. Shape: </span><span class="si">{</span><span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, size: </span><span class="si">{</span><span class="n">ts</span><span class="o">.</span><span class="n">nbytes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="o">**</span><span class="mi">20</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> MB"</span>
     <span class="p">)</span>
 
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-    <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">_simulated_tilt_series</span><span class="p">(</span>
-        <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">ctf</span><span class="o">=</span><span class="n">_ctf</span><span class="o">.</span><span class="n">remaining_ctf</span><span class="p">(</span><span class="n">n_tilt</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
     <span class="n">image_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]()</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">sd</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">):</span>
-        <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
-        <span class="n">ts_noise</span> <span class="o">=</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">light_background</span><span class="p">:</span>
-            <span class="n">ts_noise</span> <span class="o">=</span> <span class="o">-</span><span class="n">ts_noise</span>
         <span class="n">save_path</span> <span class="o">=</span> <span class="n">save_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"image-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.mrc"</span>
         <span class="n">image_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">save_path</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="n">ts_noise</span><span class="o">.</span><span class="n">set_axes</span><span class="p">(</span><span class="s2">"zyx"</span><span class="p">)</span><span class="o">.</span><span class="n">set_scale</span><span class="p">(</span><span class="n">zyx</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"nm"</span><span class="p">)</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">save_path</span><span class="p">)</span>
-        <span class="n">json_path</span> <span class="o">=</span> <span class="n">save_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".json"</span><span class="p">)</span>
-        <span class="c1"># relative to the JSON file</span>
-        <span class="n">ts_i</span> <span class="o">=</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">image_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">save_path</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-        <span class="n">json_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">ts_i</span><span class="o">.</span><span class="n">dump_json</span><span class="p">())</span>
+        <span class="n">json_path</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">save</span><span class="p">(</span>
+            <span class="n">save_path</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">light_background</span><span class="o">=</span><span class="n">light_background</span>
+        <span class="p">)</span>
         <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">-th tilt series saved at </span><span class="si">{</span><span class="n">save_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">json_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">)."</span>
         <span class="p">)</span>
@@ -7096,7 +7143,13 @@ false to pass the images to <code>simulate_tomogram_from_tilt_series</code>.</p>
     <span class="n">_write_simulation_info</span><span class="p">(</span>
         <span class="n">save_dir</span><span class="p">,</span>
         <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span>
-        <span class="n">components</span><span class="o">=</span><span class="n">infos</span><span class="p">,</span>
+        <span class="n">template_2d_intensity</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">template_2d_intensity</span><span class="p">,</span>
+        <span class="n">components</span><span class="o">=</span><span class="p">[</span>
+            <span class="n">_ComponentInfo</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">mole_layers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">molecules</span><span class="o">.</span><span class="n">count</span><span class="p">(),</span> <span class="n">v</span><span class="p">)</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">),</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                <span class="n">components</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">template_2d_intensities</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span>
+            <span class="p">)</span>
+        <span class="p">],</span>
         <span class="n">images</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">image_names</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
         <span class="n">tilt_range</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span>
         <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
@@ -7299,7 +7352,13 @@ series due to the radiation damage and the weaker electron dose.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">547</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">541</span>
+<span class="normal">542</span>
+<span class="normal">543</span>
+<span class="normal">544</span>
+<span class="normal">545</span>
+<span class="normal">546</span>
+<span class="normal">547</span>
 <span class="normal">548</span>
 <span class="normal">549</span>
 <span class="normal">550</span>
@@ -7376,15 +7435,7 @@ series due to the radiation damage and the weaker electron dose.</p>
 <span class="normal">621</span>
 <span class="normal">622</span>
 <span class="normal">623</span>
-<span class="normal">624</span>
-<span class="normal">625</span>
-<span class="normal">626</span>
-<span class="normal">627</span>
-<span class="normal">628</span>
-<span class="normal">629</span>
-<span class="normal">630</span>
-<span class="normal">631</span>
-<span class="normal">632</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">624</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">()</span>
 <span class="nd">@set_preprocessor</span><span class="p">(</span><span class="n">_check_removed_args</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">simulate_tomogram</span><span class="p">(</span>
@@ -7442,21 +7493,19 @@ series due to the radiation damage and the weaker electron dose.</p>
     <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Simulating projections"</span><span class="p">)</span>
     <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
     <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
-    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
-    <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
-    <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+    <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
 
     <span class="k">yield</span> <span class="n">_on_radon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-        <span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
+        <span class="n">sim</span><span class="o">.</span><span class="n">images</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
     <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Back-projection of 0/</span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s2">-th image"</span><span class="p">)</span>
 
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">sd</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">):</span>
-        <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">)</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
-            <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">),</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span>
+            <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span>
             <span class="n">degrees</span><span class="p">,</span>
-            <span class="n">scale</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
             <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
         <span class="p">)</span>
         <span class="k">yield</span> <span class="p">(</span>
@@ -7480,7 +7529,7 @@ series due to the radiation damage and the weaker electron dose.</p>
 
 
 <h3 id="cylindra.widgets.subwidgets.Simulator.simulate_tomogram_and_open" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">simulate_tomogram_and_open</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">tilt_range</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">60.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">),</span> <span class="n">n_tilt</span><span class="o">=</span><span class="mi">41</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">bfactor</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">simulate_tomogram_and_open</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">tilt_range</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">60.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">),</span> <span class="n">n_tilt</span><span class="o">=</span><span class="mi">41</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">bfactor</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">as_tilt_series</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -7489,7 +7538,9 @@ series due to the radiation damage and the weaker electron dose.</p>
 
         <p>Simulate a tomogram and open the image immediately.</p>
 <p>This function projects the template image to each tilt series, adding
-Gaussian noise, and back-projects the noisy tilt series to the tomogram.</p>
+Gaussian noise, and back-projects the noisy tilt series to the tomogram. The
+simulated image is saved in the cache directory and opened by <code>open_image</code> or
+<code>open_tilt_series</code>. It will be deleted when another image is opened.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -7641,6 +7692,24 @@ series due to the radiation damage and the weaker electron dose.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>as_tilt_series</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If true, open the simulated tilt series by <code>open_tilt_series</code>, instead of
+opening the tomogram reconstructed from it by <code>open_image</code>. The tilt images
+are weighted using <code>bfactor_increment</code> in the analysis.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>seed</code>
             </td>
             <td>
@@ -7661,7 +7730,14 @@ series due to the radiation damage and the weaker electron dose.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">719</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">712</span>
+<span class="normal">713</span>
+<span class="normal">714</span>
+<span class="normal">715</span>
+<span class="normal">716</span>
+<span class="normal">717</span>
+<span class="normal">718</span>
+<span class="normal">719</span>
 <span class="normal">720</span>
 <span class="normal">721</span>
 <span class="normal">722</span>
@@ -7760,7 +7836,22 @@ series due to the radiation damage and the weaker electron dose.</p>
 <span class="normal">815</span>
 <span class="normal">816</span>
 <span class="normal">817</span>
-<span class="normal">818</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">818</span>
+<span class="normal">819</span>
+<span class="normal">820</span>
+<span class="normal">821</span>
+<span class="normal">822</span>
+<span class="normal">823</span>
+<span class="normal">824</span>
+<span class="normal">825</span>
+<span class="normal">826</span>
+<span class="normal">827</span>
+<span class="normal">828</span>
+<span class="normal">829</span>
+<span class="normal">830</span>
+<span class="normal">831</span>
+<span class="normal">832</span>
+<span class="normal">833</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulating tomogram..."</span><span class="p">)</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -7777,12 +7868,15 @@ series due to the radiation damage and the weaker electron dose.</p>
     <span class="n">ctf</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">CTFDict</span><span class="p">,</span> <span class="p">{</span><span class="s2">"widget_type"</span><span class="p">:</span> <span class="n">CTFParams</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"CTF Parameters"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">bfactor</span><span class="p">:</span> <span class="n">_BFactor</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
     <span class="n">bfactor_increment</span><span class="p">:</span> <span class="n">_BFactorIncrement</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span>
+    <span class="n">as_tilt_series</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Open as tilt series"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">1e8</span><span class="p">}]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>  <span class="c1"># fmt: skip</span>
 <span class="w">    </span><span class="sd">"""Simulate a tomogram and open the image immediately.</span>
 
 <span class="sd">    This function projects the template image to each tilt series, adding</span>
-<span class="sd">    Gaussian noise, and back-projects the noisy tilt series to the tomogram.</span>
+<span class="sd">    Gaussian noise, and back-projects the noisy tilt series to the tomogram. The</span>
+<span class="sd">    simulated image is saved in the cache directory and opened by `open_image` or</span>
+<span class="sd">    `open_tilt_series`. It will be deleted when another image is opened.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -7810,6 +7904,10 @@ series due to the radiation damage and the weaker electron dose.</p>
 <span class="sd">    bfactor_increment : float, default 100.0</span>
 <span class="sd">        Increase of the B-factor (nm^2) from the first to the last image of the tilt</span>
 <span class="sd">        series due to the radiation damage and the weaker electron dose.</span>
+<span class="sd">    as_tilt_series : bool, default False</span>
+<span class="sd">        If true, open the simulated tilt series by `open_tilt_series`, instead of</span>
+<span class="sd">        opening the tomogram reconstructed from it by `open_image`. The tilt images</span>
+<span class="sd">        are weighted using `bfactor_increment` in the analysis.</span>
 <span class="sd">    seed : int, optional</span>
 <span class="sd">        Random seed used for the Gaussian noise.</span>
 <span class="sd">    """</span>
@@ -7818,46 +7916,61 @@ series due to the radiation damage and the weaker electron dose.</p>
     <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
     <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">*</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">n_tilt</span><span class="p">)</span>
     <span class="n">mole_layers</span> <span class="o">=</span> <span class="p">[</span><span class="n">main</span><span class="o">.</span><span class="n">mole_layers</span><span class="p">[</span><span class="n">layer_name</span><span class="p">]</span> <span class="k">for</span> <span class="n">layer_name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">components</span><span class="p">]</span>
-    <span class="n">sources</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">CylSpline</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="n">mole_layers</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">spl</span> <span class="o">:=</span> <span class="n">layer</span><span class="o">.</span><span class="n">source_spline</span><span class="p">:</span>
-            <span class="n">sources</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spl</span><span class="p">)</span>
+    <span class="n">sources</span> <span class="o">=</span> <span class="p">[</span><span class="n">layer</span><span class="o">.</span><span class="n">source_spline</span> <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="n">mole_layers</span><span class="p">]</span>
     <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Simulating projections"</span><span class="p">)</span>
-    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">_CTFInputTuple</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
-    <span class="n">bfactors</span> <span class="o">=</span> <span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
-    <span class="n">ts</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prep_radon</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span> <span class="n">bfactors</span><span class="p">)</span>
+    <span class="n">_ctf</span> <span class="o">=</span> <span class="n">CTFInput</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">ctf</span><span class="p">)</span>
+    <span class="n">sim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulate</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">)</span>
 
     <span class="k">yield</span> <span class="n">_on_radon_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-        <span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
+        <span class="n">sim</span><span class="o">.</span><span class="n">images</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">_ctf</span><span class="o">.</span><span class="n">with_bfactor</span><span class="p">(</span><span class="n">bfactor</span><span class="p">)</span>
     <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"Back-projection ..."</span><span class="p">)</span>
 
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-    <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">)</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span>
-        <span class="n">_ctf</span><span class="o">.</span><span class="n">recover</span><span class="p">(</span><span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">),</span> <span class="n">degrees</span><span class="p">),</span>
-        <span class="n">degrees</span><span class="p">,</span>
-        <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
-        <span class="n">height</span><span class="o">=</span><span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-    <span class="p">)</span>
-    <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
-        <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">img_ts</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">with_noise</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+    <span class="n">height</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># the molecules are generated by the macro recorded before opening the image</span>
+    <span class="n">macro_state</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">_macro_offset</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">_plugins_called</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">cache_path</span> <span class="o">=</span> <span class="n">_new_cache_path</span><span class="p">()</span>
 
-    <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
-    <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
-        <span class="n">rec</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">tilt</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span>
+    <span class="k">if</span> <span class="n">as_tilt_series</span><span class="p">:</span>
+        <span class="n">json_path</span> <span class="o">=</span> <span class="n">sim</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">img_ts</span><span class="p">,</span> <span class="n">light_background</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">yield from</span> <span class="n">main</span><span class="o">.</span><span class="n">open_tilt_series</span><span class="o">.</span><span class="n">arun</span><span class="p">(</span>
+            <span class="n">json_path</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="c1"># must not be finer than the tilt images</span>
+            <span class="n">reference_scale</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">),</span>
+            <span class="n">tomo_hand</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
+            <span class="n">tomo_height</span><span class="o">=</span><span class="n">height</span> <span class="o">*</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span>
+            <span class="n">bin_size</span><span class="o">=</span><span class="n">bin_size</span><span class="p">,</span>
+            <span class="n">bfactor_increment</span><span class="o">=</span><span class="n">bfactor_increment</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">proj</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">tilt_series</span><span class="o">.</span><span class="n">reference</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span><span class="n">img_ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">height</span><span class="p">)</span>
+        <span class="n">rec</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
+        <span class="n">proj</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">)</span>
+        <span class="k">del</span> <span class="n">rec</span>
+        <span class="k">yield from</span> <span class="n">_open_cached_image</span><span class="p">(</span>
+            <span class="n">main</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">,</span> <span class="n">sim</span><span class="o">.</span><span class="n">scale</span><span class="p">,</span> <span class="n">tilt_range</span><span class="p">,</span> <span class="n">bin_size</span>
+        <span class="p">)</span>
+    <span class="k">yield</span> <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
+        <span class="n">proj</span><span class="p">,</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">tomo</span><span class="o">.</span><span class="n">splines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span>
-    <span class="k">yield</span> <span class="n">main</span><span class="o">.</span><span class="n">_send_tomogram_to_viewer</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
 
     <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">callback</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_on_return</span><span class="p">():</span>
+        <span class="n">main</span><span class="o">.</span><span class="n">_macro_offset</span><span class="p">,</span> <span class="n">main</span><span class="o">.</span><span class="n">_plugins_called</span> <span class="o">=</span> <span class="n">macro_state</span>
+        <span class="n">splines</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">splines</span>
         <span class="k">for</span> <span class="n">layer</span><span class="p">,</span> <span class="n">source_spline</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">mole_layers</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
             <span class="n">main</span><span class="o">.</span><span class="n">parent_viewer</span><span class="o">.</span><span class="n">add_layer</span><span class="p">(</span><span class="n">layer</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">source_spline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">layer</span><span class="o">.</span><span class="n">source_component</span> <span class="o">=</span> <span class="n">source_spline</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">main</span><span class="o">.</span><span class="n">splines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># layers may share the same spline</span>
+                <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">source_spline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">spl</span> <span class="k">for</span> <span class="n">spl</span> <span class="ow">in</span> <span class="n">splines</span><span class="p">):</span>
+                    <span class="n">splines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">source_spline</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">splines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">main</span><span class="o">.</span><span class="n">_update_splines_in_images</span><span class="p">()</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">reset_choices</span><span class="p">()</span>
 
     <span class="k">return</span> <span class="n">_on_return</span>
 </code></pre></div></td></tr></table></div>
@@ -7884,7 +7997,8 @@ the JSON file next to the image. If the CTF is left in the tilt series
 (<code>correct="none"</code>), it is corrected by phase flipping after adding the noise, in
 the same way as <code>open_tilt_series</code>. The B-factor is already applied to the tilt
 series. The tomogram is reconstructed by direct Fourier inversion, in the same
-frame as the tomogram of the simulation.</p>
+frame as the tomogram of the simulation. It is saved in the cache directory and
+opened by <code>open_image</code>, and will be deleted when another image is opened.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -8025,7 +8139,15 @@ any pixel size.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">634</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">626</span>
+<span class="normal">627</span>
+<span class="normal">628</span>
+<span class="normal">629</span>
+<span class="normal">630</span>
+<span class="normal">631</span>
+<span class="normal">632</span>
+<span class="normal">633</span>
+<span class="normal">634</span>
 <span class="normal">635</span>
 <span class="normal">636</span>
 <span class="normal">637</span>
@@ -8101,14 +8223,7 @@ any pixel size.</p>
 <span class="normal">707</span>
 <span class="normal">708</span>
 <span class="normal">709</span>
-<span class="normal">710</span>
-<span class="normal">711</span>
-<span class="normal">712</span>
-<span class="normal">713</span>
-<span class="normal">714</span>
-<span class="normal">715</span>
-<span class="normal">716</span>
-<span class="normal">717</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
+<span class="normal">710</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulateMenu</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">()</span>
 <span class="nd">@confirm</span><span class="p">(</span>
     <span class="n">text</span><span class="o">=</span><span class="s2">"You have an opened image. Run anyway?"</span><span class="p">,</span>
@@ -8133,7 +8248,8 @@ any pixel size.</p>
 <span class="sd">    (`correct="none"`), it is corrected by phase flipping after adding the noise, in</span>
 <span class="sd">    the same way as `open_tilt_series`. The B-factor is already applied to the tilt</span>
 <span class="sd">    series. The tomogram is reconstructed by direct Fourier inversion, in the same</span>
-<span class="sd">    frame as the tomogram of the simulation.</span>
+<span class="sd">    frame as the tomogram of the simulation. It is saved in the cache directory and</span>
+<span class="sd">    opened by `open_image`, and will be deleted when another image is opened.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -8172,26 +8288,26 @@ any pixel size.</p>
             <span class="n">template_2d_intensity</span> <span class="o">=</span> <span class="n">_read_template_2d_intensity</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">template_2d_intensity</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># not used</span>
-    <span class="n">noise_sd</span> <span class="o">=</span> <span class="n">_noise_sd</span><span class="p">(</span><span class="n">template_2d_intensity</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+    <span class="n">sd</span> <span class="o">=</span> <span class="n">noise_sd</span><span class="p">(</span><span class="n">template_2d_intensity</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
     <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span> <span class="o">=</span> <span class="n">_read_degrees_and_ctf</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">callback</span><span class="p">()</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(1/3) Back-projection"</span><span class="p">)</span>
-    <span class="n">ts</span> <span class="o">=</span> <span class="n">_add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">noise_sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+    <span class="n">ts</span> <span class="o">=</span> <span class="n">add_noise</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">sd</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">ctf</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">ts</span> <span class="o">=</span> <span class="n">_flip_phase</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">_back_project</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">))</span>
+        <span class="n">ts</span> <span class="o">=</span> <span class="n">flip_phase</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span>
+    <span class="n">rec</span> <span class="o">=</span> <span class="n">back_project</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">roundint</span><span class="p">(</span><span class="n">height</span> <span class="o">/</span> <span class="n">scale</span><span class="p">))</span>
     <span class="k">yield</span> <span class="p">(</span>
         <span class="n">_on_back_projection_finished</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span>
             <span class="n">rec</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="s2">"z"</span><span class="p">),</span> <span class="n">_noise_title</span><span class="p">(</span><span class="n">noise_sd_relative</span><span class="p">)</span>
         <span class="p">)</span><span class="o">.</span><span class="n">with_desc</span><span class="p">(</span><span class="s2">"(2/3) Reading tomogram"</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">rec</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">SIMULATED_IMAGE_NAME</span>
     <span class="n">tilt_range</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">degrees</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">degrees</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
-    <span class="n">tomo</span> <span class="o">=</span> <span class="n">CylTomogram</span><span class="o">.</span><span class="n">from_image</span><span class="p">(</span>
-        <span class="n">rec</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="n">scale</span><span class="p">,</span> <span class="n">tilt</span><span class="o">=</span><span class="n">tilt_range</span><span class="p">,</span> <span class="n">binsize</span><span class="o">=</span><span class="n">bin_size</span>
+    <span class="n">cache_path</span> <span class="o">=</span> <span class="n">_new_cache_path</span><span class="p">()</span>
+    <span class="n">rec</span><span class="o">.</span><span class="n">imsave</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
+    <span class="k">del</span> <span class="n">rec</span>
+    <span class="k">yield from</span> <span class="n">_open_cached_image</span><span class="p">(</span>
+        <span class="n">main</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">tilt_range</span><span class="p">,</span> <span class="n">bin_size</span><span class="p">,</span> <span class="n">invert</span><span class="o">=</span><span class="n">invert</span>
     <span class="p">)</span>
-    <span class="n">main</span><span class="o">.</span><span class="n">_init_macro_state</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">main</span><span class="o">.</span><span class="n">_send_tomogram_to_viewer</span><span class="o">.</span><span class="n">with_args</span><span class="p">(</span><span class="n">tomo</span><span class="p">,</span> <span class="n">invert</span><span class="o">=</span><span class="n">invert</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -8310,19 +8426,7 @@ will be shifted to alleviate the local expansion.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/subwidgets/simulator.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1007</span>
-<span class="normal">1008</span>
-<span class="normal">1009</span>
-<span class="normal">1010</span>
-<span class="normal">1011</span>
-<span class="normal">1012</span>
-<span class="normal">1013</span>
-<span class="normal">1014</span>
-<span class="normal">1015</span>
-<span class="normal">1016</span>
-<span class="normal">1017</span>
-<span class="normal">1018</span>
-<span class="normal">1019</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1019</span>
 <span class="normal">1020</span>
 <span class="normal">1021</span>
 <span class="normal">1022</span>
@@ -8340,7 +8444,19 @@ will be shifted to alleviate the local expansion.</p>
 <span class="normal">1034</span>
 <span class="normal">1035</span>
 <span class="normal">1036</span>
-<span class="normal">1037</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"twist.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
+<span class="normal">1037</span>
+<span class="normal">1038</span>
+<span class="normal">1039</span>
+<span class="normal">1040</span>
+<span class="normal">1041</span>
+<span class="normal">1042</span>
+<span class="normal">1043</span>
+<span class="normal">1044</span>
+<span class="normal">1045</span>
+<span class="normal">1046</span>
+<span class="normal">1047</span>
+<span class="normal">1048</span>
+<span class="normal">1049</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">_ICON_PATH</span> <span class="o">/</span> <span class="s2">"twist.svg"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">SimulatorTools</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">twist</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">_ModeledMoleculesLayer</span><span class="p">,</span>
