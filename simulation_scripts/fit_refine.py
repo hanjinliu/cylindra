@@ -8,12 +8,14 @@ so that the errors of CFT are not included. "refine_from_true" starts from the t
 from __future__ import annotations
 
 import numpy as np
+import polars as pl
 from _common import (
     RADIUS,
     TRIM,
     Dataset,
     iter_datasets,
     make_parser,
+    monitor_progress,
     parse_args,
     print_summary,
     save,
@@ -57,6 +59,10 @@ def run(data: Dataset, increment: float, displacement: float, phase: float):
     return rows
 
 
+def summarize_errors(df: pl.DataFrame) -> pl.DataFrame:
+    return summarize(df, ["angle", "noise", "stage"], COLUMNS)
+
+
 def main():
     parser = make_parser(__doc__, seeds=12, length=300.0, noises=[5.0, 15.0])
     parser.add_argument(
@@ -65,12 +71,13 @@ def main():
     )  # fmt: skip
     args = parse_args(parser)
     rows = []
-    for data in iter_datasets(args, NAME):
-        phase = data.rng.uniform(0, 2 * np.pi)
-        for increment in args.increments:
-            rows += run(data, increment, args.displacement, phase)
-        df = save(rows, args, NAME)
-    print_summary(summarize(df, ["angle", "noise", "stage"], COLUMNS), args, NAME)
+    with monitor_progress(args, NAME, summarize_errors) as monitor:
+        for data in iter_datasets(args, NAME, monitor):
+            phase = data.rng.uniform(0, 2 * np.pi)
+            for increment in args.increments:
+                rows += run(data, increment, args.displacement, phase)
+            df = save(rows, args, NAME)
+    print_summary(summarize_errors(df), args, NAME)
 
 
 if __name__ == "__main__":

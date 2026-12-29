@@ -11,17 +11,20 @@ weighted by half of the increment, irrespective of the order of the acquisition.
 from __future__ import annotations
 
 import numpy as np
+import polars as pl
 from _common import (
     SCALE,
     TRIM,
     Dataset,
     iter_datasets,
     make_parser,
+    monitor_progress,
     parse_args,
     print_summary,
     save,
     summarize,
 )
+from _monitor import increment_label
 from acryo import BackProjectionLoader, pipe
 from acryo.alignment import ZNCCAlignment
 
@@ -29,6 +32,7 @@ from cylindra.components.landscape import Landscape
 from cylindra.components.tomogram._tilt_series import _BFactorWeight
 
 NAME = "rma"
+KEYS = ["angle", "noise", "method"]
 COLUMNS = ["total", "radial", "longitudinal", "lateral"]
 
 
@@ -77,6 +81,26 @@ def run(data: Dataset, template, increment: float, isotropic: bool, shift, trial
     return rows
 
 
+def summarize_weighted(df: pl.DataFrame) -> pl.DataFrame:
+    return summarize(df.filter(~df["isotropic"]), KEYS, COLUMNS)
+
+
+def summarize_isotropic(df: pl.DataFrame) -> pl.DataFrame:
+    # increment 0 is the control of both
+    sub = df.filter(df["isotropic"] | (df["increment"] == 0))
+    return summarize(sub, KEYS, COLUMNS)
+
+
+def summarize_all(df: pl.DataFrame) -> pl.DataFrame:
+    """Summary of all the weights for the progress page."""
+    weighted = summarize_weighted(df).with_columns(series=increment_label())
+    if not df["isotropic"].any():
+        return weighted
+    isotropic = summarize_isotropic(df).filter(pl.col("increment") != 0)
+    isotropic = isotropic.with_columns(series=increment_label(" (isotropic)"))
+    return pl.concat([weighted, isotropic], how="vertical_relaxed")
+
+
 def main():
     parser = make_parser(__doc__, seeds=6, length=200.0, noises=[5.0])
     add = parser.add_argument
@@ -91,21 +115,18 @@ def main():
     args = parse_args(parser)  # fmt: skip
     template = pipe.from_file(args.template).provide(SCALE)
     rows = []
-    for data in iter_datasets(args, NAME):
-        shift = data.rng.uniform(-args.max_offset, args.max_offset, 3)
-        for increment in args.increments:
-            for isotropic in [False, True] if args.isotropic and increment else [False]:
-                rows += run(data, template, increment, isotropic, shift, args.trials)
-        df = save(rows, args, NAME)
+    with monitor_progress(args, NAME, summarize_all) as monitor:
+        for data in iter_datasets(args, NAME, monitor):
+            shift = data.rng.uniform(-args.max_offset, args.max_offset, 3)
+            for inc in args.increments:
+                for isotropic in [False, True] if args.isotropic and inc else [False]:
+                    rows += run(data, template, inc, isotropic, shift, args.trials)
+            df = save(rows, args, NAME)
 
-    keys = ["angle", "noise", "method"]
-    summary = summarize(df.filter(~df["isotropic"]), keys, COLUMNS)
-    print_summary(summary, args, NAME)
+    print_summary(summarize_weighted(df), args, NAME)
     if args.isotropic:
-        # increment 0 is the control of both
-        sub = df.filter(df["isotropic"] | (df["increment"] == 0))
         print("Isotropic weights (low-pass control)")
-        print_summary(summarize(sub, keys, COLUMNS), args, f"{NAME}_isotropic")
+        print_summary(summarize_isotropic(df), args, f"{NAME}_isotropic")
 
 
 if __name__ == "__main__":

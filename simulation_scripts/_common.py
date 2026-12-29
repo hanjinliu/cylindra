@@ -24,6 +24,7 @@ import dask
 import impy as ip
 import numpy as np
 import polars as pl
+from _monitor import ProgressMonitor, SummaryFunc
 from acryo import Molecules
 from numpy.typing import NDArray
 
@@ -275,7 +276,29 @@ class Dataset:
     info: dict[str, float]
 
 
-def iter_datasets(args: CommonArgs, name: str) -> Iterator[Dataset]:
+def monitor_progress(
+    args: CommonArgs, name: str, summary: SummaryFunc
+) -> ProgressMonitor:
+    """Context manager that shows the progress in a HTML file, using another thread.
+
+    `summary` converts the errors saved by `save` into the summary.
+    """
+    seeds = f"{args.first_seed}"
+    if args.seeds > 1:
+        seeds += f"–{args.first_seed + args.seeds - 1}"
+    angles = ", ".join(f"{angle:g}°" for angle in args.angles)
+    return ProgressMonitor(
+        name,
+        output_path(args, name),
+        total=len(args.angles) * args.seeds * len(args.noises),
+        summary=summary,
+        label=f"{angles} (seed {seeds})",
+    )
+
+
+def iter_datasets(
+    args: CommonArgs, name: str, monitor: ProgressMonitor
+) -> Iterator[Dataset]:
     """Iterate over the simulated tilt series of all the conditions.
 
     The noise is only different in the scale between the different noise levels of the
@@ -288,6 +311,7 @@ def iter_datasets(args: CommonArgs, name: str) -> Iterator[Dataset]:
             for seed in range(args.first_seed, args.first_seed + args.seeds):
                 rng = np.random.default_rng([int(round(angle * 10)), seed])
                 mole = sim.molecules(rng.uniform(0, 2 * np.pi / NPF))
+                monitor.set_stage(f"{angle:g}°, seed {seed}: simulation")
                 tilt_series = sim.simulate(mole, args)
                 for level in args.noises:
                     # copied to use the same noise in all the levels
@@ -295,9 +319,11 @@ def iter_datasets(args: CommonArgs, name: str) -> Iterator[Dataset]:
                     json_path = tilt_series.save(path, images, light_background=True)
                     tomo = sim.open(json_path)
                     info = {"angle": angle, "noise": level, "seed": seed}
+                    monitor.set_stage(f"{angle:g}°, seed {seed}, noise {level:g}")
                     sub_rng = np.random.default_rng([int(round(angle * 10)), seed, 1])
                     yield Dataset(sim, tomo, mole, sub_rng, info)
                     tomo.tilt_series.release_cache()
+                    monitor.advance()
                     log(name, info)
     finally:
         path.unlink(missing_ok=True)
