@@ -21,6 +21,7 @@ from magicgui import magicgui
 from qtpy import QtWidgets as QtW
 
 from cylindra import _config, start
+from cylindra.project import CylindraProject
 from cylindra.widget_utils import find_dock_widget
 from cylindra.widgets import CylindraMainWidget
 from cylindra.widgets.subwidgets.measure import LOCAL_CFT, LOCAL_CFT_UP
@@ -29,10 +30,6 @@ DOCS = Path(__file__).parent.parent
 IMAGES = DOCS / "images"
 PATH_13_3 = DOCS.parent / "tests" / "13pf_MT.tif"
 PATH_TEMP = DOCS.parent / "tests" / "beta-tubulin.mrc"
-PATH_PROJECTS = [
-    DOCS.parent / "tests" / "test_project_13pf",
-    DOCS.parent / "tests" / "test_project_14pf",
-]
 
 assert PATH_13_3.exists()
 
@@ -57,16 +54,25 @@ def _viewer_screenshot(ui: CylindraMainWidget, name: str, canvas_only: bool = Tr
 def _batch_constructor(ui: CylindraMainWidget):
     """Save the batch constructor widget with two projects in the list."""
     constructor = ui.batch.constructor
-    constructor.add_projects(PATH_PROJECTS, clear=True)
-    for i, prj in enumerate(constructor.projects):
-        # show short paths that don't depend on where this script is executed
-        prj.Header.path.value = f"path/to/project-{i}"
-    ui.batch.show()
-    ui.batch.native.resize(360, 660)  # large enough to show both projects
-    QtW.QApplication.processEvents()
-    _imsave(constructor.native, "batch_constructor")
-    ui.batch.close()
-    constructor.clear_projects()
+    mole = ui.mole_layers[0].molecules
+    with tempfile.TemporaryDirectory() as tmpdir:
+        paths = [Path(tmpdir) / f"project-{i}" for i in range(2)]
+        for path in paths:
+            CylindraProject.new(PATH_13_3, scale=ui.tomogram.scale).save(
+                path,
+                splines=list(ui.splines),
+                molecules={"Mole-0": mole, "Mole-1": mole},
+            )
+        constructor.add_projects(paths, clear=True)
+        for path, prj in zip(paths, constructor.projects, strict=True):
+            # show short paths that don't depend on where this script is executed
+            prj.Header.path.value = f"path/to/{path.name}"
+        ui.batch.show()
+        ui.batch.native.resize(360, 660)  # large enough to show both projects
+        QtW.QApplication.processEvents()
+        _imsave(constructor.native, "batch_constructor")
+        ui.batch.close()
+        constructor.clear_projects()
 
 
 def main(ui: CylindraMainWidget):

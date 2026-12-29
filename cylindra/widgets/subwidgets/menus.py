@@ -376,6 +376,7 @@ class SplinesMenu(ChildWidget):
                 "blending": "translucent",
                 "contrast_limits": contrast_limits,
                 "units": ["nm"] * 3,
+                "opacity": 0.6,
                 "shading": "none",
             }
             surf = main.parent_viewer.add_surface(surface_data, **kwargs)
