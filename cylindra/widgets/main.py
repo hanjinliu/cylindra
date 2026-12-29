@@ -5,8 +5,9 @@ import impy as ip
 import macrokit as mk
 import numpy as np
 import polars as pl
-from acryo import Molecules, SubtomogramLoader
+from acryo import Molecules
 from acryo.ctf import CTFModel
+from acryo.loader import LoaderBase
 from magicclass import (
     MagicTemplate,
     bind_key,
@@ -4495,7 +4496,7 @@ class CylindraMainWidget(MagicTemplate):
         name: str,
         output_shape: "tuple[nm, nm, nm] | None" = None,
         order: int = 1,
-    ) -> SubtomogramLoader:
+    ) -> LoaderBase:
         """Create a subtomogram loader using current tomogram and a molecules layer.
 
         Parameters

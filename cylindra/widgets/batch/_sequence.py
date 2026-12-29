@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Annotated, Iterator
 
 import polars as pl
 from acryo import BatchLoader, Molecules, SubtomogramLoader
+from acryo.loader import LoaderBase
 from magicclass import (
     MagicTemplate,
     abstractapi,
@@ -31,9 +32,6 @@ from cylindra.project import CylindraProject, get_project_file
 from cylindra.utils import unwrap_wildcard
 from cylindra.widget_utils import POLARS_NAMESPACE, capitalize, norm_polars_expr
 from cylindra.widgets.batch._utils import PathInfo, TempFeatures
-
-if TYPE_CHECKING:
-    from acryo import BackProjectionLoader
 
 
 class SelectionOperations(StrEnum):
@@ -256,7 +254,7 @@ class Project(MagicTemplate):
 
     @nogui
     @do_not_record
-    def get_loader(self, order: int = 3) -> "SubtomogramLoader | BackProjectionLoader":
+    def get_loader(self, order: int = 3) -> LoaderBase:
         """Get the subtomogram loader of this project"""
         project = CylindraProject.from_file(self.path)
         with project.open_project() as dir:

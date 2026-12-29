@@ -9,12 +9,13 @@ import mrcfile
 import numpy as np
 import polars as pl
 import pytest
-from acryo import Molecules, SubtomogramLoader
+from acryo import Molecules
 from scipy import ndimage as ndi
 from skimage.registration import phase_cross_correlation
 
 from cylindra._projection import tilt_ranks
 from cylindra.components import CylTomogram
+from cylindra.components.tomogram._binned_loader import BinnedSubtomogramLoader
 from cylindra.const import SEAM_SEARCH_RESULT
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import PropertyNames as H
@@ -190,7 +191,7 @@ def test_from_tilt_series(tilt_series_files: TiltSeriesFiles):
     assert img4.shape == (9, 51, 26)
     assert tomo.available_binsizes() == [1, 4]
     loader = tomo.get_subtomogram_loader(mole, (10.0, 10.0, 10.0), binsize=4)
-    assert isinstance(loader, SubtomogramLoader)
+    assert isinstance(loader, BinnedSubtomogramLoader)
 
     src.release_cache()
     assert not src.is_cache_enabled

@@ -62,13 +62,13 @@ cylindra --help
 ## Implemented Functions
 
 - Automatic/manual fitting of splines to cylindrical structures in 3D.
-- Analyze lattice structures (such as lattice spacing and skew angle) using Cylindric
+- Analyze lattice structures (such as lattice spacing and skew angle) using Cylindrical
   Fourier transformation.
 - Automatic determination of polarity, protofilament number etc.
 - Monomer mapping along splines for subtomogram averaging and alignment.
 - Microtubule seam search with or without binding proteins.
 - Subtomogram alignment with 2D constraint.
-- Tomogram simulation of cylindric structures.
+- Tomogram simulation of cylindrical structures.
 - Efficient manual picking along cylindrical structures.
 
 ## Prerequisite and Recommendations
@@ -86,7 +86,7 @@ cylindra --help
 If you encountered any bugs or have any requests, feel free to
 [report an issue](https://github.com/hanjinliu/cylindra/issues/new).
 (We'll appreciate if you find some methods are over-fitted to microtubules and do not
-work well on other cylindric structures)
+work well on other cylindrical structures)
 
 For better reproducibility, please copy your environments from `Others > cylindra info`
 and the recorded macro from `Others > Macro > Show macro`.

@@ -8,8 +8,8 @@ import impy as ip
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
-from acryo import BackProjectionLoader, BatchLoader, Molecules, SubtomogramLoader
-from acryo.loader import ExtractedSubvolumeLoader
+from acryo import BatchLoader, Molecules
+from acryo.loader import ExtractedSubvolumeLoader, LoaderBase
 from magicclass import (
     MagicTemplate,
     abstractapi,
@@ -568,8 +568,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
                 alignment_model=aln.with_params(
                     rotations=rotations,
                     cutoff=cutoff,
-                    tilt=inputs.loader.tilt_model,
-                ),
+                ),  # the tilt model is given by the loader
             ).normed()
             yield thread_worker.description(f"RMA alignment {_p_ind}")
             mole, results = landscape.run_annealing_along_spline(
@@ -682,14 +681,18 @@ class BatchSubtomogramAveraging(MagicTemplate):
             # constructed around the initial molecules so that the annealing can be
             # resumed in the next iteration, and the averages for FSC are resampled
             # from the extracted subtomograms at the aligned molecules.
+            extracted: list[ExtractedSubvolumeLoader] = []
             for ith, inputs in enumerate(sub_inputs):
                 yield thread_worker.description(
                     f"Extracting subtomograms ({ith + 1}/{num_splines})"
                 )
-                inputs.loader = inputs.loader.extract_subtomograms(
-                    Path(tmpdir) / f"spline-{ith}", chunksize=64, apply_prefilter=True
+                extracted.append(
+                    inputs.loader.extract_subtomograms(
+                        Path(tmpdir) / f"spline-{ith}",
+                        chunksize=64,
+                        apply_prefilter=True,
+                    )
                 )
-            extracted = [inputs.loader for inputs in sub_inputs]
             yield thread_worker.description(_pdesc.align_tf_0(_alignment_state))
             result = _alignment_state.fsc_step_init(
                 _join_extracted_halves(extracted, halves), max_shifts, max_rotations,
@@ -720,7 +723,7 @@ class BatchSubtomogramAveraging(MagicTemplate):
                             f"Landscape construction {_p_ind} of iteration {_iter}"
                         )
                         landscape = _alignment_state.built_landscape_step(
-                            inputs.loader, half=halves[ith]
+                            extracted[ith], half=halves[ith]
                         )
                         if annealing is None:
                             annealing = _alignment_state.prep_annealing_step(
@@ -834,14 +837,19 @@ class BatchSubtomogramAveraging(MagicTemplate):
             # the best results of the last iteration, so that the annealing is resumed
             # with rotations searched around them. Subvolumes in any orientation,
             # including the reverse one, are resampled from the extracted subtomograms.
+            extracted: list[ExtractedSubvolumeLoader] = []
             for ith, inputs in enumerate(sub_inputs):
                 yield thread_worker.description(
                     f"Extracting subtomograms ({ith + 1}/{num_splines})"
                 )
-                inputs.loader = inputs.loader.extract_subtomograms(
-                    Path(tmpdir) / f"spline-{ith}", chunksize=64, apply_prefilter=True
+                extracted.append(
+                    inputs.loader.extract_subtomograms(
+                        Path(tmpdir) / f"spline-{ith}",
+                        chunksize=64,
+                        apply_prefilter=True,
+                    )
                 )
-                mole = inputs.loader.molecules
+                mole = extracted[ith].molecules
                 if randomize_roll_angle:
                     mole = template_free.randomize_roll(mole, rng)
                 if optimize_polarity:
@@ -849,7 +857,6 @@ class BatchSubtomogramAveraging(MagicTemplate):
                     initial_refs.append((mole, mole_rev))
                 else:
                     initial_refs.append((mole,))
-            extracted = [inputs.loader for inputs in sub_inputs]
             yield thread_worker.description(_pdesc.align_tf_0(_alignment_state))
             result = _alignment_state.fsc_step_init(
                 join_extracted_loaders(extracted, [refs[0] for refs in initial_refs]),
@@ -1232,7 +1239,7 @@ def _coerce_aligned_name(name: str, loaders: LoaderList):
 
 @dataclass
 class LoaderOnSpline:
-    loader: SubtomogramLoader | BackProjectionLoader | ExtractedSubvolumeLoader
+    loader: LoaderBase
     image_id: int
     molecule_id: str
     spline: CylSpline
