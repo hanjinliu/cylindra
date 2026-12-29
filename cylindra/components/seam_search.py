@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 import impy as ip
 import numpy as np
 import polars as pl
-from acryo import Molecules, SubtomogramLoader
+from acryo import Molecules
 from acryo.backend import Backend
+from acryo.loader import LoaderBase
 from acryo.loader._misc import lazy_average
 from dask import array as da
 from numpy.typing import NDArray
@@ -43,7 +44,7 @@ class SeamSearcher(ABC):
             labels.append(sl)
         return np.stack(labels, axis=0)
 
-    def calc_averages(self, loader: SubtomogramLoader) -> ip.ImgArray:
+    def calc_averages(self, loader: LoaderBase) -> ip.ImgArray:
         # prepare all the labels in advance
         labels = self.label_with_seam(loader.molecules.count())
 
@@ -153,7 +154,7 @@ class CorrelationSeamSearcher(SeamSearcher):
 
     def search(
         self,
-        loader: SubtomogramLoader,
+        loader: LoaderBase,
         template: ip.ImgArray,
         anti_template: ip.ImgArray | None = None,
         mask: NDArray[np.float32] | None = None,
@@ -357,12 +358,12 @@ def prep_seam_search_input(
     mole: Molecules,
     npf: int | None,
     order: int,
-) -> tuple[SubtomogramLoader, int]:
+) -> tuple[LoaderBase, int]:
     """Prepare the subtomogram loaders for seam search.
 
     Returns
     -------
-    tuple[SubtomogramLoader, int]
+    tuple[LoaderBase, int]
         The subtomogram loader for signal and the number of protofilaments.
     """
     loader_s = tomo.get_subtomogram_loader(mole, order=order)

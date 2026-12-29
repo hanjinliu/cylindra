@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from fnmatch import fnmatch
+from typing import TYPE_CHECKING
 
 from cylindra.cli._base import ParserBase, coerce_output_filename, get_polars_expr
 from cylindra.core import collect_projects
+
+if TYPE_CHECKING:
+    from acryo.loader import LoaderBase
 
 
 class ParserAverage(ParserBase):
@@ -83,7 +87,7 @@ def get_loader(
     size: float,
     filter: str | None = None,
     order: int = 3,
-):
+) -> LoaderBase:
     col = collect_projects(project)
     if "*" in molecules:
 

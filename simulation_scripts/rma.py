@@ -22,7 +22,7 @@ from _common import (
     save,
     summarize,
 )
-from acryo import pipe
+from acryo import BackProjectionLoader, pipe
 from acryo.alignment import ZNCCAlignment
 
 from cylindra.components.landscape import Landscape
@@ -36,6 +36,7 @@ def run(data: Dataset, template, increment: float, isotropic: bool, shift, trial
     sim, tomo, true = data.sim, data.tomo, data.molecules
     tomo.set_bfactor_increment(0.0 if isotropic else increment)
     loader = tomo.get_subtomogram_loader(true.translate_internal(shift), order=3)
+    assert isinstance(loader, BackProjectionLoader)  # opened from the tilt series
     if isotropic:
         num = len(tomo.tilt_series.tilt_series.tilt_angles)
         loader = loader.with_reconstruction_filters(

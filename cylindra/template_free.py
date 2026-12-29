@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Sequence
 import impy as ip
 import numpy as np
 import polars as pl
-from acryo import Molecules, SubtomogramLoader, alignment, pipe
+from acryo import Molecules, alignment, pipe
 from acryo.loader import ExtractedSubvolumeLoader, LoaderBase
 from acryo.loader._extracted import SUBVOLUME_INDEX
 from numpy.typing import NDArray
@@ -562,7 +562,7 @@ class BaseAnnealingAlignmentState(BaseAlignmentState[RMAAlignmentResult]):
 
     def built_landscape_step(
         self,
-        loader: SubtomogramLoader,
+        loader: LoaderBase,
         norm: bool = True,
         half: int | None = None,
     ) -> Landscape:
@@ -571,7 +571,7 @@ class BaseAnnealingAlignmentState(BaseAlignmentState[RMAAlignmentResult]):
 
     def built_landscapes_step(
         self,
-        loaders: Sequence[SubtomogramLoader],
+        loaders: Sequence[LoaderBase],
         norm: bool = True,
         half: int | None = None,
     ) -> list[Landscape]:

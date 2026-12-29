@@ -14,12 +14,13 @@ from numpy.typing import NDArray
 
 from cylindra._config import get_config
 from cylindra._io import lazy_imread
+from cylindra.components.tomogram._binned_loader import BinnedSubtomogramLoader
 from cylindra.const import nm
 from cylindra.utils import parse_tilt_model
 
 if TYPE_CHECKING:
-    from acryo import BackProjectionLoader
     from acryo.projection import TiltSeries
+    from dask import array as da
 
     from cylindra.components.tomogram._tilt_series import TiltSeriesSource
 
@@ -773,8 +774,11 @@ class Tomogram:
         output_shape: tuple[nm, nm, nm] | None = None,
         binsize: int = 1,
         order: int = 1,
-    ) -> SubtomogramLoader | BackProjectionLoader:
+    ) -> LoaderBase:
         """Create a subtomogram loader from molecules.
+
+        The molecules of the loader, including those after alignment, are always in the
+        coordinates of the tomogram for any bin size.
 
         If the tomogram is opened from a tilt series, subtomograms of bin sizes without
         multi-scale images are reconstructed from the tilt series.
@@ -794,8 +798,6 @@ class Tomogram:
             except ValueError:
                 img = self.image
         else:
-            tr = -self.multiscale_translation(binsize)
-            mole = mole.translate([tr, tr, tr])
             img = self.get_multiscale(binsize)
 
         kwargs = {
@@ -805,7 +807,7 @@ class Tomogram:
         }
         if output_shape is not None:
             kwargs["output_shape"] = tuple(self.nm2pixel(output_shape, binsize=binsize))
-        return SubtomogramLoader(img.value, mole, **kwargs)
+        return self._image_loader(img.value, mole, binsize, **kwargs)
 
     def get_subtomogram_and_noise_loader(
         self,
@@ -832,8 +834,6 @@ class Tomogram:
             raise ValueError("The tomogram does not have half tomograms.")
         img1, img2 = self._image_halves
         if binsize > 1:
-            tr = -self.multiscale_translation(binsize)
-            mole = mole.translate([tr, tr, tr])
             img1 = img1.binning(binsize, check_edges=False)
             img2 = img2.binning(binsize, check_edges=False)
 
@@ -844,9 +844,22 @@ class Tomogram:
         if output_shape is not None:
             kwargs["output_shape"] = tuple(self.nm2pixel(output_shape, binsize=binsize))
         return (
-            SubtomogramLoader(img1.value + img2.value, mole, **kwargs),
-            SubtomogramLoader(img1.value - img2.value, mole, **kwargs),
+            self._image_loader(img1.value + img2.value, mole, binsize, **kwargs),
+            self._image_loader(img1.value - img2.value, mole, binsize, **kwargs),
         )
+
+    def _image_loader(
+        self,
+        img: NDArray[np.float32] | da.Array,
+        mole: Molecules,
+        binsize: int,
+        **kwargs,
+    ) -> LoaderBase:
+        """Loader of the image of the bin size, with molecules of the tomogram."""
+        loader = SubtomogramLoader(img, mole, **kwargs)
+        if binsize == 1:
+            return loader
+        return BinnedSubtomogramLoader(loader, self.multiscale_translation(binsize))
 
 
 def _norm_dtype(img: ip.LazyImgArray):

@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 import napari
 import numpy as np
 import polars as pl
-from acryo import Molecules, SubtomogramLoader, alignment, pipe
+from acryo import Molecules, alignment, pipe
+from acryo.loader import LoaderBase
 from magicclass import (
     MagicTemplate,
     abstractapi,
@@ -93,7 +94,7 @@ from cylindra.widgets._widget_ext import MultiFileEdit, RotationsEdit
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
-    from acryo.loader import ExtractedSubvolumeLoader, LoaderBase
+    from acryo.loader import ExtractedSubvolumeLoader
     from acryo.projection import TiltSeries
     from dask.array.core import Array
     from napari.layers import Image
@@ -763,7 +764,7 @@ class SubtomogramAveraging(ChildWidget):
         molecules: Molecules,
         shape: tuple[nm, nm, nm] = None,
         order: int = 1,
-    ) -> SubtomogramLoader:
+    ) -> LoaderBase:
         """
         Returns proper subtomogram loader, template image and mask image that matche the
         bin size.
@@ -3135,7 +3136,7 @@ class SubtomogramAveraging(ChildWidget):
         bin_size: int = 1,
         method: str = "zncc",
         norm: bool = True,
-    ) -> tuple[Landscape, SubtomogramLoader]:
+    ) -> tuple[Landscape, LoaderBase]:
         parent = self._get_main()
         loader = parent.tomogram.get_subtomogram_loader(
             molecules, binsize=bin_size, order=order
@@ -3245,7 +3246,7 @@ def _coerce_aligned_name(name: str, viewer: "napari.Viewer"):
 
 
 def _normalize_average(
-    avg: "NDArray[np.float32]", loader: "LoaderBase"
+    avg: "NDArray[np.float32]", loader: LoaderBase
 ) -> "NDArray[np.float32]":
     """Restore the amplitude of the average if the tilt images are weighted."""
     return AverageNormalizer.from_loader(loader)(avg, loader.scale)
@@ -3482,7 +3483,7 @@ def _classify_em_impl(
     return result
 
 
-def _post_classify_em(result, loader: SubtomogramLoader, all_moles: Molecules):
+def _post_classify_em(result, loader: LoaderBase, all_moles: Molecules):
     avgs = ip.asarray(
         _normalize_average(np.stack(result.class_templates, axis=0), loader),
         axes=["cls", "z", "y", "x"],
