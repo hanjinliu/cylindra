@@ -3197,8 +3197,9 @@ otherwise, some components will be dimmer than others.</p>
 </div>
 <h2 id="simulate-tomograms-from-molecules">Simulate Tomograms from Molecules</h2>
 <p>There are several methods to simulate images from molecules.</p>
-<div class="admonition warning">
-<p class="admonition-title">Change in v1.4.0</p>
+<details class="warning">
+<summary>Changes in v1.4.0</summary>
+<p>v1.4.0 introduced several breaking changes.</p>
 <ol>
 <li>Projection and back-projection are now performed in Fourier space. Results may
    differ from previous versions that performed projection in real space.</li>
@@ -3218,7 +3219,7 @@ otherwise, some components will be dimmer than others.</p>
    parameters from the files saved by <code>simulate_tilt_series</code>. The arguments
    <code>tilt_range</code> and <code>ctf</code> were removed.</li>
 </ol>
-</div>
+</details>
 <h3 id="1-simulate-tomograms-and-save-as-image-files">1. Simulate tomograms and save as image files</h3>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="simulate_tomogram(components, save_dir, noise_sd_relative=[10.0], tilt_range=(-60.0, 60.0), n_tilt=41, ctf=None, bfactor=5.0, bfactor_increment=100.0, seed=None)" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.simulate_tomogram"><code>simulate_tomogram</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Simulate tomogram</code></p>

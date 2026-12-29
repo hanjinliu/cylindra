@@ -3201,24 +3201,6 @@ taking the power, <span class="arithmatex">\(|\sum_r w^*(r) c(r)|^2\)</span>.</p
 <p>Profile <span class="arithmatex">\(w(r)\)</span> can be calculated from the global CFT. Since the filter is made from
 the same spline, this method may not be optimal for very heterogeneous structures.</p>
 </details>
-<details class="example">
-<summary>Use your own radial templates</summary>
-<p>From the Python API, a <code>RadialTemplates</code> object can be passed instead of
-<code>"global"</code>, for example to use templates averaged over many splines or made from
-another tomogram. The radii of templates are offsets from the spline radius, so a
-template is placed at the radius of each anchor, and templates of 13- and
-14-protofilament microtubules can be compared at the same position of the wall.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cylindra.components</span><span class="w"> </span><span class="kn">import</span> <span class="n">RadialTemplates</span>
-
-<span class="n">tomo</span> <span class="o">=</span> <span class="n">ui</span><span class="o">.</span><span class="n">tomogram</span>
-<span class="n">prof</span> <span class="o">=</span> <span class="n">tomo</span><span class="o">.</span><span class="n">global_radial_ft_profiles</span><span class="p">(</span><span class="n">i</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># radial profiles of the h and v peaks</span>
-<span class="n">tmpl</span> <span class="o">=</span> <span class="n">RadialTemplates</span><span class="o">.</span><span class="n">from_profiles</span><span class="p">(</span><span class="n">prof</span><span class="p">)</span>
-<span class="n">tomo</span><span class="o">.</span><span class="n">local_cft_params</span><span class="p">(</span><span class="n">i</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">radial_templates</span><span class="o">=</span><span class="n">tmpl</span><span class="p">)</span>
-</code></pre></div>
-<p>Templates depend on the direction of the spline. If the target spline has the
-opposite direction, use <code>tmpl.invert()</code>. Radii not covered by the templates are
-ignored, so the templates should cover the whole radial range of the analysis.</p>
-</details>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>Double-check that the tomogram is dark-background and the spline configuration is
@@ -3424,11 +3406,9 @@ differ, because</p>
 <p>If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
 is strongly elongated in the z direction by the missing wedge. The protofilaments on the
 upper side are extended to the lower side, and vice versa, so the mirror image of the
-cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
-Therefore, the measured twist has an error, which changes periodically with the
-rotation of the protofilaments around the cylinder axis. The error is zero if the
-cylinder is not twisted, and is small if the region is long enough to separate the two
-peaks of the opposite twists, such as global-CFT of a long spline.</p>
+cylinder is mixed into the tomogram.</p>
+<p>The twist of the mirror image is opposite. Therefore, the measured twist has a bias
+toward 0&deg;.</p>
 <p>For each possible number of protofilaments <span class="arithmatex">\(n\)</span>, let <span class="arithmatex">\(c(r, y)\)</span> be the coefficient of the
 angular frequency <span class="arithmatex">\(n\)</span> of the cylinder at each radius and longitudinal position. The
 observed coefficient is:</p>
@@ -3442,12 +3422,6 @@ it can be corrected by the <code>correct_mirror_image</code> argument of <code>l
 <div class="arithmatex">\[
 c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
 \]</div>
-<p><span class="arithmatex">\(\epsilon\)</span> is calculated for each position of the spline. A single straight protofilament
-in the direction of the spline is projected to the tilt images and reconstructed in the
-same way as the tomogram. The blurred image of the protofilament is placed on the circle
-of the spline radius to calculate <span class="arithmatex">\(\epsilon\)</span> of all the protofilament numbers in the
-range of the spline config. Therefore, the protofilament number does not have to be
-determined before the correction.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <ul>
@@ -3457,8 +3431,7 @@ determined before the correction.</p>
   possible. Otherwise, <span class="arithmatex">\(\epsilon\)</span> may be wrong, especially if the spline is close to
   90° from the tilt axis.</li>
 <li>If the spline is close to 90° from the tilt axis, <span class="arithmatex">\(\epsilon\)</span> is very sensitive to
-  the direction of the spline. It is limited to 0.5, so the mirror image is not
-  fully corrected. Fit the spline precisely before the analysis.</li>
+  the direction of the spline.</li>
 </ul>
 </div>
 

@@ -553,23 +553,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Fit Manually">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#fit-filaments-perpendicular-to-the-tilt-axis" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fit filaments perpendicular to the tilt axis
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -2807,23 +2790,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Fit Manually">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#fit-filaments-perpendicular-to-the-tilt-axis" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fit filaments perpendicular to the tilt axis
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -2939,7 +2905,7 @@ following methods instead.</p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Splines &gt; Fitting &gt; Fit splines by centroid</code></p>
 </div>
 <h3 id="refine-the-fitting">Refine the fitting</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="refine_splines(splines=None, max_interval=30, err_max=0.8, corr_allowed=0.9, bin_size=1)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.refine_splines"><code>refine_splines</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="refine_splines(splines=None, max_interval=30, err_max=0.8, corr_allowed=0.9, bin_size=1, monomer_diameter_prior=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.refine_splines"><code>refine_splines</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Splines &gt; Fitting &gt; Refine splines</code></p>
 <p>This method is to further refine the splines after rough fitting. In this function, the
 lattice helical parameters at this moment are determined by
@@ -2957,6 +2923,10 @@ spline axis is calculated.</p>
 <li>"correlation allowed" is the top correlation coefficients allowed to make the
    average. Setting to &lt;1 will exclude the badly aligned sub-volumes.</li>
 <li>Available bin sizes are listed up in the "bin size" combo box.</li>
+<li>"monomer diameter prior (nm)" is the prior for the monomer diameter. If given,
+   the expected number of protofilaments is calculated from the radius and used as a
+   prior in the global-CFT analysis. It is not used for the splines that already have
+   the global properties.</li>
 </ol>
 </details>
 <h2 id="fit-manually">Fit Manually</h2>
@@ -2969,7 +2939,8 @@ splines manually in a new window.</p>
 structure. You can move along the spline by changing the "Position" box (<span class="keys"><kbd class="key-arrow-up">Up</kbd></span>,
 <span class="keys"><kbd class="key-arrow-down">Down</kbd></span>), or go to other splines by changing the "Spline No." box (<span class="keys"><kbd class="key-arrow-left">Left</kbd></span>,
 <span class="keys"><kbd class="key-arrow-right">Right</kbd></span>).</p>
-<h3 id="fit-filaments-perpendicular-to-the-tilt-axis">Fit filaments perpendicular to the tilt axis</h3>
+<details class="tip">
+<summary>Fit filaments perpendicular to the tilt axis</summary>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
 <p>If the filament is nearly perpendicular to the tilt axis, the projection is elongated
 along the z axis. In this case, switch on "Layer-line projection" to show the power of
@@ -2977,6 +2948,7 @@ the axial layer line, where the cylinder appears as a ring. Example below shows
 layer-line projection extracts more information of the microtubule cross section,
 especially the resolution along the z axis.</p>
 <p><img alt="layer_line_projection" loading="lazy," src="../images/layer-line-projection.png" width="400px" /></p>
+</details>
 <h2 id="the-spline-object">The Spline Object</h2>
 <p>All the registered <code>Spline</code> objects are stored in the <code>ui.splines</code> property. It is a <code>list</code> like structure with all the registered splines as its elements.</p>
 <div class="highlight"><pre><span></span><code><span class="n">spl</span> <span class="o">=</span> <span class="n">ui</span><span class="o">.</span><span class="n">splines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># the first Spline object</span>
