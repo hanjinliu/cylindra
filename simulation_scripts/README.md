@@ -59,6 +59,9 @@ each image decays with the order of the acquisition (dose-symmetric), and white 
 added. All the conditions of the same seed are analyzed using the same images, so that
 they can be compared as pairs.
 
+The images are created by `cylindra.simulate`, which is also used by the simulator of the
+GUI. The GUI is not needed.
+
 ## Output
 
 Files are saved in `simulation_scripts/results` (`--out`).
@@ -83,7 +86,7 @@ radius of the centers of the template images, so that it is not 0 on average.
 ## Adding a script
 
 1. Create the options by `make_parser` and `parse_args`. Options only for the script can be
-   added to the parser.
+   added to the parser. The common options are typed in `CommonArgs`.
 2. Iterate over the simulated tilt series by `iter_datasets`. Each `Dataset` has the
    tomogram, the true molecules and the true structure (`sim`).
 3. Analyze the tomogram in each condition, and append the errors to a list of dictionaries

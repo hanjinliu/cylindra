@@ -14,8 +14,8 @@ from numpy.testing import assert_allclose
 from cylindra._projection import project_molecules, tilt_bfactors
 from cylindra.components import CylSpline, CylTomogram
 from cylindra.const import PropertyNames as H
+from cylindra.simulate import projected_tilt_series
 from cylindra.widgets import CylindraMainWidget
-from cylindra.widgets.subwidgets.simulator import _simulated_tilt_series
 
 from ._const import TEST_DIR
 
@@ -53,7 +53,8 @@ def signals() -> dict[float, np.ndarray]:
     ctf = CTFModel.from_kv(300, 2.7, defocus=DEFOCUS, amplitude=0.07)
     out = {}
     for inc in [0.0, 80.0]:
-        bfactors = tilt_bfactors(DEGREES, 5.0, inc)
+        # tilt angles of the tilt series are inverted
+        bfactors = tilt_bfactors(-DEGREES, 5.0, inc)
         image = project_molecules(components, DEGREES, SHAPE, SCALE, ctf, bfactors)
         out[inc] = image / image.std(axis=(1, 2)).max()
     return out
@@ -66,7 +67,7 @@ def _tomogram(
     image = image + rng.normal(scale=noise, size=image.shape)
     mrcfile.write(path, image.astype(np.float32), overwrite=True)
     params = TiltSeriesCTF([DEFOCUS] * len(DEGREES), voltage=300) if ctf else None
-    ts = _simulated_tilt_series(DEGREES, SCALE, image.shape[1:], ctf=params)
+    ts = projected_tilt_series(DEGREES, SCALE, image.shape[1:], ctf=params)
     reference = ip.zeros(tuple(s // 4 for s in SHAPE), dtype=np.float32, axes="zyx")
     reference = reference.set_scale(zyx=SCALE * 4, unit="nm")
     return CylTomogram.from_tilt_series(
@@ -183,7 +184,7 @@ def test_measure_bfactor_increment_in_gui(
     ui: CylindraMainWidget, signals: dict[float, np.ndarray], tmp_path: Path
 ):
     _tomogram(signals[80.0], tmp_path / "ts.mrc", noise=2.0)
-    ts = _simulated_tilt_series(
+    ts = projected_tilt_series(
         DEGREES, SCALE, SHAPE[1:], TiltSeriesCTF([DEFOCUS] * len(DEGREES), voltage=300)
     )
     ts = ts.replace(image_path=tmp_path / "ts.mrc", image_indices=np.arange(25))

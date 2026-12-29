@@ -8,6 +8,7 @@ conditions, so that the results can be compared as pairs.
 from __future__ import annotations
 
 import argparse
+import copy
 import sys
 import time
 from collections.abc import Iterator, Sequence
@@ -21,28 +22,29 @@ except Exception:  # broken installation of an optional dependency of napari
 
 import dask
 import impy as ip
-import mrcfile
 import numpy as np
 import polars as pl
-from acryo import Molecules, pipe
-from acryo.ctf import CTFModel, TiltSeriesCTF
+from acryo import Molecules
 from numpy.typing import NDArray
 
-from cylindra._projection import project_molecules, tilt_bfactors
 from cylindra.components import CylSpline, CylTomogram
 from cylindra.components.spline import SplineConfig
-from cylindra.widgets.subwidgets.simulator import (
-    _noise_sd,
-    _simulated_tilt_series,
-    _template_2d_intensity_of,
-)
+from cylindra.simulate import CTFInput, SimulatedTiltSeries, simulate_tilt_series
 
 ANGLES = (0.0, 20.0, 45.0, 80.0)
 DEFAULT_TEMPLATE = Path(__file__).parents[1] / "tests" / "beta-tubulin.mrc"
 
 SCALE = 0.5  # nm/pixel
 DEGREES = np.linspace(-60.0, 60.0, 61)
-VOLTAGE, CS, DEFOCUS, AMPLITUDE = 300.0, 2.7, -3.5, 0.07
+CTF = CTFInput.from_dict(
+    {
+        "kv": 300.0,
+        "spherical_aberration": 2.7,
+        "defocus": -3.5,
+        "amplitude": 0.07,
+        "correct": "none",  # corrected when the tilt series is opened
+    }
+)
 BFACTOR = 5.0  # nm^2, B-factor of the first image
 
 NPF, START, RADIUS = 13, 3, 11.2
@@ -72,6 +74,36 @@ _T0 = time.time()
 
 def log(*args):
     print(f"[{time.time() - _T0:.0f}s]", *args, flush=True)
+
+
+class CommonArgs(argparse.Namespace):
+    """Arguments common to all the scripts, which are added by `make_parser`.
+
+    The options only for a script are also the attributes, but they are not typed.
+    """
+
+    angles: list[float]
+    """Angles (deg) between the microtubule and the tilt axis."""
+    increments: list[float]
+    """`bfactor_increment` (nm^2) used in the analysis, sorted. The first one is 0."""
+    damage: float
+    """True increment of the B-factor (nm^2) in the simulation."""
+    noises: list[float]
+    """SD of the noise relative to the 2D intensity of the template (positive)."""
+    seeds: int
+    """Number of the simulations of each condition."""
+    first_seed: int
+    """First seed."""
+    length: float
+    """Length of the microtubule (nm)."""
+    template: Path
+    """Path to the template image of a tubulin monomer, which exists."""
+    workers: int
+    """Number of the threads."""
+    out: Path
+    """Output directory, which exists."""
+    tag: str
+    """Suffix of the output files. Empty if not given."""
 
 
 def make_parser(description: str, *, seeds: int, length: float, noises: list[float]):
@@ -132,8 +164,9 @@ def make_parser(description: str, *, seeds: int, length: float, noises: list[flo
     return parser  # fmt: skip
 
 
-def parse_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
-    args = parser.parse_args()
+def parse_args(parser: argparse.ArgumentParser) -> CommonArgs:
+    """Parse and check the command line arguments, and prepare for the simulation."""
+    args = parser.parse_args(namespace=CommonArgs())
     if any(noise <= 0 for noise in args.noises):
         parser.error("--noises must be positive")
     if not args.template.exists():
@@ -144,7 +177,7 @@ def parse_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
     return args
 
 
-def output_path(args: argparse.Namespace, name: str) -> Path:
+def output_path(args: CommonArgs, name: str) -> Path:
     suffix = f"_{args.tag}" if args.tag else ""
     return args.out / f"{name}{suffix}.csv"
 
@@ -155,8 +188,6 @@ class Simulation:
 
     angle: float
     length: float
-    template: Path
-    damage: float
     spline: CylSpline = field(init=False)
 
     def __post_init__(self):
@@ -195,40 +226,26 @@ class Simulation:
         model = self.spline.cylinder_model(offsets=(0.0, azimuth))
         return model.to_molecules(self.spline)
 
-    def project(self, mole: Molecules) -> NDArray[np.float32]:
-        """Tilt series without noise."""
-        ctf = CTFModel.from_kv(VOLTAGE, CS, defocus=DEFOCUS, amplitude=AMPLITUDE)
-        # tilt angles of the output are inverted, see `_simulated_tilt_series`
-        bfactors = tilt_bfactors(-DEGREES, BFACTOR, self.damage)
-        template = pipe.from_file(self.template).provide(SCALE)
-        out = project_molecules(
-            [(mole, template)], DEGREES, self.shape, SCALE, ctf=ctf, bfactors=bfactors
+    def simulate(self, mole: Molecules, args: CommonArgs) -> SimulatedTiltSeries:
+        """Simulate the tilt series without noise."""
+        return simulate_tilt_series(
+            [(mole, args.template)],
+            DEGREES,
+            self.shape,
+            SCALE,
+            ctf=CTF,
+            bfactor=BFACTOR,
+            bfactor_increment=args.damage,
         )
-        return np.asarray(out, dtype=np.float32)
 
-    def open(self, images: NDArray[np.float32], path: Path) -> CylTomogram:
-        """Save the tilt series and open it as in the GUI."""
-        with mrcfile.new(path, overwrite=True) as mrc:
-            mrc.set_data(-images)  # light background
-            mrc.voxel_size = SCALE * 10
-        ctf = TiltSeriesCTF(
-            defocus_u=np.full(DEGREES.size, DEFOCUS),
-            voltage=VOLTAGE,
-            spherical_aberration=CS,
-            amplitude_contrast=AMPLITUDE,
-        )
-        ts = _simulated_tilt_series(DEGREES, SCALE, self.shape[1:], ctf=ctf)
+    def open(self, path: Path) -> CylTomogram:
+        """Open the simulated tilt series without the coarse tomogram."""
         # the reference is only for visualization
         ref_shape = tuple(max(s // 8, 1) for s in self.shape)
         reference = ip.zeros(ref_shape, dtype=np.float32, axes="zyx")
         reference.set_scale(zyx=SCALE * 8, unit="nm")
         return CylTomogram.from_tilt_series(
-            ts.replace(image_path=path),
-            reference,
-            reference_binsize=8,
-            tomo_hand=-1,
-            shape=self.shape,
-            tomogram_center=tuple(self.center),
+            path, reference, reference_binsize=8, tomo_hand=-1, shape=self.shape
         )
 
     def spline_errors(self, spl: CylSpline) -> dict[str, float]:
@@ -258,25 +275,25 @@ class Dataset:
     info: dict[str, float]
 
 
-def iter_datasets(args: argparse.Namespace, name: str) -> Iterator[Dataset]:
+def iter_datasets(args: CommonArgs, name: str) -> Iterator[Dataset]:
     """Iterate over the simulated tilt series of all the conditions.
 
     The noise is only different in the scale between the different noise levels of the
     same seed. The random generator of a dataset depends on the angle and the seed.
     """
-    intensity = _template_2d_intensity_of(args.template)
     path = args.out / f"{output_path(args, name).stem}_{args.first_seed}.mrc"
     try:
         for angle in args.angles:
-            sim = Simulation(angle, args.length, args.template, args.damage)
+            sim = Simulation(angle, args.length)
             for seed in range(args.first_seed, args.first_seed + args.seeds):
                 rng = np.random.default_rng([int(round(angle * 10)), seed])
                 mole = sim.molecules(rng.uniform(0, 2 * np.pi / NPF))
-                signal = sim.project(mole)
-                noise = rng.standard_normal(signal.shape, dtype=np.float32)
+                tilt_series = sim.simulate(mole, args)
                 for level in args.noises:
-                    sd = np.float32(_noise_sd(intensity, level, SCALE))
-                    tomo = sim.open(signal + noise * sd, path)
+                    # copied to use the same noise in all the levels
+                    images = tilt_series.with_noise(level, copy.deepcopy(rng))
+                    json_path = tilt_series.save(path, images, light_background=True)
+                    tomo = sim.open(json_path)
                     info = {"angle": angle, "noise": level, "seed": seed}
                     sub_rng = np.random.default_rng([int(round(angle * 10)), seed, 1])
                     yield Dataset(sim, tomo, mole, sub_rng, info)
@@ -284,9 +301,10 @@ def iter_datasets(args: argparse.Namespace, name: str) -> Iterator[Dataset]:
                     log(name, info)
     finally:
         path.unlink(missing_ok=True)
+        path.with_suffix(".json").unlink(missing_ok=True)
 
 
-def save(rows: list[dict], args: argparse.Namespace, name: str) -> pl.DataFrame:
+def save(rows: list[dict], args: CommonArgs, name: str) -> pl.DataFrame:
     """Save the results so far."""
     df = pl.DataFrame(rows, infer_schema_length=None)
     df.write_csv(output_path(args, name))
@@ -330,7 +348,7 @@ def summarize(
     return pl.DataFrame(rows, infer_schema_length=None)
 
 
-def print_summary(summary: pl.DataFrame, args: argparse.Namespace, name: str) -> None:
+def print_summary(summary: pl.DataFrame, args: CommonArgs, name: str) -> None:
     summary.write_csv(output_path(args, f"{name}_summary"))
     with pl.Config(
         tbl_rows=-1,

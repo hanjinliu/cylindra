@@ -1359,7 +1359,7 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
     from skimage.registration import phase_cross_correlation
 
     from cylindra._projection import project_molecules
-    from cylindra.widgets.subwidgets.simulator import _back_project
+    from cylindra.simulate import back_project
 
     scale = 0.5
     template = TEST_DIR / "beta-tubulin.mrc"
@@ -1396,7 +1396,7 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
         shape,
         scale,
     )
-    ans = _back_project(ts, np.linspace(-60, 60, 11), scale, shape[0])
+    ans = back_project(ts, np.linspace(-60, 60, 11), scale, shape[0])
     assert_allclose(np.asarray(img), np.asarray(ans), atol=float(img.max()) * 1e-3)
     ui.simulator.close()
 
@@ -1501,8 +1501,8 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     from acryo import pipe
 
     from cylindra._projection import mean_projection_max
+    from cylindra.simulate import noise_sd as get_noise_sd
     from cylindra.widgets.subwidgets.simulator import (
-        _noise_sd,
         _read_degrees_and_ctf,
         _read_template_2d_intensity,
     )
@@ -1582,8 +1582,8 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     noise = np.asarray(ip.imread(tmpdir / "light" / "image-1.mrc") - img_light)
     assert_allclose(noise.std(axis=(1, 2)), noise_sd, rtol=0.05)
     # the same electron dose at any pixel size
-    assert _noise_sd(intensity, 2.0, 0.1) == pytest.approx(2.0 * intensity)
-    assert _noise_sd(intensity, 2.0, 1.0) == pytest.approx(0.02 * intensity)
+    assert get_noise_sd(intensity, 2.0, 0.1) == pytest.approx(2.0 * intensity)
+    assert get_noise_sd(intensity, 2.0, 1.0) == pytest.approx(0.02 * intensity)
 
     # the information of the simulation is saved
     info = json.loads((tmpdir / "dark" / "simulation-info.json").read_text())
@@ -1668,9 +1668,9 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     with pytest.raises(ValueError, match="not projected around the y axis"):
         _read_degrees_and_ctf(path_copied, 11)
     with pytest.raises(ValueError, match="template_2d_intensity"):
-        _noise_sd(0.0, 1.0, 0.5)
+        get_noise_sd(0.0, 1.0, 0.5)
     with pytest.raises(ValueError, match="non-negative"):
-        _noise_sd(intensity, -1.0, 0.5)
+        get_noise_sd(intensity, -1.0, 0.5)
 
     # the default settings determined by the simulation are scanned
     dialog = ui.FileMenu.open_tilt_series_loader()

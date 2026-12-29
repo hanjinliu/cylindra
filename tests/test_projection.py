@@ -189,7 +189,7 @@ def test_project_molecules_bfactor(defocus):
 
 def test_ctf_handedness():
     """The CTF is corrected with the same handedness as the simulation."""
-    from cylindra.widgets.subwidgets.simulator import _CTFInputTuple
+    from cylindra.simulate import CTFInput
 
     scale = 0.5
     shape = (40, 160, 1500)
@@ -201,7 +201,7 @@ def test_ctf_handedness():
     degrees = np.array([-60.0, 60.0])
     ctf = {"kv": 300, "spherical_aberration": 2.7, "defocus": -3.0}
     none, flip = (
-        _CTFInputTuple.from_dict(ctf | {"correct": c}) for c in ("none", "phaseflip")
+        CTFInput.from_dict(ctf | {"correct": c}) for c in ("none", "phaseflip")
     )
     args = ([(mole, template)], degrees, shape, scale)
 

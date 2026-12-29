@@ -193,8 +193,12 @@ where $r$ is the order of the acquisition, from 0 (the first image) to 1 (the la
 image). $\Delta B$ simulates the radiation damage, which is accumulated during the
 acquisition of the tilt series.
 
-The order is determined from the tilt angles. For example, the tilt angles of -6°, -3°,
-0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and 1.
+The order is determined from the tilt angles in the JSON file of the
+[tilt series](#3-simulate-tilt-series), in the same way as the
+[analysis](lattice_params.md) of the tilt series. For example, the tilt angles of -6°,
+-3°, 0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and
+1. Note that the signs of the tilt angles in the JSON file are opposite to those of
+`tilt_range`.
 
 #### Noise level
 
