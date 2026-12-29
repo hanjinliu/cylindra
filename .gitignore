@@ -1,4 +1,5 @@
 .vscode/
+.claude/
 test_script.py
 scripts/user_consts.py
 **/test_jobs/**/*.mrc
