@@ -120,6 +120,10 @@ spline axis is calculated.
     4. "correlation allowed" is the top correlation coefficients allowed to make the
        average. Setting to <1 will exclude the badly aligned sub-volumes.
     5. Available bin sizes are listed up in the "bin size" combo box.
+    6. "monomer diameter prior (nm)" is the prior for the monomer diameter. If given,
+       the expected number of protofilaments is calculated from the radius and used as a
+       prior in the global-CFT analysis. It is not used for the splines that already have
+       the global properties.
 
 ## Fit Manually
 

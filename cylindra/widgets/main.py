@@ -2149,6 +2149,7 @@ class CylindraMainWidget(MagicTemplate):
         err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.8,
         corr_allowed: Annotated[float, {"label": "correlation allowed", "max": 1.0, "step": 0.1}] = 0.9,
         bin_size: BinSizeType = 1,
+        monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
     ):  # fmt: skip
         """Refine splines using the global cylindric structural parameters.
 
@@ -2158,15 +2159,24 @@ class CylindraMainWidget(MagicTemplate):
         corr_allowed : float, default 0.9
             How many images will be used to make template for alignment. If 0.9, then
             top 90% will be used.
-        {bin_size}
+        {bin_size}{monomer_diameter_prior}
         """
         tomo = self.tomogram
         splines = self._norm_splines(splines)
         with SplineTracker(widget=self, indices=splines) as tracker:
             for i in splines:
+                spl = tomo.splines[i]
+                radius = spl.radius
+                if monomer_diameter_prior is not None and radius is None:
+                    # radius is usually not measured yet before refinement
+                    radius = tomo.measure_radius(i=i, binsize=bin_size, update=False)
+                npf_prior_mean_sd = _norm_npf_prior(
+                    monomer_diameter_prior, spl, radius=radius
+                )
                 tomo.refine(
                     i, max_interval=max_interval, corr_allowed=corr_allowed,
                     err_max=err_max, binsize=bin_size,
+                    npf_prior_mean_sd=npf_prior_mean_sd,
                 )  # fmt: skip
                 yield thread_worker.callback(self._update_splines_in_images)
 
@@ -4953,11 +4963,14 @@ def _norm_npf_prior(
     monomer_diameter_prior: float | None,
     spl: "CylSpline",
     sd: float = 2.0,
+    radius: nm | None = None,
 ):
     if monomer_diameter_prior is None:
         npf_prior_mean_sd = None
     else:
-        mean = np.pi * spl.radius * 2 / monomer_diameter_prior
+        if radius is None:
+            radius = spl.radius
+        mean = np.pi * radius * 2 / monomer_diameter_prior
         npf_prior_mean_sd = (mean, sd)
     return npf_prior_mean_sd
 
