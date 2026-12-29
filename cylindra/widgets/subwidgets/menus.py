@@ -320,7 +320,7 @@ class SplinesMenu(ChildWidget):
         @set_design(text=capitalize)
         def show_splines_as_meshes(
             self,
-            color_by: Annotated[Optional[str], {"text": "Do not colorize", "value": "spacing"}] = None,
+            color_by: str = "spacing",
             interval: Annotated[nm, {"min": 0.1, "step": 0.1}] = 4.0,
             interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 0,
             contrast_limits: Annotated[Optional[tuple[float, float]], {"text": "Auto contrast"}] = None,
@@ -359,7 +359,7 @@ class SplinesMenu(ChildWidget):
                         spl0 = spl.copy()
                         spl0.radius = 1
                 node, vert, vals = spl0.cylinder_model().to_mesh(
-                    spl0, shape, value_by=color_by, order=interpolation
+                    spl0, shape, value_by=color_by or None, order=interpolation
                 )
                 nodes.append(node)
                 vertices.append(vert + current_n_nodes)
@@ -370,15 +370,15 @@ class SplinesMenu(ChildWidget):
                 np.concatenate(vertices, axis=0),
                 np.concatenate(values, axis=0),
             ]
-            cmap = "inferno" if color_by else None
-            surf = main.parent_viewer.add_surface(
-                surface_data,
-                shading="smooth",
-                colormap=cmap,
-                name="cylinders",
-                contrast_limits=contrast_limits,
-                units=["nm"] * 3,
-            )
+            kwargs = {
+                "colormap": "inferno" if color_by else None,
+                "name": "cylinders",
+                "blending": "translucent",
+                "contrast_limits": contrast_limits,
+                "units": ["nm"] * 3,
+                "shading": "none",
+            }
+            surf = main.parent_viewer.add_surface(surface_data, **kwargs)
             if colorbar and color_by:
                 surf.colorbar.visible = True
             main._reserved_layers.to_be_removed.add(surf)

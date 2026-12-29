@@ -207,27 +207,6 @@ curved when it's viewed in the Cartesian coordinate system.
     Profile $w(r)$ can be calculated from the global CFT. Since the filter is made from
     the same spline, this method may not be optimal for very heterogeneous structures.
 
-??? example "Use your own radial templates"
-
-    From the Python API, a `RadialTemplates` object can be passed instead of
-    `"global"`, for example to use templates averaged over many splines or made from
-    another tomogram. The radii of templates are offsets from the spline radius, so a
-    template is placed at the radius of each anchor, and templates of 13- and
-    14-protofilament microtubules can be compared at the same position of the wall.
-
-    ```python
-    from cylindra.components import RadialTemplates
-
-    tomo = ui.tomogram
-    prof = tomo.global_radial_ft_profiles(i=0)  # radial profiles of the h and v peaks
-    tmpl = RadialTemplates.from_profiles(prof)
-    tomo.local_cft_params(i=1, radial_templates=tmpl)
-    ```
-
-    Templates depend on the direction of the spline. If the target spline has the
-    opposite direction, use `tmpl.invert()`. Radii not covered by the templates are
-    ignored, so the templates should cover the whole radial range of the analysis.
-
 !!! important
 
     Double-check that the tomogram is dark-background and the spline configuration is
@@ -483,11 +462,10 @@ Use `measure_bfactor_increment` for the analysis of the lattice parameters, and
 If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
 is strongly elongated in the z direction by the missing wedge. The protofilaments on the
 upper side are extended to the lower side, and vice versa, so the mirror image of the
-cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
-Therefore, the measured twist has an error, which changes periodically with the
-rotation of the protofilaments around the cylinder axis. The error is zero if the
-cylinder is not twisted, and is small if the region is long enough to separate the two
-peaks of the opposite twists, such as global-CFT of a long spline.
+cylinder is mixed into the tomogram.
+
+The twist of the mirror image is opposite. Therefore, the measured twist has a bias
+toward 0&deg;.
 
 For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of the
 angular frequency $n$ of the cylinder at each radius and longitudinal position. The
@@ -506,13 +484,6 @@ $$
 c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
 $$
 
-$\epsilon$ is calculated for each position of the spline. A single straight protofilament
-in the direction of the spline is projected to the tilt images and reconstructed in the
-same way as the tomogram. The blurred image of the protofilament is placed on the circle
-of the spline radius to calculate $\epsilon$ of all the protofilament numbers in the
-range of the spline config. Therefore, the protofilament number does not have to be
-determined before the correction.
-
 !!! warning
 
     - The radius of the spline must be measured beforehand.
@@ -521,5 +492,4 @@ determined before the correction.
       possible. Otherwise, $\epsilon$ may be wrong, especially if the spline is close to
       90° from the tilt axis.
     - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
-      the direction of the spline. It is limited to 0.5, so the mirror image is not
-      fully corrected. Fit the spline precisely before the analysis.
+      the direction of the spline.

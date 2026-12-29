@@ -29,6 +29,10 @@ DOCS = Path(__file__).parent.parent
 IMAGES = DOCS / "images"
 PATH_13_3 = DOCS.parent / "tests" / "13pf_MT.tif"
 PATH_TEMP = DOCS.parent / "tests" / "beta-tubulin.mrc"
+PATH_PROJECTS = [
+    DOCS.parent / "tests" / "test_project_13pf",
+    DOCS.parent / "tests" / "test_project_14pf",
+]
 
 assert PATH_13_3.exists()
 
@@ -48,6 +52,21 @@ def _viewer_screenshot(ui: CylindraMainWidget, name: str, canvas_only: bool = Tr
     ui.parent_viewer.screenshot(
         _image_path(name), canvas_only=canvas_only, flash=False
     )
+
+
+def _batch_constructor(ui: CylindraMainWidget):
+    """Save the batch constructor widget with two projects in the list."""
+    constructor = ui.batch.constructor
+    constructor.add_projects(PATH_PROJECTS, clear=True)
+    for i, prj in enumerate(constructor.projects):
+        # show short paths that don't depend on where this script is executed
+        prj.Header.path.value = f"path/to/project-{i}"
+    ui.batch.show()
+    ui.batch.native.resize(360, 660)  # large enough to show both projects
+    QtW.QApplication.processEvents()
+    _imsave(constructor.native, "batch_constructor")
+    ui.batch.close()
+    constructor.clear_projects()
 
 
 def main(ui: CylindraMainWidget):
@@ -248,7 +267,7 @@ def main(ui: CylindraMainWidget):
     _imsave(ui.image_processor.native, "image_processor")
 
     # batch analyzer
-    _imsave(ui.batch.constructor.native, "batch_constructor")
+    _batch_constructor(ui)
 
     # For the figures in "Learning CFT"
     length = 60.0
