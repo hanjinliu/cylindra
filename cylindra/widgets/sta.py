@@ -53,6 +53,7 @@ from cylindra.components.seam_search import (
     TiltScoreSeamSearcher,
     prep_seam_search_input,
 )
+from cylindra.components.tomogram._tilt_series import AverageNormalizer
 from cylindra.const import (
     ALN_SUFFIX,
     ANNEALING_RESULT,
@@ -92,7 +93,7 @@ from cylindra.widgets._widget_ext import MultiFileEdit, RotationsEdit
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
-    from acryo.loader import ExtractedSubvolumeLoader
+    from acryo.loader import ExtractedSubvolumeLoader, LoaderBase
     from acryo.projection import TiltSeries
     from dask.array.core import Array
     from napari.layers import Image
@@ -844,9 +845,8 @@ class SubtomogramAveraging(ChildWidget):
         loader = tomo.get_subtomogram_loader(
             _concat_molecules(layers), shape, binsize=bin_size, order=interpolation
         )
-        img = ip.asarray(
-            loader.order_optimize().average(wedge_weighting=wedge_weighting), axes="zyx"
-        )
+        avg = loader.order_optimize().average(wedge_weighting=wedge_weighting)
+        img = ip.asarray(_normalize_average(avg, loader), axes="zyx")
         img.set_scale(zyx=loader.scale, unit="nm")
         t0.toc()
         _Logger.print_html(
@@ -894,9 +894,9 @@ class SubtomogramAveraging(ChildWidget):
         loader = parent.tomogram.get_subtomogram_loader(
             mole, shape, binsize=bin_size, order=1
         ).order_optimize()
-        img = ip.asarray(
-            loader.average(wedge_weighting=wedge_weighting), axes="zyx"
-        ).set_scale(zyx=loader.scale)
+        avg = loader.average(wedge_weighting=wedge_weighting)
+        img = ip.asarray(_normalize_average(avg, loader), axes="zyx")
+        img.set_scale(zyx=loader.scale)
         t0.toc()
         return self._show_rec.with_args(img, f"[AVG(n={number})]{_avg_name(layers)}")
 
@@ -936,7 +936,7 @@ class SubtomogramAveraging(ChildWidget):
         groups = loader.order_optimize().groupby(expr)
         avg_dict = groups.average(wedge_weighting=wedge_weighting)
         avgs = np.stack([avg_dict[k] for k in sorted(avg_dict.keys())], axis=0)
-        img = ip.asarray(avgs, axes="pzyx")
+        img = ip.asarray(_normalize_average(avgs, loader), axes="pzyx")
         img.set_scale(zyx=loader.scale, unit="nm")
         t0.toc()
         mole_counts = [sub.molecules.count() for _, sub in groups]
@@ -978,7 +978,7 @@ class SubtomogramAveraging(ChildWidget):
             _concat_molecules(layers), shape, binsize=bin_size, order=interpolation
         ).filter(widget_utils.norm_polars_expr(predicate))
         avg = loader.order_optimize().average(wedge_weighting=wedge_weighting)
-        img = ip.asarray(avg, axes="zyx")
+        img = ip.asarray(_normalize_average(avg, loader), axes="zyx")
         img.set_scale(zyx=loader.scale, unit="nm")
         t0.toc()
         _Logger.print_html(
@@ -1238,6 +1238,7 @@ class SubtomogramAveraging(ChildWidget):
             mask=mask,
             alignment_model=_get_alignment(method),
             min_rotation_step=min_rotation_step,
+            normalizer=AverageNormalizer.from_loader(loader),
         )
         _Logger.print(f"Starting template-free alignment ({loader.molecules.count()} molecules in total) ...")  # fmt: skip
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
@@ -2072,6 +2073,7 @@ class SubtomogramAveraging(ChildWidget):
                 wedge_weighting=wedge_weighting,
             )
         )
+        img_0, img_1 = (_normalize_average(img, loader) for img in (img_0, img_1))
 
         def _as_imgarray(im, axes: str = "zyx") -> ip.ImgArray | None:
             if np.isscalar(im):
@@ -2519,6 +2521,9 @@ class SubtomogramAveraging(ChildWidget):
         of the scores are compared for all the seam positions. The tomogram must be
         opened from a tilt series.
 
+        The tilt images are not weighted by the B-factor when they are compared with the
+        projections, even if `bfactor_increment` is set.
+
         Parameters
         ----------
         {layer}{template_path}{mask_params}
@@ -2662,6 +2667,9 @@ class SubtomogramAveraging(ChildWidget):
         Projections of the average placed at the molecules are compared with the tilt
         images, and the shifts of each tilt image are refined.
 
+        The tilt images are not weighted by the B-factor when they are compared with the
+        projections, even if `bfactor_increment` is set.
+
         Parameters
         ----------
         {layers}{size}
@@ -2697,6 +2705,7 @@ class SubtomogramAveraging(ChildWidget):
         loader = tomo.get_subtomogram_loader(mole, shape, binsize=bin_size)
         yield thread_worker.description(f"Creating template of {_avg_name(layers)}")
         fsc, avg = loader.fsc_with_average(wedge_weighting=True)
+        avg = _normalize_average(avg, loader)
         with _Logger.set_plt():
             widget_utils.plot_projections(avg)
         _Logger.print(f"Refining the tilt series using {mole.count()} molecules ...")
@@ -2775,6 +2784,9 @@ class SubtomogramAveraging(ChildWidget):
 
         Segments of tubes are placed along the splines, and their projections are
         compared with the tilt images. Call `refine_tilt_series` for further refinement.
+
+        The tilt images are not weighted by the B-factor when they are compared with the
+        projections, even if `bfactor_increment` is set.
 
         Parameters
         ----------
@@ -3179,7 +3191,7 @@ class SubtomogramAveraging(ChildWidget):
             .order_optimize()
             .fsc_with_halfmaps(mask, seed=0, n_set=1, dfreq=None, squeeze=True)
         )
-        avg = (img_0 + img_1) / 2
+        avg = _normalize_average((img_0 + img_1) / 2, loader)
         result = widget_utils.FscResult.from_dataframe(fsc, loader.scale)
         yield _plot_current_fsc(result, avg)
 
@@ -3230,6 +3242,13 @@ def _coerce_aligned_name(name: str, viewer: "napari.Viewer"):
     while name + f"-{ALN_SUFFIX}{num}" in existing_names:
         num += 1
     return name + f"-{ALN_SUFFIX}{num}"
+
+
+def _normalize_average(
+    avg: "NDArray[np.float32]", loader: "LoaderBase"
+) -> "NDArray[np.float32]":
+    """Restore the amplitude of the average if the tilt images are weighted."""
+    return AverageNormalizer.from_loader(loader)(avg, loader.scale)
 
 
 def _concat_molecules(layers: MoleculesLayersType) -> Molecules:
@@ -3465,7 +3484,8 @@ def _classify_em_impl(
 
 def _post_classify_em(result, loader: SubtomogramLoader, all_moles: Molecules):
     avgs = ip.asarray(
-        np.stack(result.class_templates, axis=0), axes=["cls", "z", "y", "x"]
+        _normalize_average(np.stack(result.class_templates, axis=0), loader),
+        axes=["cls", "z", "y", "x"],
     ).set_scale(zyx=loader.scale, unit="nm")
 
     order = loader.order_argsort()

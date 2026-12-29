@@ -80,6 +80,7 @@ nav = [
     "api/components.md",
     "api/core.md",
     "api/project.md",
+    "api/simulate.md",
     "api/cylmeasure.md",
     "api/cylfilters.md",
     "api/plugin.md",

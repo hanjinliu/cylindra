@@ -268,6 +268,10 @@ class TiltSeriesLoader(MagicTemplate):
     halves : str or None
         Method to split the tilt series into halves for the methods that use half
         tomograms, such as defect detection.
+    bfactor_increment : float
+        Increment of the B-factor (nm²) from the first to the last tilt image. If
+        positive, the tilt images are weighted by the expected decay of the signal. Do
+        not use this option if the tilt images are already dose-weighted.
     save_reference : bool
         Whether to save the coarse tomogram after creation. The coarse tomogram will be
         reused next time if available to save computation time.
@@ -320,6 +324,9 @@ class TiltSeriesLoader(MagicTemplate):
     halves = vfield(label="Half tomograms", widget_type=ToggleButtons).with_choices(
         [("None", None), ("Odd/even tilts", "odd_even")]
     )
+    bfactor_increment = vfield(0.0, label="B-factor increment (nm²)").with_options(
+        min=0.0, max=1000.0, step=1.0
+    )
     save_reference = vfield(False, label="Save coarse tomogram")
     bin_size = vfield([2, 4]).with_options(options={"min": 1, "max": 32})
     filter = vfield(ImageFilter | None, widget_type=ToggleButtons).with_options(
@@ -358,6 +365,8 @@ class TiltSeriesLoader(MagicTemplate):
                 self.scale.scale_value = f"{_scale:.4f}"
             if (_ref_scale := default_setting.tilt_series.reference_scale) is not None:
                 self.reference_scale = _ref_scale
+            if (_inc := default_setting.tilt_series.bfactor_increment) is not None:
+                self.bfactor_increment = _inc
             if (_filter := default_setting.filter) is not None:
                 self.filter = _filter
             if _img_ref := default_setting.resolve_reference_path(path):
@@ -541,6 +550,8 @@ class GeneralInfo(MagicTemplate):
                 f'<br><span style="color: gray;">CTF:</span> {_ctf_info(ts.tilt_series.ctf)}'
                 f'<br><span style="color: gray;">Local alignment:</span> {_local_alignment_info(ts.tilt_series)}'
             )  # fmt: skip
+            if ts.bfactor_increment != 0:
+                tilt_series_info += f'<br><span style="color: gray;">B-factor increment:</span> {ts.bfactor_increment:.1f} nm²'  # fmt: skip
             if ts.halves_method is not None:
                 tilt_series_info += f'<br><span style="color: gray;">Half tomograms:</span> {ts.halves_method}'  # fmt: skip
         else:

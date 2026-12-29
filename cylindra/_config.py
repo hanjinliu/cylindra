@@ -113,22 +113,41 @@ def cache_tomogram(path: Path) -> Path:
     """Cache tomogram from the given path to the cache directory."""
     if not path.exists():
         raise FileNotFoundError(f"File not found: {path}")
-    cache_dir = Path(get_config().tomogram_cache_dir)
-    if not cache_dir.exists():
-        cache_dir.mkdir(parents=True)
-    cache_path = cache_dir / f"tomogram-{uuid.uuid4()}{path.suffix}"
-    if cache_path.exists():
-        raise FileExistsError(f"Cache file already exists: {cache_path}")
+    cache_path = new_cache_path(path.suffix)
     shutil.copy(path, cache_path)
+    return cache_path
+
+
+def new_cache_path(suffix: str, prefix: str = "tomogram") -> Path:
+    """Path of a new file in the cache directory.
+
+    The file, and the files of the same name but different extensions (such as the JSON
+    file of a tilt series), are deleted by `uncache_tomogram` or at exit.
+    """
+    cache_dir = Path(get_config().tomogram_cache_dir).resolve()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / f"{prefix}-{uuid.uuid4()}{suffix}"
     _TOMOGRAM_CACHES.append(cache_path)
     return cache_path
 
 
 def uncache_tomogram(path: Path) -> None:
-    if path in _TOMOGRAM_CACHES:
-        path.unlink()
-        _TOMOGRAM_CACHES.remove(path)
+    """Delete the cached files of the path. Do nothing if the path is not a cache."""
+    stem = Path(path).resolve().with_suffix("")
+    for cache_path in _TOMOGRAM_CACHES.copy():
+        if cache_path.with_suffix("") == stem:
+            try:
+                _delete_cache_files(cache_path)
+            except PermissionError:
+                pass  # still opened (Windows). Will be deleted at exit.
+            else:
+                _TOMOGRAM_CACHES.remove(cache_path)
     return None
+
+
+def _delete_cache_files(cache_path: Path) -> None:
+    for path in cache_path.parent.glob(f"{cache_path.stem}.*"):
+        path.unlink(missing_ok=True)
 
 
 @atexit.register
@@ -136,7 +155,7 @@ def _delete_tomogram_cache():  # pragma: no cover
     for path in _TOMOGRAM_CACHES:
         try:
             print(f"Delete cached tomogram: {path}")
-            path.unlink()
+            _delete_cache_files(path)
         except Exception as e:
             print(f"Failed to delete cached tomogram: {e}")
 

@@ -403,29 +403,36 @@ class CylTomogram(Tomogram):
                 _misc.delayed_translate(inputs[_j], shifts_loc[_j])
                 for _j in range(ancs.size)
             ]
-            imgs_aligned = _filter_by_corr(
-                np.stack(compute(*tasks), axis="p"),
-                corr_allowed,
-            )
+            imgs_aligned = np.stack(compute(*tasks), axis="p")
+            indices = _filter_by_corr(imgs_aligned, corr_allowed)
+            imgs_aligned = imgs_aligned[indices]
 
-            # Make 2D template using coarse aligned images.
+            # Make 2D template using coarse aligned images. The images are reversed in
+            # x, while the missing wedge is defined in the frame of the subtomograms.
+            # Therefore, images are masked in that frame.
+            masks = np.stack(
+                [
+                    _misc.create_cross_section_mask(
+                        self.tilt_model, quat, inputs.shape[-2:]
+                    )
+                    for quat in loader.molecules.quaternion()
+                ]
+            )
             imgcory = imgs_aligned.mean(axis="p")
             shift = rotated_auto_zncc(
                 imgcory, degrees=degrees, max_shifts=max_shift_px * 2
             )
-            template = imgcory.affine(translation=shift, mode=Mode.constant, cval=0.0)
+            template = _misc.average_without_missing_wedge(
+                imgs_aligned[_flip_x], masks[indices]
+            )[_flip_x].affine(translation=shift, mode=Mode.constant, cval=0.0)
 
-            # Align twist-corrected images to the template. The images are reversed
-            # in x, while the missing wedge and the rotation by twisting are defined
-            # in the frame of the subtomograms. Therefore, the template is masked in
-            # that frame and the shifts are rotated by the reversed angles.
-            quat = loader.molecules.quaternion()
+            # Align twist-corrected images to the template. As the rotation by twisting
+            # is also defined in the frame of the subtomograms, the shifts are rotated
+            # by the reversed angles.
             tasks = [
                 _misc.delayed_zncc_maximum(
                     inputs[_j],
-                    _misc.mask_missing_wedge(
-                        template[_flip_x], self.tilt_model, quat[_j]
-                    )[_flip_x],
+                    _misc.mask_missing_wedge(template[_flip_x], masks[_j])[_flip_x],
                     max_shift_px,
                     -twists[_j],
                 )
@@ -596,7 +603,6 @@ class CylTomogram(Tomogram):
         update_glob: bool = False,
         npf_prior_mean_sd: tuple[float, float] | None = None,
         radial_templates: Literal["global"] | RadialTemplates | None = None,
-        bfactor_increment: float = 0.0,
         correct_mirror_image: bool = False,
     ) -> pl.DataFrame:
         """Calculate local lattice parameters from cylindrical Fourier space.
@@ -619,7 +625,7 @@ class CylTomogram(Tomogram):
             Number of cylindrical coordinate samplings for Fourier transformation. Multiple
             samplings are needed because up-sampled discrete Fourier transformation does not
             return exactly the same power spectra with shifted inputs, unlike FFT. Larger
-            ``nsamples`` reduces the error but is slower.
+            `nsamples` reduces the error but is slower.
         update : bool, default True
             If True, spline properties will be updated.
         update_glob : bool, default False
@@ -633,17 +639,12 @@ class CylTomogram(Tomogram):
             * "global": make leave-one-out templates from the whole spline.
             * RadialTemplates object: use the given radial templates for all anchors.
             * None: do not use any radial templates.
-        bfactor_increment : float, default 0.0
-            Increment of the B-factor (nm^2) from the first to the last tilt image. If
-            positive, the tilt images are multiplied by the expected decay of the signal
-            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
-            available if the tomogram is opened from a tilt series.
         correct_mirror_image : bool, default False
             If True, correct the contamination of the mirror image caused by the missing
             wedge, which makes a periodic error in the twist if the spline is almost
             perpendicular to the tilt axis (see `contamination_for_vector`). The signal
-            in the tilt images is supposed to decay by `bfactor_increment`. Only
-            available if the tomogram is opened from a tilt series.
+            in the tilt images is supposed to decay by the `bfactor_increment` of the
+            tilt series. Only available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -653,10 +654,10 @@ class CylTomogram(Tomogram):
         LOGGER.info(f"Running: {self.__class__.__name__}.local_cft_params, i={i}")
         spl = self.splines[i]
         radii = _misc.prepare_radii(spl, radius)
-        input_img = self._get_image_for_cft(binsize, bfactor_increment)
+        input_img = self._get_multiscale_or_original(binsize)
         mirror_model = None
         if correct_mirror_image:
-            mirror_model = self._get_mirror_image_model(binsize, bfactor_increment)
+            mirror_model = self._get_mirror_image_model(binsize)
         _scale = input_img.scale.x
         tasks: list[Delayed[LatticeParams]] = []
         rc_list: list[nm] = []
@@ -1069,7 +1070,6 @@ class CylTomogram(Tomogram):
         nsamples: int = 8,
         update: bool = True,
         npf_prior_mean_sd: tuple[float, float] | None = None,
-        bfactor_increment: float = 0.0,
         correct_mirror_image: bool = False,
     ) -> pl.DataFrame:
         """Calculate global lattice parameters.
@@ -1097,17 +1097,12 @@ class CylTomogram(Tomogram):
             If True, spline properties will be updated.
         npf_prior_mean_sd: tuple[float, float], optional
             Prior mean and standard deviation for the number of protofilaments (npf).
-        bfactor_increment : float, default 0.0
-            Increment of the B-factor (nm^2) from the first to the last tilt image. If
-            positive, the tilt images are multiplied by the expected decay of the signal
-            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
-            available if the tomogram is opened from a tilt series.
         correct_mirror_image : bool, default False
             If True, correct the contamination of the mirror image caused by the missing
             wedge, which makes a periodic error in the twist if the spline is almost
             perpendicular to the tilt axis (see `contamination_for_vector`). The signal
-            in the tilt images is supposed to decay by `bfactor_increment`. Only
-            available if the tomogram is opened from a tilt series.
+            in the tilt images is supposed to decay by the `bfactor_increment` of the
+            tilt series. Only available if the tomogram is opened from a tilt series.
 
         Returns
         -------
@@ -1118,7 +1113,7 @@ class CylTomogram(Tomogram):
         spl = self.splines[i]
         rmin, rmax = spl.radius_range()
         img_st = self._straighten_cylindric(
-            self._get_image_for_cft(binsize, bfactor_increment),
+            self._get_multiscale_or_original(binsize),
             spl,
             radii=(rmin, rmax),
             binsize=binsize,
@@ -1126,9 +1121,7 @@ class CylTomogram(Tomogram):
         rc = (rmin + rmax) / 2
         mirror: MirrorImageCorrector | None = None
         if correct_mirror_image:
-            mirror = self._get_mirror_image_model(
-                binsize, bfactor_increment
-            ).straightened(
+            mirror = self._get_mirror_image_model(binsize).straightened(
                 spl.translate([-self.multiscale_translation(binsize)] * 3),
                 spl.radius,
                 (rmin, rmax),
@@ -1191,8 +1184,8 @@ class CylTomogram(Tomogram):
 
         The power of the longitudinal layer line of the pitch (~4 nm for microtubules)
         is measured in each raw tilt image along the splines. The increment of the
-        B-factor is determined from its decay. The result can be used for the
-        `bfactor_increment` argument of the other methods.
+        B-factor is determined from its decay. The result can be given to
+        `set_bfactor_increment`.
 
         This method is only available if the tomogram is opened from a tilt series. For
         each spline, its radius and the `pitch` parameter must be measured in advance.
@@ -1281,11 +1274,10 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
-        bfactor_increment: float = 0.0,
     ) -> ClockwiseResult:
         current_scale = self.scale * binsize
 
-        imgb = self._get_image_for_cft(binsize, bfactor_increment)
+        imgb = self._get_multiscale_or_original(binsize)
 
         spl = self.splines[i]
         cfg = spl.config
@@ -1320,7 +1312,6 @@ class CylTomogram(Tomogram):
         depth: nm = 40,
         mask_freq: bool = True,
         sample_every: nm = 9999,
-        bfactor_increment: float = 0.0,
         update: bool = True,
     ) -> Ori:
         """Infer spline polarities using polar 2D image.
@@ -1339,11 +1330,6 @@ class CylTomogram(Tomogram):
             will be equally spaced along the spline from the center.
         depth : nm, default 40.0
             Depth of images used to infer polarities.
-        bfactor_increment : float, default 0.0
-            Increment of the B-factor (nm^2) from the first to the last tilt image. If
-            positive, the tilt images are multiplied by the expected decay of the signal
-            before the reconstruction (see `TiltSeriesSource.bfactor_weighted`). Only
-            available if the tomogram is opened from a tilt series.
         update : bool, default True
             If True, update the spline orientation after inference.
 
@@ -1363,7 +1349,6 @@ class CylTomogram(Tomogram):
             depth=depth,
             mask_freq=mask_freq,
             sample_every=sample_every,
-            bfactor_increment=bfactor_increment,
         )
         pw_peak = clkwise.power_spectrum.mean(axis="a")
         r_argmax = np.argmax(pw_peak)
@@ -1503,33 +1488,14 @@ class CylTomogram(Tomogram):
             input_img, spl_trans, range_, radii, chunk_length
         )
 
-    def _get_image_for_cft(
-        self, binsize: int, bfactor_increment: float
-    ) -> ip.ImgArray | ip.LazyImgArray:
-        """The tomogram image, reconstructed from the weighted tilt images if needed."""
-        if bfactor_increment == 0:
-            return self._get_multiscale_or_original(binsize)
-        if self._tilt_series is None:
-            raise ValueError(
-                "Tilt images can be weighted by the B-factor only if the tomogram is "
-                "opened from a tilt series. Set `bfactor_increment=0`."
-            )
-        return self._tilt_series.bfactor_weighted(bfactor_increment).image(binsize)
-
-    def _get_mirror_image_model(
-        self, binsize: int, bfactor_increment: float
-    ) -> MirrorImageModel:
-        """The model of the mirror image in the image of `_get_image_for_cft`."""
+    def _get_mirror_image_model(self, binsize: int) -> MirrorImageModel:
+        """The model of the mirror image in the image of the given bin size."""
         if self._tilt_series is None:
             raise ValueError(
                 "The mirror image can be corrected only if the tomogram is opened from "
                 "a tilt series. Set `correct_mirror_image=False`."
             )
-        return MirrorImageModel(
-            self._tilt_series.bfactor_weighted(bfactor_increment),
-            binsize=binsize,
-            bfactor_increment=bfactor_increment,
-        )
+        return MirrorImageModel(self._tilt_series, binsize=binsize)
 
     @_misc.batch_process
     def map_centers(
@@ -1839,16 +1805,15 @@ class CylTomogram(Tomogram):
         return subtomograms, center_px, interval, scale
 
 
-def _filter_by_corr(imgs_aligned: ip.ImgArray, corr_allowed: float) -> ip.ImgArray:
+def _filter_by_corr(imgs_aligned: ip.ImgArray, corr_allowed: float) -> list[int]:
+    """Indices of the images similar to those rotated by 180 degree."""
     if corr_allowed >= 1:
-        return imgs_aligned
+        return list(range(imgs_aligned.shape[0]))
     _flip_zx = ip.slicer.z[::-1].x[::-1]
     corrs = np.asarray(ip.zncc(imgs_aligned, imgs_aligned[_flip_zx]))
     threshold = np.quantile(corrs, 1 - corr_allowed)
-    indices: np.ndarray = np.where(corrs >= threshold)[0]
-    imgs_aligned = imgs_aligned[indices.tolist()]
     LOGGER.info(f" >> Correlation: {np.mean(corrs):.3f} ± {np.std(corrs):.3f}")
-    return imgs_aligned
+    return np.where(corrs >= threshold)[0].tolist()
 
 
 def _norm_offsets(

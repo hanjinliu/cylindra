@@ -193,8 +193,12 @@ where $r$ is the order of the acquisition, from 0 (the first image) to 1 (the la
 image). $\Delta B$ simulates the radiation damage, which is accumulated during the
 acquisition of the tilt series.
 
-The order is determined from the tilt angles. For example, the tilt angles of -6°, -3°,
-0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and 1.
+The order is determined from the tilt angles in the JSON file of the
+[tilt series](#3-simulate-tilt-series), in the same way as the
+[analysis](lattice_params.md) of the tilt series. For example, the tilt angles of -6°,
+-3°, 0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and
+1. Note that the signs of the tilt angles in the JSON file are opposite to those of
+`tilt_range`.
 
 #### Noise level
 
@@ -231,6 +235,20 @@ of the noise SD to the maximum of the projections of the template.
 This method is similar to the [previous one](#1-simulate-tomograms-and-save-as-image-files),
 but the simulated tomogram is immediately opened in the viewer. Because only one
 tomogram can be opened at a time, only one `noise_sd_relative` can be specified.
+
+The simulated image is saved in the cache directory and opened by
+[`open_image`][cylindra.widgets.main.CylindraMainWidget.open_image]. If
+`as_tilt_series=True`, the tilt series is saved and opened by
+[`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series] instead.
+In this case, `bfactor_increment` is also used to
+[weight the tilt images](lattice_params.md) in the analysis.
+
+!!! note
+
+    The files in the cache directory are deleted when another image is opened or the
+    application is closed, so they cannot be read again from a saved project. If you
+    need the files, use [`simulate_tomogram`](#1-simulate-tomograms-and-save-as-image-files)
+    or [`simulate_tilt_series`](#3-simulate-tilt-series).
 
 ### 3. Simulate tilt series
 
@@ -284,6 +302,9 @@ To add noise, the [template 2D intensity](#template-2d-intensity) is needed. If
 `simulate_tilt_series` in the same directory as the tilt series. Because the template 2D
 intensity is defined at 1 Å/pixel, the same value can be used for the binned tilt
 series. It is not used if `noise_sd_relative` is zero.
+
+The tomogram is saved in the cache directory and opened, as in the case of
+[`simulate_tomogram_and_open`](#2-simulate-a-tomogram-and-open-it-in-the-viewer).
 
 ## Estimate the Noise Level of Real Data
 

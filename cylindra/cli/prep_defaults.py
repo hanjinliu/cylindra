@@ -95,4 +95,5 @@ filter = "Lowpass"
 # tomo_hand = 1
 # tomo_height = 300.0  # in nm
 # reference_scale = 2.0  # pixel size of the coarse tomogram in nm
+# bfactor_increment = 100.0  # increment of the B-factor (nm^2) during the acquisition
 """

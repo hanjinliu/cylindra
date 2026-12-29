@@ -299,14 +299,34 @@ def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
         tomo_hand=TOMO_HAND,
     )
     src = tomo.tilt_series
-    assert src.bfactor_weighted(0.0) is src
+    assert src.bfactor_increment == 0.0
+    assert src.loader.reconstruction_filters == ()
     with pytest.raises(ValueError):
-        src.bfactor_weighted(-1.0)
-    weighted = src.bfactor_weighted(100.0)
-    assert src.bfactor_weighted(100.0) is weighted
+        tomo.set_bfactor_increment(-1.0)
+    assert src.bfactor_increment == 0.0
+
+    tomo.add_spline(COORDS_13PF + tilt_series_files.offset)
+    spl = tomo.splines[0]
+    tomo.make_anchors(0, n=2)
+    spl.radius = 10.6
+    df0 = tomo.local_cft_params(i=0, update=False)
+    pw0 = tomo._calc_clockwise_result(0).power_spectrum
+    ori = tomo.infer_polarity(i=0, update=False)
+    img0 = np.asarray(tomo._get_multiscale_or_original(1)[10:20, 90:110, 40:60])
+    src.enable_cache()
+    images = src.loader._images.get(1)[1]
+    tomo.get_multiscale(2, add=True)
+
+    # reconstructed images are removed, but the preprocessed tilt images are not
+    assert tomo.set_bfactor_increment(100.0) == [2]
+    assert tomo.set_bfactor_increment(100.0) == []
+    assert tomo.multiscaled == []
+    assert src.bfactor_increment == 100.0
+    assert src.is_cache_enabled
+    assert src.loader._images.get(1)[1] is images
 
     # each tilt is multiplied by the decay of the signal
-    (weight,) = weighted.loader.reconstruction_filters
+    (weight,) = src.loader.reconstruction_filters
     ranks = tilt_ranks(src.tilt_series.tilt_angles)
     fy = np.array([[0.0], [0.3]], dtype=np.float32)
     fx = np.array([[0.0, 0.1, 0.4]], dtype=np.float32)
@@ -316,55 +336,84 @@ def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
             np.exp(-100.0 * ranks[index] * (fy**2 + fx**2) / 4),
             rtol=1e-5,
         )
+    img1 = np.asarray(tomo._get_multiscale_or_original(1)[10:20, 90:110, 40:60])
+    assert img1.std() < img0.std()
+    mole = Molecules([spl.map(0.5)])
+    assert tomo.get_subtomogram_loader(mole).reconstruction_filters == (weight,)
 
-    # the preprocessed tilt images are shared
-    src.enable_cache()
-    weighted.enable_cache()
-    images = src.loader._images.get(1)[1]
-    assert weighted.loader._images.get(1)[1] is images
-    src.release_cache()
-    assert not weighted.is_cache_enabled
-    assert src.loader._images.cache.images == {}
-    weighted = src.bfactor_weighted(100.0)
-
-    tomo.add_spline(COORDS_13PF + tilt_series_files.offset)
-    spl = tomo.splines[0]
-    tomo.make_anchors(0, n=2)
-    spl.radius = 10.6
-    df0 = tomo.local_cft_params(i=0, update=False)
-    assert not weighted.is_cache_enabled
     for kwargs in [{}, {"radial_templates": "global"}]:
-        df1 = tomo.local_cft_params(i=0, bfactor_increment=100.0, **kwargs)
+        df1 = tomo.local_cft_params(i=0, **kwargs)
         assert all(df1[H.npf] == 13)
         assert df1[H.spacing].is_between(4.05, 4.15).all()
         assert not np.allclose(df0[H.spacing], df1[H.spacing], atol=1e-7)
-    assert weighted.is_cache_enabled
-    df2 = tomo.global_cft_params(i=0, bfactor_increment=100.0)
+    df2 = tomo.global_cft_params(i=0)
     assert df2[H.npf][0] == 13
     assert 4.05 < df2[H.spacing][0] < 4.15
     # the polarity is inferred from the weighted images
-    pw0, pw1 = (
-        tomo._calc_clockwise_result(0, bfactor_increment=b).power_spectrum
-        for b in [0.0, 100.0]
-    )
+    pw1 = tomo._calc_clockwise_result(0).power_spectrum
     assert not np.allclose(pw0, pw1, rtol=1e-2)
-    ori = tomo.infer_polarity(i=0, update=False)
-    assert spl.orientation == "none"
-    assert tomo.infer_polarity(i=0, bfactor_increment=100.0) == ori
-    assert spl.orientation == ori
+    assert tomo.infer_polarity(i=0) == ori
 
-    # only the last weights are cached
-    other = src.bfactor_weighted(50.0)
-    assert other is not weighted
-    assert not weighted.is_cache_enabled
-    other.enable_cache()
+    # the weights are kept, but the ranks are determined by the new tilt angles
+    ts = src.tilt_series
+    tomo.update_tilt_series(ts.replace(tilt_angles=ts.tilt_angles + 20.0))
+    (new_weight,) = src.loader.reconstruction_filters
+    assert new_weight != weight
+    tomo.update_tilt_series(ts)
+    assert src.loader.reconstruction_filters == (weight,)
+    tomo.refine(i=0)
+    tomo.set_bfactor_increment(0.0)
+    assert src.loader.reconstruction_filters == ()
+    img2 = np.asarray(tomo._get_multiscale_or_original(1)[10:20, 90:110, 40:60])
+    np.testing.assert_allclose(img0, img2, atol=1e-6)
     src.release_cache()
-    assert not other.is_cache_enabled
-    other = src.bfactor_weighted(50.0)
-    other.enable_cache()
-    src.set_tilt_series(src.tilt_series)
-    assert not other.is_cache_enabled
-    assert src.bfactor_weighted(50.0) is not other
+
+
+def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
+    from acryo import BatchLoader
+
+    from cylindra.components.tomogram._tilt_series import AverageNormalizer
+
+    tomo = CylTomogram.from_tilt_series(
+        tilt_series_files.json,
+        ip.imread(tilt_series_files.reference),
+        tomo_hand=TOMO_HAND,
+        bfactor_increment=100.0,
+    )
+    src = tomo.tilt_series
+    assert src.bfactor_increment == 100.0
+    mole = Molecules.from_csv(TEST_DIR / "test_project_13pf" / "Mole-0.csv")
+    mole = mole.translate(tilt_series_files.offset)
+    loader = tomo.get_subtomogram_loader(mole)
+    normalizer = AverageNormalizer.from_loader(loader)
+    (weight,) = loader.reconstruction_filters
+
+    # each frequency is divided by the root mean square of the weights
+    rng = np.random.default_rng(0)
+    img = rng.normal(size=(2, 12, 13, 14)).astype(np.float32)
+    out = normalizer(img, SCALE)
+    assert out.shape == img.shape
+    assert out.dtype == np.float32
+    ratio = np.fft.fftn(out, axes=(1, 2, 3)) / np.fft.fftn(img, axes=(1, 2, 3))
+    freq2 = (3 / 13 / SCALE) ** 2 + (2 / 14 / SCALE) ** 2
+    expected = np.mean([np.exp(-b / 2 * freq2) for b in weight.bfactors]) ** -0.5
+    np.testing.assert_allclose(ratio[:, 0, 3, 2], expected, rtol=1e-3)
+    np.testing.assert_allclose(ratio[:, 0, 0, 0], 1.0, rtol=1e-3)
+
+    # the number of molecules is considered if there are many tomograms
+    batch = BatchLoader(scale=SCALE)
+    batch.add_loader(loader.replace(molecules=mole.subset(slice(0, 3))))
+    batch.add_loader(src._unweighted_loader.replace(molecules=mole.subset([0])))
+    ratio = np.fft.fftn(
+        AverageNormalizer.from_loader(batch)(img[0], SCALE)
+    ) / np.fft.fftn(img[0])
+    expected = ((3 * expected**-2 + 1) / 4) ** -0.5
+    np.testing.assert_allclose(ratio[0, 3, 2], expected, rtol=1e-3)
+
+    # nothing to do if not weighted
+    tomo.set_bfactor_increment(0.0)
+    normalizer = AverageNormalizer.from_loader(tomo.get_subtomogram_loader(mole))
+    assert normalizer(img, SCALE) is img
     src.release_cache()
 
 
@@ -373,12 +422,9 @@ def test_bfactor_weighting_needs_tilt_series():
     tomo.add_spline(COORDS_13PF)
     tomo.make_anchors(0, n=2)
     tomo.splines[0].radius = 10.6
+    assert tomo.set_bfactor_increment(0.0) == []
     with pytest.raises(ValueError, match="tilt series"):
-        tomo.local_cft_params(i=0, bfactor_increment=100.0)
-    with pytest.raises(ValueError, match="tilt series"):
-        tomo.global_cft_params(i=0, bfactor_increment=100.0)
-    with pytest.raises(ValueError, match="tilt series"):
-        tomo.infer_polarity(i=0, bfactor_increment=100.0)
+        tomo.set_bfactor_increment(100.0)
     with pytest.raises(ValueError, match="tilt series"):
         tomo.local_cft_params(i=0, correct_mirror_image=True)
     with pytest.raises(ValueError, match="tilt series"):
@@ -508,7 +554,11 @@ def test_mirror_image_correction_in_cft(tilt_series_files: TiltSeriesFiles):
     tomo.make_anchors(0, n=2)
     spl.radius = 10.6
     # the contamination is small, as the spline is about 15 degrees from the tilt axis
-    for kwargs in [{}, {"radial_templates": "global", "bfactor_increment": 100.0}]:
+    for bfactor_increment, kwargs in [
+        (0.0, {}),
+        (100.0, {"radial_templates": "global"}),
+    ]:
+        tomo.set_bfactor_increment(bfactor_increment)
         df0 = tomo.local_cft_params(i=0, update=False, **kwargs)
         df1 = tomo.local_cft_params(i=0, correct_mirror_image=True, **kwargs)
         assert all(df1[H.npf] == 13)
@@ -812,20 +862,25 @@ def test_open_tilt_series(
     assert spl.props.get_glob(H.npf) == 13
 
     spacing_old = spl.props.get_glob(H.spacing)
+    ui.set_bfactor_increment(100.0)
+    assert src.bfactor_increment == 100.0
+    assert "B-factor increment" in ui.GeneralInfo.image_info.value
+    ui.macro.undo()
+    assert src.bfactor_increment == 0.0
+    ui.macro.redo()
+    assert src.bfactor_increment == 100.0
     ui._runner.run(
         splines=[0],
         bin_size=1,
         max_shift=-1,
         n_refine=0,
         interval=32.6,
-        bfactor_increment=100.0,
         correct_mirror_image=True,
     )
     # the polarity must be inferred after the protofilament number is determined
     methods = ["local_cft_analysis", "global_cft_analysis", "infer_polarity"]
     for expr, method in zip(ui.macro[-3:], methods, strict=True):
         assert str(expr).startswith(f"ui.{method}(")
-        assert "bfactor_increment=100.0" in str(expr)
         if method != "infer_polarity":
             assert "correct_mirror_image=True" in str(expr)
     assert spl.orientation != "none"
@@ -858,6 +913,7 @@ def test_open_tilt_series(
     assert not src.is_cache_enabled
     assert len(src._chunks._data) == 0
     assert tomo.tilt_series.binsizes == [1]
+    assert tomo.tilt_series.bfactor_increment == 100.0
     assert tomo.tilt_series.loader.tomo_hand == TOMO_HAND
     assert _cached_binsizes(tomo) == set()
     np.testing.assert_allclose(tomo.tilt_series.tomogram_center, src.tomogram_center)
@@ -957,9 +1013,7 @@ def test_refine_tilt_series(
     assert tomo.add_multiscale(4) is not None
     assert tomo.update_tilt_series(perturbed) == [4]  # stale images are removed
     assert tomo.multiscaled == []
-    ui.sta.refine_tilt_series(
-        layers=["Mole-0-ALN1"], size=12.0, bin_size=1, ctf=False
-    )
+    ui.sta.refine_tilt_series(layers=["Mole-0-ALN1"], size=12.0, bin_size=1, ctf=False)
     refined = src.tilt_series
     # the periodic lattice of microtubules is ambiguous in a few tilts
     error = np.abs(refined.sample_translations - expected).max(axis=1)  # nm
@@ -1504,7 +1558,8 @@ def test_batch_with_tilt_series(
     ui.add_molecules(mole.translate(tilt_series_files.offset), name="Mole-0")
     # projects of the tilt series in a directory and in a zip file
     paths = [tmp_path / "project-0", tmp_path / "project-1.zip"]
-    for path in paths:
+    for path, bfactor_increment in zip(paths, [0.0, 80.0], strict=True):
+        ui.set_bfactor_increment(bfactor_increment)
         ui.save_project(path)
 
     ui.batch.constructor.add_projects(paths, clear=True)
@@ -1525,6 +1580,8 @@ def test_batch_with_tilt_series(
     sub_loaders = list(loader.loaders)
     assert len(sub_loaders) == 2
     assert all(isinstance(ldr, BackProjectionLoader) for ldr in sub_loaders)
+    # the tilt images are weighted by the value of each project
+    assert [len(ldr.reconstruction_filters) for ldr in sub_loaders] == [0, 1]
     np.testing.assert_allclose(
         sub_loaders[0].tomogram_center, ui.tomogram.tilt_series.tomogram_center
     )
@@ -1626,6 +1683,7 @@ def test_open_tilt_series_dialog(
         bin_size=[1],
         filter=None,
         save_coarse_tomogram=True,
+        bfactor_increment=50.0,
     )
     assert str(ui.macro[-1]).startswith("ui.open_tilt_series(")
     src = ui.tomogram.tilt_series
@@ -1634,8 +1692,11 @@ def test_open_tilt_series_dialog(
     ref_path = tmp_path / "ts_rec_bin2.mrc"
     assert ref_path.exists()
     assert not src.has_unsaved_reference
+    assert src.bfactor_increment == 50.0
     # the coarse tomogram is shown with inverted contrast
-    np.testing.assert_allclose(ui._reserved_layers.image_data, -np.asarray(src.reference))
+    np.testing.assert_allclose(
+        ui._reserved_layers.image_data, -np.asarray(src.reference)
+    )
 
     # the default settings are used next time
     dialog.scan_header_or_defaults()
@@ -1643,6 +1704,7 @@ def test_open_tilt_series_dialog(
     assert Path(dialog.reference_path) == ref_path
     assert dialog.tomo_hand == TOMO_HAND
     assert dialog.tomo_height == pytest.approx(38.0)
+    assert dialog.bfactor_increment == 50.0
     assert dialog.reference_scale == pytest.approx(2.104)
     assert float(dialog.scale.scale_value) == pytest.approx(SCALE, abs=1e-4)
 

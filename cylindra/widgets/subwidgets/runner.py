@@ -103,8 +103,6 @@ class Runner(ChildWidget):
         Check if calculate global properties.
     map_monomers : bool
         Map monomers on the cylinder surface using the measured lattice parameters.
-    bfactor_increment : float
-        Increment of the B-factor used in the CFT.
     correct_mirror_image : bool
         Correct the mirror image by the missing wedge. This option is important for
         accurate measurement of twist parameters when the filaments are almost
@@ -137,9 +135,6 @@ class Runner(ChildWidget):
     monomer_diameter_prior = vfield(
         Optional[float], label="Monomer diameter prior (nm)"
     ).with_options(text="No prior", options={"value": 5.35, "step": 0.01, "min": 0.1})
-    bfactor_increment = vfield(0.0, label="B-factor increment (nm^2)").with_options(
-        min=0.0, max=1000.0, step=1.0
-    )
     correct_mirror_image = vfield(False).with_options(
         text="Correct the mirror image by the missing wedge"
     )
@@ -198,7 +193,6 @@ class Runner(ChildWidget):
         infer_polarity: Annotated[bool, {"bind": infer_polarity_params.infer_polarity}] = True,
         infer_every: Annotated[nm, {"bind": infer_polarity_params.infer_every}] = 9999.0,
         map_monomers: Annotated[bool, {"bind": map_monomers}] = False,
-        bfactor_increment: Annotated[nm, {"bind": bfactor_increment}] = 0.0,
         correct_mirror_image: Annotated[bool, {"bind": correct_mirror_image}] = False,
     ):  # fmt: skip
         """Run workflow."""
@@ -235,7 +229,6 @@ class Runner(ChildWidget):
                 depth=depth,
                 bin_size=bin_size,
                 monomer_diameter_prior=monomer_diameter_prior,
-                bfactor_increment=bfactor_increment,
                 correct_mirror_image=correct_mirror_image,
             )
             yield
@@ -244,7 +237,6 @@ class Runner(ChildWidget):
                 splines=splines,
                 bin_size=bin_size,
                 monomer_diameter_prior=monomer_diameter_prior,
-                bfactor_increment=bfactor_increment,
                 correct_mirror_image=correct_mirror_image,
             )
             yield
@@ -253,7 +245,6 @@ class Runner(ChildWidget):
                 splines=splines,
                 bin_size=bin_size,
                 sample_every=infer_every,
-                bfactor_increment=bfactor_increment,
             )
             yield
         if map_monomers:

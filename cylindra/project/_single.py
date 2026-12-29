@@ -192,6 +192,8 @@ class CylindraProject(BaseProject):
         halves = "" if ts.halves is None else f", halves={ts.halves!r}"
         # options that are the defaults are omitted
         extra = ("" if ts.ctf else ", ctf=False") + halves
+        if ts.bfactor_increment != 0:
+            extra += f", bfactor_increment={ts.bfactor_increment!r}"
         if ts.reference is not None:
             reference_path = Path(ts.reference).as_posix()
             invert_reference = self.invert_reference
@@ -709,6 +711,7 @@ class CylindraProject(BaseProject):
                     shape=shape,
                     tomogram_center=ts_info.tomogram_center,
                     ctf=ts_info.ctf,
+                    bfactor_increment=ts_info.bfactor_increment,
                 )
                 if ts_info.halves is not None:
                     tomo.with_halves(ts_info.halves)
@@ -824,7 +827,10 @@ class CylindraProject(BaseProject):
         return None
 
     def load_tilt_series_loader(self) -> "BackProjectionLoader":
-        """Create the loader that reconstructs subtomograms from the tilt series."""
+        """Create the loader that reconstructs subtomograms from the tilt series.
+
+        The tilt images are weighted by the `bfactor_increment` of the project.
+        """
         from cylindra.components.tomogram import _tilt_series as _ts
 
         if (ts_info := self.tilt_series) is None:
@@ -837,7 +843,10 @@ class CylindraProject(BaseProject):
             with self.open_project() as dir:
                 path = _resolve_in(ts_info.path, dir)
                 tilt_series = _ts.read_tilt_series(path, self.scale, ctf=ts_info.ctf)
-        return _ts.make_loader(tilt_series, ts_info.tomogram_center, ts_info.tomo_hand)
+        loader = _ts.make_loader(
+            tilt_series, ts_info.tomogram_center, ts_info.tomo_hand
+        )
+        return _ts.weight_by_bfactor(loader, ts_info.bfactor_increment)
 
     def _archive_member_name(self, path: Path | None, dir: Path | None) -> str | None:
         """Name of a file in a tar or zip project, such as "path/to/project.zip:x.json".
@@ -1009,6 +1018,7 @@ def _tilt_series_info(
         binsizes=ts.binsizes,
         halves=ts.halves_method,
         ctf=ts.ctf,
+        bfactor_increment=ts.bfactor_increment,
     )
 
 

@@ -375,22 +375,19 @@ class MirrorImageModel:
     Parameters
     ----------
     source : TiltSeriesSource
-        The tilt series of the tomogram. If the tilt images are weighted, the weighted
-        source must be given.
+        The tilt series of the tomogram. The signal in the tilt images is supposed to
+        decay by its `bfactor_increment`.
     binsize : int
         Bin size of the tomogram.
-    bfactor_increment : float
-        Difference of the B-factor (nm^2) of the signal between the first and the last
-        tilt image.
     """
 
-    def __init__(
-        self, source: TiltSeriesSource, binsize: int = 1, bfactor_increment: float = 0.0
-    ):
+    def __init__(self, source: TiltSeriesSource, binsize: int = 1):
         tilt_series = source.tilt_series
         self._reconstruction = ChunkReconstruction.from_source(source, binsize)
         self._ctf = tilt_series.ctf
-        self._bfactors = tilt_bfactors(tilt_series.tilt_angles, 0.0, bfactor_increment)
+        self._bfactors = tilt_bfactors(
+            tilt_series.tilt_angles, 0.0, source.bfactor_increment
+        )
 
     def local(
         self,

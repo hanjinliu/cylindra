@@ -127,8 +127,8 @@ The protofilament number is needed to infer the polarity. If the global properti
 already measured, the protofilament number of the spline is used. Otherwise, it is
 estimated from the same image, which is less reliable.
 
-If the tomogram is opened from a tilt series, the tilt images can be weighted by the
-`bfactor_increment` argument (see [Weighting tilt images](#weighting-tilt-images)).
+If the tomogram is opened from a tilt series, the tilt images can be weighted (see
+[Weighting tilt images](#weighting-tilt-images)).
 
 !!! note
 
@@ -193,11 +193,8 @@ curved when it's viewed in the Cartesian coordinate system.
     7. "monomer diameter prior" is the expected diameter of monomers in nm. It is used
        as a prior of the number of protofilaments.
     8. Set "radial_templates" to "global" for precise and noise-robust peak detection.
-    9. "B-factor increment" is the parameter for
-       [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
-       as they are.
-    10. Check "Correct the mirror image by the missing wedge" to
-        [correct the mirror image](#correcting-the-mirror-image).
+    9. Check "Correct the mirror image by the missing wedge" to
+       [correct the mirror image](#correcting-the-mirror-image).
 
 ??? info "Use of radial template"
 
@@ -295,10 +292,7 @@ makes it possible to measure the average lattice parameters.
        the expected protofilament number using the radius. Due to the missing wedge,
        `npf - 2` and `npf + 2` usually have equally strong signals in the power spectrum,
        but the monomer diameter prior can help to resolve this ambiguity.
-    4. "B-factor increment" is the parameter for
-       [weighting the tilt images](#weighting-tilt-images). Set 0 to use the tilt images
-       as they are.
-    5. Check "Correct the mirror image by the missing wedge" to
+    4. Check "Correct the mirror image by the missing wedge" to
        [correct the mirror image](#correcting-the-mirror-image).
 
 This method will update the global properties of the spline. You can access them
@@ -389,8 +383,19 @@ from the toolbar, or ++f2++ key.
 :sparkles: *New in 1.4.0*
 
 If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-the tilt images can be weighted before CFT by the `bfactor_increment` argument of
-`local_cft_analysis`, `global_cft_analysis` and `infer_polarity`.
+the tilt images can be weighted before the reconstruction by the `bfactor_increment`
+argument. It is a property of the tilt series, so that it is saved in the project and
+used in all the analyses. It can be updated later from the `Analysis > B-factor` menu:
+
+- `Analysis > B-factor > Measure B-factor increment`
+  ([`measure_bfactor_increment`](#measuring-the-b-factor-increment)) measures the value
+  from the tilt images and updates the tilt series.
+- `Analysis > B-factor > Set B-factor increment`
+  ([`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment])
+  sets the value manually.
+
+Existing results, such as splines and their properties, are not updated. Run the analyses
+again if needed.
 
 Because of the radiation damage, the signal at high resolution is weaker in the tilt
 images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,
@@ -404,8 +409,16 @@ $$
 
 where $k$ is the spatial frequency and $r$ is the order of the acquisition, from 0 (the
 first image) to 1 (the last image). This is the same model as the
-[B-factor of the simulator](simulate.md#b-factor). $\Delta B$ can be measured by
-[`measure_bfactor_increment`](#measuring-the-b-factor-increment).
+[B-factor of the simulator](simulate.md#b-factor).
+
+The weights are applied to all the images and the subtomograms reconstructed from the
+tilt series:
+
+- Spline fitting, refinement and the measurement of the radius.
+- CFT-based methods, including the polarity inference.
+- Subtomogram averaging and alignment. As the high-frequency components of the
+  subtomograms get weaker, the averages are divided by the root mean square of $w$ at
+  each frequency. This does not change the FSC.
 
 !!! warning
 
@@ -421,7 +434,7 @@ first image) to 1 (the last image). This is the same model as the
 
 :material-arrow-right-thin-circle-outline: API: [`measure_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment]
 
-:material-arrow-right-thin-circle-outline: GUI: `Analysis > Measure B-factor increment`
+:material-arrow-right-thin-circle-outline: GUI: `Analysis > B-factor > Measure B-factor increment`
 
 This method measures $\Delta B$ from the raw tilt images using splines. Molecules and
 template images are not needed.
@@ -444,7 +457,11 @@ a single $\Delta B$.
 2. Fit splines, and measure the radius and the pitch in advance. The pitch is measured by
    [global-CFT](#global-cft).
 3. Run this method. $\Delta B$ and the power of the layer line in each tilt image are shown
-   in the logger.
+   in the logger, and the tilt images are [weighted](#weighting-tilt-images) using the
+   measured $\Delta B$.
+4. If you want to check the result before updating the tilt series, uncheck "Update the
+   tilt series now" (`update_now=False`) and give the result to
+   [`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment].
 
 The simulator has a similar method, [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
 It compares the tilt images with the template images projected to the positions of the
@@ -499,9 +516,10 @@ determined before the correction.
 !!! warning
 
     - The radius of the spline must be measured beforehand.
-    - The signal in the tilt images is supposed to decay by `bfactor_increment`. Set it
-      to the measured value if possible. Otherwise, $\epsilon$ may be wrong, especially
-      if the spline is close to 90° from the tilt axis.
+    - The signal in the tilt images is supposed to decay by the `bfactor_increment`
+      of the tilt series. [Measure it](#measuring-the-b-factor-increment) in advance if
+      possible. Otherwise, $\epsilon$ may be wrong, especially if the spline is close to
+      90° from the tilt axis.
     - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
       the direction of the spline. It is limited to 0.5, so the mirror image is not
       fully corrected. Fit the spline precisely before the analysis.

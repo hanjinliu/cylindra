@@ -162,6 +162,9 @@ class TiltSeriesInfo(BaseModel):
     ctf: bool = True
     """Whether the CTF of the tilt images is corrected using the CTF parameters of the
     tilt series."""
+    bfactor_increment: float = 0.0
+    """Increment of the B-factor (nm^2) from the first to the last tilt image, used to
+    weight the tilt images (see `Tomogram.set_bfactor_increment`)."""
 
     # NOTE: The files outside the project are saved with absolute paths, and the files
     # in the project with relative paths. The relative paths are not resolved here,
