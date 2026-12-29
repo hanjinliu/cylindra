@@ -6217,7 +6217,14 @@ imported from file outputs of a long-running job from other softwares.</p>
 <span class="normal">1162</span>
 <span class="normal">1163</span>
 <span class="normal">1164</span>
-<span class="normal">1165</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Batch Subtomogram Analysis"</span><span class="p">)</span>
+<span class="normal">1165</span>
+<span class="normal">1166</span>
+<span class="normal">1167</span>
+<span class="normal">1168</span>
+<span class="normal">1169</span>
+<span class="normal">1170</span>
+<span class="normal">1171</span>
+<span class="normal">1172</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Batch Subtomogram Analysis"</span><span class="p">)</span>
 <span class="nd">@_shared_doc</span><span class="o">.</span><span class="n">update_cls</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BatchSubtomogramAveraging</span><span class="p">(</span><span class="n">MagicTemplate</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_parent</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -6664,8 +6671,7 @@ imported from file outputs of a long-running job from other softwares.</p>
                 <span class="n">alignment_model</span><span class="o">=</span><span class="n">aln</span><span class="o">.</span><span class="n">with_params</span><span class="p">(</span>
                     <span class="n">rotations</span><span class="o">=</span><span class="n">rotations</span><span class="p">,</span>
                     <span class="n">cutoff</span><span class="o">=</span><span class="n">cutoff</span><span class="p">,</span>
-                    <span class="n">tilt</span><span class="o">=</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">tilt_model</span><span class="p">,</span>
-                <span class="p">),</span>
+                <span class="p">),</span>  <span class="c1"># the tilt model is given by the loader</span>
             <span class="p">)</span><span class="o">.</span><span class="n">normed</span><span class="p">()</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RMA alignment </span><span class="si">{</span><span class="n">_p_ind</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">mole</span><span class="p">,</span> <span class="n">results</span> <span class="o">=</span> <span class="n">landscape</span><span class="o">.</span><span class="n">run_annealing_along_spline</span><span class="p">(</span>
@@ -6778,14 +6784,18 @@ imported from file outputs of a long-running job from other softwares.</p>
             <span class="c1"># constructed around the initial molecules so that the annealing can be</span>
             <span class="c1"># resumed in the next iteration, and the averages for FSC are resampled</span>
             <span class="c1"># from the extracted subtomograms at the aligned molecules.</span>
+            <span class="n">extracted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExtractedSubvolumeLoader</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="k">for</span> <span class="n">ith</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sub_inputs</span><span class="p">):</span>
                 <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"Extracting subtomograms (</span><span class="si">{</span><span class="n">ith</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">num_splines</span><span class="si">}</span><span class="s2">)"</span>
                 <span class="p">)</span>
-                <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
-                    <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span>
+                <span class="n">extracted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
+                        <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+                        <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
-            <span class="n">extracted</span> <span class="o">=</span> <span class="p">[</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">sub_inputs</span><span class="p">]</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="n">_pdesc</span><span class="o">.</span><span class="n">align_tf_0</span><span class="p">(</span><span class="n">_alignment_state</span><span class="p">))</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">fsc_step_init</span><span class="p">(</span>
                 <span class="n">_join_extracted_halves</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span> <span class="n">halves</span><span class="p">),</span> <span class="n">max_shifts</span><span class="p">,</span> <span class="n">max_rotations</span><span class="p">,</span>
@@ -6816,7 +6826,7 @@ imported from file outputs of a long-running job from other softwares.</p>
                             <span class="sa">f</span><span class="s2">"Landscape construction </span><span class="si">{</span><span class="n">_p_ind</span><span class="si">}</span><span class="s2"> of iteration </span><span class="si">{</span><span class="n">_iter</span><span class="si">}</span><span class="s2">"</span>
                         <span class="p">)</span>
                         <span class="n">landscape</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">built_landscape_step</span><span class="p">(</span>
-                            <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="p">,</span> <span class="n">half</span><span class="o">=</span><span class="n">halves</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span>
+                            <span class="n">extracted</span><span class="p">[</span><span class="n">ith</span><span class="p">],</span> <span class="n">half</span><span class="o">=</span><span class="n">halves</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span>
                         <span class="p">)</span>
                         <span class="k">if</span> <span class="n">annealing</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                             <span class="n">annealing</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">prep_annealing_step</span><span class="p">(</span>
@@ -6930,14 +6940,19 @@ imported from file outputs of a long-running job from other softwares.</p>
             <span class="c1"># the best results of the last iteration, so that the annealing is resumed</span>
             <span class="c1"># with rotations searched around them. Subvolumes in any orientation,</span>
             <span class="c1"># including the reverse one, are resampled from the extracted subtomograms.</span>
+            <span class="n">extracted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExtractedSubvolumeLoader</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="k">for</span> <span class="n">ith</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sub_inputs</span><span class="p">):</span>
                 <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"Extracting subtomograms (</span><span class="si">{</span><span class="n">ith</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">num_splines</span><span class="si">}</span><span class="s2">)"</span>
                 <span class="p">)</span>
-                <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
-                    <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span>
+                <span class="n">extracted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
+                        <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+                        <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
-                <span class="n">mole</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">molecules</span>
+                <span class="n">mole</span> <span class="o">=</span> <span class="n">extracted</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span><span class="o">.</span><span class="n">molecules</span>
                 <span class="k">if</span> <span class="n">randomize_roll_angle</span><span class="p">:</span>
                     <span class="n">mole</span> <span class="o">=</span> <span class="n">template_free</span><span class="o">.</span><span class="n">randomize_roll</span><span class="p">(</span><span class="n">mole</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">optimize_polarity</span><span class="p">:</span>
@@ -6945,7 +6960,6 @@ imported from file outputs of a long-running job from other softwares.</p>
                     <span class="n">initial_refs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">mole</span><span class="p">,</span> <span class="n">mole_rev</span><span class="p">))</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">initial_refs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">mole</span><span class="p">,))</span>
-            <span class="n">extracted</span> <span class="o">=</span> <span class="p">[</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">sub_inputs</span><span class="p">]</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="n">_pdesc</span><span class="o">.</span><span class="n">align_tf_0</span><span class="p">(</span><span class="n">_alignment_state</span><span class="p">))</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">fsc_step_init</span><span class="p">(</span>
                 <span class="n">join_extracted_loaders</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span> <span class="p">[</span><span class="n">refs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">refs</span> <span class="ow">in</span> <span class="n">initial_refs</span><span class="p">]),</span>
@@ -7877,10 +7891,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">757</span>
-<span class="normal">758</span>
-<span class="normal">759</span>
-<span class="normal">760</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">760</span>
 <span class="normal">761</span>
 <span class="normal">762</span>
 <span class="normal">763</span>
@@ -8069,7 +8080,14 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">946</span>
 <span class="normal">947</span>
 <span class="normal">948</span>
-<span class="normal">949</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RFA alignment (template-free)"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
+<span class="normal">949</span>
+<span class="normal">950</span>
+<span class="normal">951</span>
+<span class="normal">952</span>
+<span class="normal">953</span>
+<span class="normal">954</span>
+<span class="normal">955</span>
+<span class="normal">956</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RFA alignment (template-free)"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"RFA alignment started"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">align_all_rfa_template_free</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -8149,14 +8167,19 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
         <span class="c1"># the best results of the last iteration, so that the annealing is resumed</span>
         <span class="c1"># with rotations searched around them. Subvolumes in any orientation,</span>
         <span class="c1"># including the reverse one, are resampled from the extracted subtomograms.</span>
+        <span class="n">extracted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExtractedSubvolumeLoader</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">ith</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sub_inputs</span><span class="p">):</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Extracting subtomograms (</span><span class="si">{</span><span class="n">ith</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">num_splines</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-            <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
-                <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span>
+            <span class="n">extracted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
+                    <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+                    <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="p">)</span>
-            <span class="n">mole</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">molecules</span>
+            <span class="n">mole</span> <span class="o">=</span> <span class="n">extracted</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span><span class="o">.</span><span class="n">molecules</span>
             <span class="k">if</span> <span class="n">randomize_roll_angle</span><span class="p">:</span>
                 <span class="n">mole</span> <span class="o">=</span> <span class="n">template_free</span><span class="o">.</span><span class="n">randomize_roll</span><span class="p">(</span><span class="n">mole</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">optimize_polarity</span><span class="p">:</span>
@@ -8164,7 +8187,6 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
                 <span class="n">initial_refs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">mole</span><span class="p">,</span> <span class="n">mole_rev</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">initial_refs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">mole</span><span class="p">,))</span>
-        <span class="n">extracted</span> <span class="o">=</span> <span class="p">[</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">sub_inputs</span><span class="p">]</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="n">_pdesc</span><span class="o">.</span><span class="n">align_tf_0</span><span class="p">(</span><span class="n">_alignment_state</span><span class="p">))</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">fsc_step_init</span><span class="p">(</span>
             <span class="n">join_extracted_loaders</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span> <span class="p">[</span><span class="n">refs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">refs</span> <span class="ow">in</span> <span class="n">initial_refs</span><span class="p">]),</span>
@@ -8663,8 +8685,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">593</span>
 <span class="normal">594</span>
 <span class="normal">595</span>
-<span class="normal">596</span>
-<span class="normal">597</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RMA alignment"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
+<span class="normal">596</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RMA alignment"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Simulated annealing (RMA)"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">align_all_rma</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -8728,8 +8749,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
             <span class="n">alignment_model</span><span class="o">=</span><span class="n">aln</span><span class="o">.</span><span class="n">with_params</span><span class="p">(</span>
                 <span class="n">rotations</span><span class="o">=</span><span class="n">rotations</span><span class="p">,</span>
                 <span class="n">cutoff</span><span class="o">=</span><span class="n">cutoff</span><span class="p">,</span>
-                <span class="n">tilt</span><span class="o">=</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">tilt_model</span><span class="p">,</span>
-            <span class="p">),</span>
+            <span class="p">),</span>  <span class="c1"># the tilt model is given by the loader</span>
         <span class="p">)</span><span class="o">.</span><span class="n">normed</span><span class="p">()</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RMA alignment </span><span class="si">{</span><span class="n">_p_ind</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">mole</span><span class="p">,</span> <span class="n">results</span> <span class="o">=</span> <span class="n">landscape</span><span class="o">.</span><span class="n">run_annealing_along_spline</span><span class="p">(</span>
@@ -9062,7 +9082,8 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">599</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">598</span>
+<span class="normal">599</span>
 <span class="normal">600</span>
 <span class="normal">601</span>
 <span class="normal">602</span>
@@ -9218,7 +9239,10 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">752</span>
 <span class="normal">753</span>
 <span class="normal">754</span>
-<span class="normal">755</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RMA alignment (template-free)"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
+<span class="normal">755</span>
+<span class="normal">756</span>
+<span class="normal">757</span>
+<span class="normal">758</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"RMA alignment (template-free)"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchRefinement</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"RMA alignment started"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">align_all_rma_template_free</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -9304,14 +9328,18 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
         <span class="c1"># constructed around the initial molecules so that the annealing can be</span>
         <span class="c1"># resumed in the next iteration, and the averages for FSC are resampled</span>
         <span class="c1"># from the extracted subtomograms at the aligned molecules.</span>
+        <span class="n">extracted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExtractedSubvolumeLoader</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">ith</span><span class="p">,</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sub_inputs</span><span class="p">):</span>
             <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Extracting subtomograms (</span><span class="si">{</span><span class="n">ith</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">num_splines</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-            <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
-                <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span>
+            <span class="n">extracted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">extract_subtomograms</span><span class="p">(</span>
+                    <span class="n">Path</span><span class="p">(</span><span class="n">tmpdir</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"spline-</span><span class="si">{</span><span class="n">ith</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">chunksize</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span>
+                    <span class="n">apply_prefilter</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="p">)</span>
-        <span class="n">extracted</span> <span class="o">=</span> <span class="p">[</span><span class="n">inputs</span><span class="o">.</span><span class="n">loader</span> <span class="k">for</span> <span class="n">inputs</span> <span class="ow">in</span> <span class="n">sub_inputs</span><span class="p">]</span>
         <span class="k">yield</span> <span class="n">thread_worker</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="n">_pdesc</span><span class="o">.</span><span class="n">align_tf_0</span><span class="p">(</span><span class="n">_alignment_state</span><span class="p">))</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">fsc_step_init</span><span class="p">(</span>
             <span class="n">_join_extracted_halves</span><span class="p">(</span><span class="n">extracted</span><span class="p">,</span> <span class="n">halves</span><span class="p">),</span> <span class="n">max_shifts</span><span class="p">,</span> <span class="n">max_rotations</span><span class="p">,</span>
@@ -9342,7 +9370,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
                         <span class="sa">f</span><span class="s2">"Landscape construction </span><span class="si">{</span><span class="n">_p_ind</span><span class="si">}</span><span class="s2"> of iteration </span><span class="si">{</span><span class="n">_iter</span><span class="si">}</span><span class="s2">"</span>
                     <span class="p">)</span>
                     <span class="n">landscape</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">built_landscape_step</span><span class="p">(</span>
-                        <span class="n">inputs</span><span class="o">.</span><span class="n">loader</span><span class="p">,</span> <span class="n">half</span><span class="o">=</span><span class="n">halves</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span>
+                        <span class="n">extracted</span><span class="p">[</span><span class="n">ith</span><span class="p">],</span> <span class="n">half</span><span class="o">=</span><span class="n">halves</span><span class="p">[</span><span class="n">ith</span><span class="p">]</span>
                     <span class="p">)</span>
                     <span class="k">if</span> <span class="n">annealing</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="n">annealing</span> <span class="o">=</span> <span class="n">_alignment_state</span><span class="o">.</span><span class="n">prep_annealing_step</span><span class="p">(</span>
@@ -10312,14 +10340,7 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 951</span>
-<span class="normal"> 952</span>
-<span class="normal"> 953</span>
-<span class="normal"> 954</span>
-<span class="normal"> 955</span>
-<span class="normal"> 956</span>
-<span class="normal"> 957</span>
-<span class="normal"> 958</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 958</span>
 <span class="normal"> 959</span>
 <span class="normal"> 960</span>
 <span class="normal"> 961</span>
@@ -10402,7 +10423,14 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 <span class="normal">1038</span>
 <span class="normal">1039</span>
 <span class="normal">1040</span>
-<span class="normal">1041</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Calculate FSC"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchSubtomogramAnalysis</span><span class="p">)</span>
+<span class="normal">1041</span>
+<span class="normal">1042</span>
+<span class="normal">1043</span>
+<span class="normal">1044</span>
+<span class="normal">1045</span>
+<span class="normal">1046</span>
+<span class="normal">1047</span>
+<span class="normal">1048</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Calculate FSC"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">BatchSubtomogramAnalysis</span><span class="p">)</span>
 <span class="nd">@dask_thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Calculating FSC"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">calculate_fsc</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -10765,14 +10793,7 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1070</span>
-<span class="normal">1071</span>
-<span class="normal">1072</span>
-<span class="normal">1073</span>
-<span class="normal">1074</span>
-<span class="normal">1075</span>
-<span class="normal">1076</span>
-<span class="normal">1077</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1077</span>
 <span class="normal">1078</span>
 <span class="normal">1079</span>
 <span class="normal">1080</span>
@@ -10780,7 +10801,14 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 <span class="normal">1082</span>
 <span class="normal">1083</span>
 <span class="normal">1084</span>
-<span class="normal">1085</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:shape-organic-20-filled"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
+<span class="normal">1085</span>
+<span class="normal">1086</span>
+<span class="normal">1087</span>
+<span class="normal">1088</span>
+<span class="normal">1089</span>
+<span class="normal">1090</span>
+<span class="normal">1091</span>
+<span class="normal">1092</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"fluent:shape-organic-20-filled"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">show_mask</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Load and show mask image in the scale of the tomogram."""</span>
@@ -10818,12 +10846,12 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1049</span>
-<span class="normal">1050</span>
-<span class="normal">1051</span>
-<span class="normal">1052</span>
-<span class="normal">1053</span>
-<span class="normal">1054</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"ic:baseline-view-in-ar"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1056</span>
+<span class="normal">1057</span>
+<span class="normal">1058</span>
+<span class="normal">1059</span>
+<span class="normal">1060</span>
+<span class="normal">1061</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"ic:baseline-view-in-ar"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">show_template</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Load and show template image in the scale of the tomogram."""</span>
@@ -10851,19 +10879,19 @@ calculated at frequency 0.01, 0.03, 0.05, ..., 0.45.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/batch/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1056</span>
-<span class="normal">1057</span>
-<span class="normal">1058</span>
-<span class="normal">1059</span>
-<span class="normal">1060</span>
-<span class="normal">1061</span>
-<span class="normal">1062</span>
-<span class="normal">1063</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">1063</span>
 <span class="normal">1064</span>
 <span class="normal">1065</span>
 <span class="normal">1066</span>
 <span class="normal">1067</span>
-<span class="normal">1068</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"material-symbols:view-in-ar"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
+<span class="normal">1068</span>
+<span class="normal">1069</span>
+<span class="normal">1070</span>
+<span class="normal">1071</span>
+<span class="normal">1072</span>
+<span class="normal">1073</span>
+<span class="normal">1074</span>
+<span class="normal">1075</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="s2">"material-symbols:view-in-ar"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STATools</span><span class="p">)</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">show_template_original</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Load and show template image in the original scale."""</span>
