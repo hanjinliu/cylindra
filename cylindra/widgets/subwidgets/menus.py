@@ -846,8 +846,9 @@ class AnalysisMenu(ChildWidget):
 
     @magicmenu(name="B-factor")
     class BFactor(ChildWidget):
-        """Measure or set B-factor increment."""
+        """Measure or set B-factor and its increment."""
 
+        measure_bfactor_by_thon_rings = abstractapi()
         measure_bfactor_increment = abstractapi()
         set_bfactor_increment = abstractapi()
 

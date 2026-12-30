@@ -1494,11 +1494,7 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
 
 
 @pytest_group("simulate", maxfail=1)
-def test_estimate_noise_from_tilt_series(
-    ui: CylindraMainWidget, tmpdir, monkeypatch: pytest.MonkeyPatch
-):
-    from cylindra._thon_rings import ThonRingFit
-    from cylindra.widgets.subwidgets import simulator
+def test_estimate_noise_from_tilt_series(ui: CylindraMainWidget, tmpdir):
     from cylindra.widgets.subwidgets.simulator import _estimate_noise
 
     ui.simulator.create_image_with_straight_line(
@@ -1537,7 +1533,6 @@ def test_estimate_noise_from_tilt_series(
         return _estimate_noise(source, *_components, **kwargs)
 
     info = _estimate(layer.name)
-    assert info.thon_rings is None  # no ice in the simulated images
     assert 0 < info.noise_sd_relative_error < 0.4
     assert info.noise_sd_relative == pytest.approx(4.0, abs=0.6)
     # B-factor increases with the order of the acquisition
@@ -1562,18 +1557,6 @@ def test_estimate_noise_from_tilt_series(
     diff = np.sum(diff * weight) / np.sum(weight)
     assert abs(diff) < 0.1
     ui.simulator.estimate_noise_from_tilt_series(components)
-
-    # B-factor of the first image is given by the Thon rings
-    freq = np.linspace(0.4, 0.9, 4)
-    rings = ThonRingFit(12.0, 1.0, 0.2, 20.0, 0.0, -3.0, freq, 0.2 - freq / 5, freq / 9)
-    monkeypatch.setattr(simulator, "fit_thon_rings", lambda *_: rings)
-    info2 = _estimate(layer.name)
-    assert (info2.bfactor, info2.bfactor_error) == (12.0, 1.0)
-    assert info2.bfactor_intercept == info.bfactor_intercept == info.bfactor
-    assert info2.bfactor_increment == info.bfactor_increment
-    assert info2.noise_sd_relative == info.noise_sd_relative
-    ui.simulator.estimate_noise_from_tilt_series(components)
-    monkeypatch.undo()
 
     with pytest.raises(ValueError, match="Resolution must be positive"):
         _estimate(layer.name, resolution_range=(0.0, 20.0))

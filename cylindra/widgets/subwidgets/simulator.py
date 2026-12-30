@@ -39,7 +39,6 @@ from cylindra._noise_estimation import (
     estimate_noise,
     ring_statistics,
 )
-from cylindra._thon_rings import ThonRingFit, fit_thon_rings
 from cylindra.components import (
     CylinderModel,
     CylindricSliceConstructor,
@@ -950,25 +949,24 @@ class Simulator(ChildWidget):
         self,
         components: Annotated[Any, {"bind": _get_components}],
         resolution_range: Annotated[tuple[nm, nm], {"label": "resolution range (nm)", "options": {"min": 0.1, "max": 1000.0, "step": 0.1}}] = (2.0, 20.0),
-        defocus_factor_range: Annotated[tuple[float, float], {"label": "defocus factor range", "options": {"min": 0.1, "max": 10.0, "step": 0.1}}] = (0.8, 1.2),
     ):  # fmt: skip
         """Estimate the noise level and the B-factor of the opened tilt series.
 
         This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` with
         which the simulation reproduces the signal and the noise of the tilt series of
         the current tomogram. The molecules must be aligned to the actual structures in
-        the tomogram, and the templates must be those used for the simulation.
+        the tomogram, and the templates must be those used for the simulation. `bfactor`
+        also includes the difference between the templates and the actual structures. Use
+        `measure_bfactor_by_thon_rings` to measure it without the templates.
 
         Parameters
         ----------
         components : list of (str, Path)
             List of tuples of layer name and path to the template image.
         resolution_range : (float, float)
-            Range of the resolution in nm used for the comparison with the templates
-            (not for the Thon rings). The lower resolution side should exclude the
-            variation of the background such as the thickness of the ice.
-        defocus_factor_range : (float, float)
-            Range of the defocus factor used for fitting the Thon rings.
+            Range of the resolution in nm used for the comparison with the templates.
+            The lower resolution side should exclude the variation of the background
+            such as the thickness of the ice.
         """
         source = self._get_main().tomogram.tilt_series
         if source is None:
@@ -980,7 +978,6 @@ class Simulator(ChildWidget):
             source,
             *self._read_components(_norm_components(components)),
             resolution_range=resolution_range,
-            defocus_factor_range=defocus_factor_range,
         )
         return _on_noise_estimated.with_args(result)
 
@@ -1299,7 +1296,6 @@ class _NoiseInfo(NamedTuple):
     noise_sd_relative_per_tilt: NDArray[np.float64]  # NaN if no signal was detected
     bfactor: float  # nm^2, of the first image
     bfactor_error: float
-    bfactor_intercept: float  # nm^2, of the line fitted to `bfactor_per_tilt`
     bfactor_increment: float  # nm^2, from the first to the last image
     bfactor_increment_error: float
     bfactor_per_tilt: NDArray[np.float64]  # NaN if it could not be determined
@@ -1312,7 +1308,6 @@ class _NoiseInfo(NamedTuple):
     signal_decay_fit: NDArray[np.float64]  # expected from the B-factors
     is_light_background: bool
     has_ctf: bool
-    thon_rings: ThonRingFit | None  # None if the Thon rings were not detected
 
 
 def _signal_decay(
@@ -1341,7 +1336,6 @@ def _estimate_noise(
     components: "list[tuple[Molecules, NDArray[np.float32]]]",
     infos: list[_ComponentInfo],
     resolution_range: tuple[nm, nm] = (2.0, 20.0),
-    defocus_factor_range: tuple[float, float] = (0.8, 1.2),
 ) -> _NoiseInfo:
     """Estimate the noise level of the simulation that reproduces the tilt series."""
     res_min, res_max = sorted(resolution_range)
@@ -1362,14 +1356,12 @@ def _estimate_noise(
             "the CTF parameters of the tilt series are correct."
         )
     decay, decay_error, decay_fit = _signal_decay(stats, est)
-    rings = fit_thon_rings(source, defocus_factor_range)
     return _NoiseInfo(
         noise_sd_relative=est.noise_to_signal / unit,
         noise_sd_relative_error=est.noise_to_signal_error / unit,
         noise_sd_relative_per_tilt=est.noise_to_signal_per_tilt / unit,
-        bfactor=est.bfactor if rings is None else rings.bfactor,
-        bfactor_error=est.bfactor_error if rings is None else rings.bfactor_error,
-        bfactor_intercept=est.bfactor,
+        bfactor=est.bfactor,
+        bfactor_error=est.bfactor_error,
         bfactor_increment=est.bfactor_increment,
         bfactor_increment_error=est.bfactor_increment_error,
         bfactor_per_tilt=est.bfactor_per_tilt,
@@ -1382,7 +1374,6 @@ def _estimate_noise(
         signal_decay_fit=decay_fit,
         is_light_background=est.sign < 0,
         has_ctf=source.tilt_series.ctf is not None,
-        thon_rings=rings,
     )
 
 
@@ -1476,20 +1467,18 @@ def _on_noise_estimated(info: _NoiseInfo):
             "The tilt series has no CTF parameters, so the CTF was not considered. The "
             "noise level is overestimated if the tilt images are affected by the CTF."
         )
-    if info.thon_rings is None:
-        _Logger.warning(
-            "Thon rings were not detected in the tilt image closest to 0 degree. "
-            "`bfactor` was determined from the molecules instead, which may be larger "
-            "than the actual value due to the difference from the templates."
-        )
+    _Logger.print(
+        "`bfactor` may be larger than the actual value due to the difference from the "
+        "templates. Use `Analysis > B-factor > Measure B-factor by Thon rings` to "
+        "measure it without the templates."
+    )
     if not info.is_light_background:
         _Logger.warning(
             "The molecules are bright in the tilt images. The molecules may not be "
             "aligned well, unless the contrast of the tilt images is inverted."
         )
     with _Logger.set_plt():
-        _, axes = plt.subplots(nrows=2, ncols=2, figsize=(9, 7))
-        axes = axes.ravel()
+        _, axes = plt.subplots(nrows=1, ncols=3, figsize=(12, 3.5))
         plt.sca(axes[0])
         plt.plot(info.tilt_angles, info.noise_sd_relative_per_tilt, "o", ms=4)
         plt.axhline(info.noise_sd_relative, color="gray", ls="--")
@@ -1499,7 +1488,7 @@ def _on_noise_estimated(info: _NoiseInfo):
         plt.sca(axes[1])
         bfactors, errors = info.bfactor_per_tilt, info.bfactor_per_tilt_error
         plt.errorbar(info.rank, bfactors, errors, fmt="o", ms=4, elinewidth=0.8)
-        line = info.bfactor_intercept + info.bfactor_increment * np.array([0.0, 1.0])
+        line = info.bfactor + info.bfactor_increment * np.array([0.0, 1.0])
         plt.plot([0, 1], line, color="gray", ls="--")
         # tilts of weak signals should not determine the range
         ymax = max(np.nanmax(bfactors, initial=0.0), line[1], 10.0)
@@ -1513,18 +1502,6 @@ def _on_noise_estimated(info: _NoiseInfo):
         plt.plot(info.freq, info.signal_decay_fit, color="gray", ls="--")
         plt.xlabel("Spatial frequency (1/nm)")
         plt.ylabel("Relative signal amplitude")
-        plt.sca(axes[3])
-        if (rings := info.thon_rings) is None:
-            plt.axis("off")
-        else:
-            plt.errorbar(
-                rings.freq, rings.contrast, rings.contrast_error, fmt="o", ms=4
-            )
-            freq = np.linspace(0, rings.freq.max(), 100)
-            plt.plot(freq, rings.contrast_at(freq), color="gray", ls="--")
-            plt.title(f"Thon rings at {rings.tilt_angle:.1f} deg")
-            plt.xlabel("Spatial frequency (1/nm)")
-            plt.ylabel("Contrast / background")
         plt.tight_layout()
         plt.show()
 

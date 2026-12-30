@@ -343,15 +343,22 @@ within `resolution_range`.
 
 The line is fitted to all the tilt images at once by the maximum likelihood, together
 with the amplitudes $a_t$ and the standard deviation of the noise $\sigma_t$. The slope
-of the line is `bfactor_increment`. On the other hand, `bfactor` is measured from the
-Thon rings of the tilt image closest to 0°, without using the templates.
+of the line is `bfactor_increment` and the intercept is `bfactor`.
+
+The intercept also includes the difference between the templates and the actual
+structures. To measure `bfactor` without using the templates, use
+`Analysis > B-factor > Measure B-factor by Thon rings`
+([`measure_bfactor_by_thon_rings`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings])
+of the main window. It fits the decay of the contrast of the Thon rings in the tilt
+image closest to 0°, and shows the B-factor and the contrast in the logger. The raw tilt
+series and its CTF parameters are needed, but splines and molecules are not.
 
 The logger also shows
 
 - the noise level of each tilt with the average,
 - the B-factor determined for each tilt image from the molecules, with the fitted line,
-- the average decay of the signal with the curve expected from the line, and
-- the contrast of the Thon rings with the fitted curve.
+  and
+- the average decay of the signal with the curve expected from the line.
 
 To simulate images of similar quality, set the estimated `noise_sd_relative`, `bfactor`
 and `bfactor_increment`.

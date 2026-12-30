@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from cylindra._config import get_config
 from cylindra._io import lazy_imread
+from cylindra._thon_rings import ThonRingFit, fit_thon_rings
 from cylindra.components.tomogram._binned_loader import BinnedSubtomogramLoader
 from cylindra.const import nm
 from cylindra.utils import parse_tilt_model
@@ -194,6 +195,31 @@ class Tomogram:
             return []
         self._tilt_series.set_bfactor_increment(bfactor_increment)
         return self._clear_multiscaled()
+
+    def measure_bfactor_by_thon_rings(
+        self, defocus_factor_range: tuple[float, float] = (0.8, 1.2)
+    ) -> ThonRingFit:
+        """Measure the B-factor of the first tilt image from its Thon rings.
+
+        The first image is the one closest to 0 degree. The B-factor is determined from
+        the decay of the contrast of the Thon rings. Splines and molecules are not
+        needed. This is the B-factor at the beginning of the acquisition, not the
+        increment used in `set_bfactor_increment`.
+
+        This method is only available if the tomogram is opened from a tilt series with
+        the CTF parameters.
+
+        Parameters
+        ----------
+        defocus_factor_range : (float, float), default (0.8, 1.2)
+            Range of the defocus to search, relative to that of the CTF parameters.
+        """
+        if self._tilt_series is None:
+            raise ValueError(
+                "The B-factor can be measured only if the tomogram is opened from a "
+                "tilt series."
+            )
+        return fit_thon_rings(self._tilt_series, defocus_factor_range)
 
     def _clear_multiscaled(self) -> list[int]:
         """Remove the multi-scale images and return their bin sizes."""
