@@ -192,20 +192,8 @@ curved when it's viewed in the Cartesian coordinate system.
        global properties" checkbox.
     7. "monomer diameter prior" is the expected diameter of monomers in nm. It is used
        as a prior of the number of protofilaments.
-    8. Set "radial_templates" to "global" for precise and noise-robust peak detection.
-    9. Check "Correct the mirror image by the missing wedge" to
+    8. Check "Correct the mirror image by the missing wedge" to
        [correct the mirror image](#correcting-the-mirror-image).
-
-??? info "Use of radial template"
-
-    By default, the power spectrum of a local CFT is the sum of the power of the
-    Fourier coefficients at each radius, $\sum_r |c(r)|^2$. Because the signal of a
-    lattice peak has a consistent phase along the radius, the coefficients can instead
-    be summed coherently with the expected radial profile $w(r)$ of the peak before
-    taking the power, $|\sum_r w^*(r) c(r)|^2$.
-
-    Profile $w(r)$ can be calculated from the global CFT. Since the filter is made from
-    the same spline, this method may not be optimal for very heterogeneous structures.
 
 !!! important
 
@@ -357,47 +345,27 @@ from the toolbar, or ++f2++ key.
     and/or orientation of the splines manually, especially when the automatic inference
     fails but you are sure about the values.
 
+## Advanced Options For More Accurate Measurement
+
+Since v1.4.0, `cylindra` is implemented with several advanced options for more accurate
+measurement of lattice parameters.
+
 ### Weighting tilt images
 
-:sparkles: *New in 1.4.0*
+:sparkles: *New in v1.4.0*
 
 If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
 the tilt images can be weighted before the reconstruction by the `bfactor_increment`
 argument. It is a property of the tilt series, so that it is saved in the project and
 used in all the analyses. It can be updated later from the `Analysis > B-factor` menu:
 
-- `Analysis > B-factor > Measure B-factor increment`
-  ([`measure_bfactor_increment`](#measuring-the-b-factor-increment)) measures the value
-  from the tilt images and updates the tilt series.
+- `Analysis > B-factor > Measure B-factor increment` measures the value
+  from the tilt images.
 - `Analysis > B-factor > Set B-factor increment`
   ([`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment])
   sets the value manually.
 
-Existing results, such as splines and their properties, are not updated. Run the analyses
-again if needed.
-
-Because of the radiation damage, the signal at high resolution is weaker in the tilt
-images taken later, while the noise is not. With `bfactor_increment` as $\Delta B$,
-the preprocessed tilt images are multiplied by the expected decay of the signal in
-Fourier space, so that the images with little signal do not add noise to the
-reconstruction:
-
-$$
-w = e^{-\Delta B r k^2 / 4}
-$$
-
-where $k$ is the spatial frequency and $r$ is the order of the acquisition, from 0 (the
-first image) to 1 (the last image). This is the same model as the
-[B-factor of the simulator](simulate.md#b-factor).
-
-The weights are applied to all the images and the subtomograms reconstructed from the
-tilt series:
-
-- Spline fitting, refinement and the measurement of the radius.
-- CFT-based methods, including the polarity inference.
-- Subtomogram averaging and alignment. As the high-frequency components of the
-  subtomograms get weaker, the averages are divided by the root mean square of $w$ at
-  each frequency. This does not change the FSC.
+B-factor weighting uses the same model as the [B-factor of the simulator](simulate.md#b-factor).
 
 !!! warning
 
@@ -407,89 +375,92 @@ tilt series:
       protofilament number is mainly in the images at high tilt angles, which are
       weighted less. Check if the protofilament number is correct.
 
-### Measuring the B-factor increment
+??? info "Measuring the B-factor increment"
 
-:sparkles: *New in 1.4.0*
+    With `Analysis > B-factor > Measure B-factor increment` ([`measure_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment]), the B-factor
+    increment $\Delta B$ is measured from the raw tilt images. Each tilt image is
+    straightened along the projected spline, and the power of the layer line of the
+    pitch (~4 nm for microtubules) is measured (molecules and template images are not
+    needed).
 
-:material-arrow-right-thin-circle-outline: API: [`measure_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment]
+    The power in the tilt image of the order $r$ is:
 
-:material-arrow-right-thin-circle-outline: GUI: `Analysis > B-factor > Measure B-factor increment`
+    $$
+    P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
+    $$
 
-This method measures $\Delta B$ from the raw tilt images using splines. Molecules and
-template images are not needed.
+    The profile of the layer line $I(k)$ is unknown but the same in all the tilt images,
+    so that $I(k)$ and $\Delta B$ are determined together. All the splines are used to
+    determine a single $\Delta B$.
 
-Each tilt image is straightened along the projected spline, and the power of the layer
-line of the pitch (~4 nm for microtubules) is measured. The power in the
-tilt image of the order $r$ is:
+    1. Open the raw (not CTF-corrected, not dose-weighted) tilt series with
+        [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+        with the CTF parameters.
+    2. Fit splines, and measure the radius and the pitch in advance. The pitch is
+       measured by [global-CFT](#global-cft).
+    3. Run this method. $\Delta B$ and the power of the layer line in each tilt image
+       are shown in the logger, and the tilt images are [weighted](#weighting-tilt-images)
+       using the measured $\Delta B$.
 
-$$
-P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
-$$
+    The simulator has a similar method, [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
+    It compares the tilt images with the template images projected to the positions of
+    the molecules, using a wide range of the resolution. The results of these two
+    methods may differ, because
 
-The profile of the layer line $I(k)$ is unknown but the same in all the tilt images, so
-that $I(k)$ and $\Delta B$ are determined together. All the splines are used to determine
-a single $\Delta B$.
+    - the actual decay of the signal is not exactly the same as that of a B-factor, so
+      the result depends on the resolution.
+    - the power of the layer line is not affected by the shift of the tilt images, while
+      the comparison with the templates is.
 
-1. Open the raw (not CTF-corrected, not dose-weighted) tilt series with
-   [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series], with
-   the CTF parameters.
-2. Fit splines, and measure the radius and the pitch in advance. The pitch is measured by
-   [global-CFT](#global-cft).
-3. Run this method. $\Delta B$ and the power of the layer line in each tilt image are shown
-   in the logger, and the tilt images are [weighted](#weighting-tilt-images) using the
-   measured $\Delta B$.
-4. If you want to check the result before updating the tilt series, uncheck "Update the
-   tilt series now" (`update_now=False`) and give the result to
-   [`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment].
-
-The simulator has a similar method, [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
-It compares the tilt images with the template images projected to the positions of the
-molecules, using a wide range of the resolution. The results of these two methods may
-differ, because
-
-- the actual decay of the signal is not exactly the same as that of a B-factor, so the
-  result depends on the resolution.
-- the power of the layer line is not affected by the shift of the tilt images, while the
-  comparison with the templates is.
-
-Use `measure_bfactor_increment` for the analysis of the lattice parameters, and
-`estimate_noise_from_tilt_series` for the simulation.
+    Use `measure_bfactor_increment` for the analysis of the lattice parameters, and
+    `estimate_noise_from_tilt_series` for the simulation.
 
 ### Correcting the mirror image
 
-:sparkles: *New in 1.4.0*
+:sparkles: *New in v1.4.0*
+
+Mirror image correction is necessary when the filaments are highly tilted relative to the tilt axis, and you want to accurately measure their twist.
 
 If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
 is strongly elongated in the z direction by the missing wedge. The protofilaments on the
 upper side are extended to the lower side, and vice versa, so the mirror image of the
-cylinder is mixed into the tomogram.
+cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
+Therefore, the measured twist has a bias toward 0&deg;.
 
-The twist of the mirror image is opposite. Therefore, the measured twist has a bias
-toward 0&deg;.
-
-For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of the
-angular frequency $n$ of the cylinder at each radius and longitudinal position. The
-observed coefficient is:
-
-$$
-c_{obs} = c + \epsilon c^*
-$$
-
-where $\epsilon$ is the contamination of the mirror image. If the tomogram is
-[opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-it can be corrected by the `correct_mirror_image` argument of `local_cft_analysis` and
-`global_cft_analysis`:
-
-$$
-c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
-$$
+![](../images/mirror_image_correction.png){ loading=lazy, width=480px }
 
 !!! warning
 
-    - The radius of the spline must be measured beforehand.
+    Correction of the mirror image improves the accuracy of highly tilted filaments, but
+    it does not mean that it makes the measurement as reliable as for less tilted
+    (&lt;60&deg; from the tilt axis) filaments. If your data contains enough number of
+    less tilted filaments, you should rely on them.
+
+    - Highly tilted filaments are more prone to erroneous spline fitting in the first
+      place.
     - The signal in the tilt images is supposed to decay by the `bfactor_increment`
-      of the tilt series. [Measure it](#measuring-the-b-factor-increment) in advance if
-      possible. Otherwise, $\epsilon$ may be wrong, especially if the spline is close to
-      90° from the tilt axis.
-    - If the spline is close to 90° from the tilt axis, $\epsilon$ is very sensitive to
-      the direction of the spline.
+      of the tilt series, and this supposition is crucial for the theory of the mirror
+      image correction. Error in the B-factor increment directly affects the estimation
+      of the contamination parameter, and consequently the accuracy of the mirror image
+      correction.
+
+??? info "Theory of mirror image correction"
+
+    For each possible number of protofilaments $n$, let $c(r, y)$ be the coefficient of
+    the angular frequency $n$ of the cylinder at each radius and longitudinal position.
+    The observed coefficient is:
+
+    $$
+    c_{obs} = c + \varepsilon c^*
+    $$
+
+    where $\varepsilon$ is the contamination of the mirror image. If the tomogram is
+    [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
+    it can be corrected by:
+
+    $$
+    c = \frac{c_{obs} - \varepsilon c_{obs}^*}{1 - |\varepsilon|^2}
+    $$
+
+    In practice, $\varepsilon$ is estimated by applying the missing wedge mask to a
+    known structure (here we use simulated protofilaments).
