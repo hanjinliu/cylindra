@@ -652,7 +652,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Run this workflow easily">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-options-for-more-accurate-measurement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Advanced Options For More Accurate Measurement
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Advanced Options For More Accurate Measurement">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -660,17 +671,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Weighting tilt images
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#measuring-the-b-factor-increment" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Measuring the B-factor increment
       </span>
     </span>
   </a>
@@ -1319,7 +1319,7 @@
   <span class="md-ellipsis">
     
   
-  Alignment
+  Subtomogram Alignment and Averaging
 
     
   </span>
@@ -1341,7 +1341,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Alignment
+  Subtomogram Alignment and Averaging
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -2962,7 +2962,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Run this workflow easily">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-options-for-more-accurate-measurement" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Advanced Options For More Accurate Measurement
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Advanced Options For More Accurate Measurement">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2970,17 +2981,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Weighting tilt images
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#measuring-the-b-factor-increment" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Measuring the B-factor increment
       </span>
     </span>
   </a>
@@ -3164,7 +3164,7 @@ transformation is must faster and more memory efficient.</p>
 </details>
 <p>After the radius is estimated, you can run CFT to measure the lattice parameters.</p>
 <h3 id="local-cft">local-CFT</h3>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, radial_templates=None, correct_mirror_image=False)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="local_cft_analysis(splines=None, interval=None, depth=50.0, bin_size=1, radius=&#x27;global&#x27;, update_glob=False, monomer_diameter_prior=None, correct_mirror_image=False)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.local_cft_analysis"><code>local_cft_analysis</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; Local CFT analysis</code></p>
 <p>Local-CFT is a CFT analysis performed by building local cylindric coordinate systems
 along the spline. The local coordinate system is "straight"; the <span class="arithmatex">\(y'\)</span> axis is not
@@ -3186,20 +3186,9 @@ curved when it's viewed in the Cartesian coordinate system.</p>
    global properties" checkbox.</li>
 <li>"monomer diameter prior" is the expected diameter of monomers in nm. It is used
    as a prior of the number of protofilaments.</li>
-<li>Set "radial_templates" to "global" for precise and noise-robust peak detection.</li>
 <li>Check "Correct the mirror image by the missing wedge" to
    <a href="#correcting-the-mirror-image">correct the mirror image</a>.</li>
 </ol>
-</details>
-<details class="info">
-<summary>Use of radial template</summary>
-<p>By default, the power spectrum of a local CFT is the sum of the power of the
-Fourier coefficients at each radius, <span class="arithmatex">\(\sum_r |c(r)|^2\)</span>. Because the signal of a
-lattice peak has a consistent phase along the radius, the coefficients can instead
-be summed coherently with the expected radial profile <span class="arithmatex">\(w(r)\)</span> of the peak before
-taking the power, <span class="arithmatex">\(|\sum_r w^*(r) c(r)|^2\)</span>.</p>
-<p>Profile <span class="arithmatex">\(w(r)\)</span> can be calculated from the global CFT. Since the filter is made from
-the same spline, this method may not be optimal for very heterogeneous structures.</p>
 </details>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
@@ -3315,42 +3304,23 @@ from the toolbar, or <span class="keys"><kbd class="key-f2">F2</kbd></span> key.
 and/or orientation of the splines manually, especially when the automatic inference
 fails but you are sure about the values.</p>
 </details>
+<h2 id="advanced-options-for-more-accurate-measurement">Advanced Options For More Accurate Measurement</h2>
+<p>Since v1.4.0, <code>cylindra</code> is implemented with several advanced options for more accurate
+measurement of lattice parameters.</p>
 <h3 id="weighting-tilt-images">Weighting tilt images</h3>
-<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.4.0</em></p>
 <p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
 the tilt images can be weighted before the reconstruction by the <code>bfactor_increment</code>
 argument. It is a property of the tilt series, so that it is saved in the project and
 used in all the analyses. It can be updated later from the <code>Analysis &gt; B-factor</code> menu:</p>
 <ul>
-<li><code>Analysis &gt; B-factor &gt; Measure B-factor increment</code>
-  (<a href="#measuring-the-b-factor-increment"><code>measure_bfactor_increment</code></a>) measures the value
-  from the tilt images and updates the tilt series.</li>
+<li><code>Analysis &gt; B-factor &gt; Measure B-factor increment</code> measures the value
+  from the tilt images.</li>
 <li><code>Analysis &gt; B-factor &gt; Set B-factor increment</code>
   (<a class="autorefs autorefs-internal" title="set_bfactor_increment(bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment"><code>set_bfactor_increment</code></a>)
   sets the value manually.</li>
 </ul>
-<p>Existing results, such as splines and their properties, are not updated. Run the analyses
-again if needed.</p>
-<p>Because of the radiation damage, the signal at high resolution is weaker in the tilt
-images taken later, while the noise is not. With <code>bfactor_increment</code> as <span class="arithmatex">\(\Delta B\)</span>,
-the preprocessed tilt images are multiplied by the expected decay of the signal in
-Fourier space, so that the images with little signal do not add noise to the
-reconstruction:</p>
-<div class="arithmatex">\[
-w = e^{-\Delta B r k^2 / 4}
-\]</div>
-<p>where <span class="arithmatex">\(k\)</span> is the spatial frequency and <span class="arithmatex">\(r\)</span> is the order of the acquisition, from 0 (the
-first image) to 1 (the last image). This is the same model as the
-<a href="../simulate/#b-factor">B-factor of the simulator</a>.</p>
-<p>The weights are applied to all the images and the subtomograms reconstructed from the
-tilt series:</p>
-<ul>
-<li>Spline fitting, refinement and the measurement of the radius.</li>
-<li>CFT-based methods, including the polarity inference.</li>
-<li>Subtomogram averaging and alignment. As the high-frequency components of the
-  subtomograms get weaker, the averages are divided by the root mean square of <span class="arithmatex">\(w\)</span> at
-  each frequency. This does not change the FSC.</li>
-</ul>
+<p>B-factor weighting uses the same model as the <a href="../simulate/#b-factor">B-factor of the simulator</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <ul>
@@ -3361,79 +3331,85 @@ tilt series:</p>
   weighted less. Check if the protofilament number is correct.</li>
 </ul>
 </div>
-<h3 id="measuring-the-b-factor-increment">Measuring the B-factor increment</h3>
-<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="measure_bfactor_increment(splines=None, segment_length=100.0, margin=6.0, soft_edge=12.0, min_significance=8.0, update_now=True)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment"><code>measure_bfactor_increment</code></a></p>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Analysis &gt; B-factor &gt; Measure B-factor increment</code></p>
-<p>This method measures <span class="arithmatex">\(\Delta B\)</span> from the raw tilt images using splines. Molecules and
-template images are not needed.</p>
-<p>Each tilt image is straightened along the projected spline, and the power of the layer
-line of the pitch (~4 nm for microtubules) is measured. The power in the
-tilt image of the order <span class="arithmatex">\(r\)</span> is:</p>
+<details class="info">
+<summary>Measuring the B-factor increment</summary>
+<p>With <code>Analysis &gt; B-factor &gt; Measure B-factor increment</code> (<a class="autorefs autorefs-internal" title="measure_bfactor_increment(splines=None, segment_length=100.0, margin=6.0, soft_edge=12.0, min_significance=8.0, update_now=True)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment"><code>measure_bfactor_increment</code></a>), the B-factor
+increment <span class="arithmatex">\(\Delta B\)</span> is measured from the raw tilt images. Each tilt image is
+straightened along the projected spline, and the power of the layer line of the
+pitch (~4 nm for microtubules) is measured (molecules and template images are not
+needed).</p>
+<p>The power in the tilt image of the order <span class="arithmatex">\(r\)</span> is:</p>
 <div class="arithmatex">\[
 P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
 \]</div>
-<p>The profile of the layer line <span class="arithmatex">\(I(k)\)</span> is unknown but the same in all the tilt images, so
-that <span class="arithmatex">\(I(k)\)</span> and <span class="arithmatex">\(\Delta B\)</span> are determined together. All the splines are used to determine
-a single <span class="arithmatex">\(\Delta B\)</span>.</p>
+<p>The profile of the layer line <span class="arithmatex">\(I(k)\)</span> is unknown but the same in all the tilt images,
+so that <span class="arithmatex">\(I(k)\)</span> and <span class="arithmatex">\(\Delta B\)</span> are determined together. All the splines are used to
+determine a single <span class="arithmatex">\(\Delta B\)</span>.</p>
 <ol>
 <li>Open the raw (not CTF-corrected, not dose-weighted) tilt series with
-   <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>, with
-   the CTF parameters.</li>
-<li>Fit splines, and measure the radius and the pitch in advance. The pitch is measured by
-   <a href="#global-cft">global-CFT</a>.</li>
-<li>Run this method. <span class="arithmatex">\(\Delta B\)</span> and the power of the layer line in each tilt image are shown
-   in the logger, and the tilt images are <a href="#weighting-tilt-images">weighted</a> using the
-   measured <span class="arithmatex">\(\Delta B\)</span>.</li>
-<li>If you want to check the result before updating the tilt series, uncheck "Update the
-   tilt series now" (<code>update_now=False</code>) and give the result to
-   <a class="autorefs autorefs-internal" title="set_bfactor_increment(bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment"><code>set_bfactor_increment</code></a>.</li>
+    <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>,
+    with the CTF parameters.</li>
+<li>Fit splines, and measure the radius and the pitch in advance. The pitch is
+   measured by <a href="#global-cft">global-CFT</a>.</li>
+<li>Run this method. <span class="arithmatex">\(\Delta B\)</span> and the power of the layer line in each tilt image
+   are shown in the logger, and the tilt images are <a href="#weighting-tilt-images">weighted</a>
+   using the measured <span class="arithmatex">\(\Delta B\)</span>.</li>
 </ol>
 <p>The simulator has a similar method, <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a>.
-It compares the tilt images with the template images projected to the positions of the
-molecules, using a wide range of the resolution. The results of these two methods may
-differ, because</p>
+It compares the tilt images with the template images projected to the positions of
+the molecules, using a wide range of the resolution. The results of these two
+methods may differ, because</p>
 <ul>
-<li>the actual decay of the signal is not exactly the same as that of a B-factor, so the
-  result depends on the resolution.</li>
-<li>the power of the layer line is not affected by the shift of the tilt images, while the
-  comparison with the templates is.</li>
+<li>the actual decay of the signal is not exactly the same as that of a B-factor, so
+  the result depends on the resolution.</li>
+<li>the power of the layer line is not affected by the shift of the tilt images, while
+  the comparison with the templates is.</li>
 </ul>
 <p>Use <code>measure_bfactor_increment</code> for the analysis of the lattice parameters, and
 <code>estimate_noise_from_tilt_series</code> for the simulation.</p>
+</details>
 <h3 id="correcting-the-mirror-image">Correcting the mirror image</h3>
-<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in 1.4.0</em></p>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.4.0</em></p>
+<p>Mirror image correction is necessary when the filaments are highly tilted relative to the tilt axis, and you want to accurately measure their twist.</p>
 <p>If a spline is almost perpendicular to the tilt axis, the cross section of the cylinder
 is strongly elongated in the z direction by the missing wedge. The protofilaments on the
 upper side are extended to the lower side, and vice versa, so the mirror image of the
-cylinder is mixed into the tomogram.</p>
-<p>The twist of the mirror image is opposite. Therefore, the measured twist has a bias
-toward 0&deg;.</p>
-<p>For each possible number of protofilaments <span class="arithmatex">\(n\)</span>, let <span class="arithmatex">\(c(r, y)\)</span> be the coefficient of the
-angular frequency <span class="arithmatex">\(n\)</span> of the cylinder at each radius and longitudinal position. The
-observed coefficient is:</p>
-<div class="arithmatex">\[
-c_{obs} = c + \epsilon c^*
-\]</div>
-<p>where <span class="arithmatex">\(\epsilon\)</span> is the contamination of the mirror image. If the tomogram is
-<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
-it can be corrected by the <code>correct_mirror_image</code> argument of <code>local_cft_analysis</code> and
-<code>global_cft_analysis</code>:</p>
-<div class="arithmatex">\[
-c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
-\]</div>
+cylinder is mixed into the tomogram. The twist of the mirror image is opposite.
+Therefore, the measured twist has a bias toward 0&deg;.</p>
+<p><img alt="" loading="lazy," src="../../images/mirror_image_correction.png" width="480px" /></p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
+<p>Correction of the mirror image improves the accuracy of highly tilted filaments, but
+it does not mean that it makes the measurement as reliable as for less tilted
+(&lt;60&deg; from the tilt axis) filaments. If your data contains enough number of
+less tilted filaments, you should rely on them.</p>
 <ul>
-<li>The radius of the spline must be measured beforehand.</li>
+<li>Highly tilted filaments are more prone to erroneous spline fitting in the first
+  place.</li>
 <li>The signal in the tilt images is supposed to decay by the <code>bfactor_increment</code>
-  of the tilt series. <a href="#measuring-the-b-factor-increment">Measure it</a> in advance if
-  possible. Otherwise, <span class="arithmatex">\(\epsilon\)</span> may be wrong, especially if the spline is close to
-  90° from the tilt axis.</li>
-<li>If the spline is close to 90° from the tilt axis, <span class="arithmatex">\(\epsilon\)</span> is very sensitive to
-  the direction of the spline.</li>
+  of the tilt series, and this supposition is crucial for the theory of the mirror
+  image correction. Error in the B-factor increment directly affects the estimation
+  of the contamination parameter, and consequently the accuracy of the mirror image
+  correction.</li>
 </ul>
 </div>
+<details class="info">
+<summary>Theory of mirror image correction</summary>
+<p>For each possible number of protofilaments <span class="arithmatex">\(n\)</span>, let <span class="arithmatex">\(c(r, y)\)</span> be the coefficient of
+the angular frequency <span class="arithmatex">\(n\)</span> of the cylinder at each radius and longitudinal position.
+The observed coefficient is:</p>
+<div class="arithmatex">\[
+c_{obs} = c + \varepsilon c^*
+\]</div>
+<p>where <span class="arithmatex">\(\varepsilon\)</span> is the contamination of the mirror image. If the tomogram is
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
+it can be corrected by:</p>
+<div class="arithmatex">\[
+c = \frac{c_{obs} - \varepsilon c_{obs}^*}{1 - |\varepsilon|^2}
+\]</div>
+<p>In practice, <span class="arithmatex">\(\varepsilon\)</span> is estimated by applying the missing wedge mask to a
+known structure (here we use simulated protofilaments).</p>
+</details>
 
 
 
@@ -3505,7 +3481,7 @@ c = \frac{c_{obs} - \epsilon c_{obs}^*}{1 - |\epsilon|^2}
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright (c) 2023 - 2025 Hanjin Liu
+      Copyright (c) 2023 - 2027 Hanjin Liu
     </div>
   
   
