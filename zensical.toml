@@ -3,7 +3,7 @@ site_name = "Cylindra"
 site_description = "Cryo-ET image analysis tool for cylindric periodic structures such as microtubules."
 repo_name = "cylindra"
 repo_url = "https://github.com/hanjinliu/cylindra"
-copyright = "Copyright (c) 2023 - 2025 Hanjin Liu"
+copyright = "Copyright (c) 2023 - 2027 Hanjin Liu"
 
 extra_css = ["extra_style.css"]
 extra_javascript = ["https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"]
@@ -40,7 +40,7 @@ nav = [
       "molecules/transform.md",
       "molecules/headers.md",
     ] },
-    { "Alignment" = [
+    { "Subtomogram Alignment and Averaging" = [
       { "Subtomogram Alignment and Averaging" = "alignment/index.md" },
       "alignment/conventional.md",
       "alignment/landscape.md",
