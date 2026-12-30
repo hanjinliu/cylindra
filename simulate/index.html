@@ -3353,7 +3353,7 @@ series. It is not used if <code>noise_sd_relative</code> is zero.</p>
 <p>The tomogram is saved in the cache directory and opened, as in the case of
 <a href="#2-simulate-a-tomogram-and-open-it-in-the-viewer"><code>simulate_tomogram_and_open</code></a>.</p>
 <h2 id="estimate-the-noise-level-of-real-data">Estimate the Noise Level of Real Data</h2>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0), defocus_factor_range=(0.8, 1.2))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Simulator widget &gt; Simulate &gt; Estimate noise from tilt series</code></p>
 <p>This method estimates <code>noise_sd_relative</code>, <code>bfactor</code> and <code>bfactor_increment</code> using a
 experimentally acquired tilt series, so that you can simulate images of similar quality
@@ -3380,14 +3380,20 @@ I_t(k) = a_t \, e^{-B_t k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise
 <p>within <code>resolution_range</code>.</p>
 <p>The line is fitted to all the tilt images at once by the maximum likelihood, together
 with the amplitudes <span class="arithmatex">\(a_t\)</span> and the standard deviation of the noise <span class="arithmatex">\(\sigma_t\)</span>. The slope
-of the line is <code>bfactor_increment</code>. On the other hand, <code>bfactor</code> is measured from the
-Thon rings of the tilt image closest to 0°, without using the templates.</p>
+of the line is <code>bfactor_increment</code> and the intercept is <code>bfactor</code>.</p>
+<p>The intercept also includes the difference between the templates and the actual
+structures. To measure <code>bfactor</code> without using the templates, use
+<code>Analysis &gt; B-factor &gt; Measure B-factor by Thon rings</code>
+(<a class="autorefs autorefs-internal" title="measure_bfactor_by_thon_rings(defocus_factor_range=(0.8, 1.2))" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings"><code>measure_bfactor_by_thon_rings</code></a>)
+of the main window. It fits the decay of the contrast of the Thon rings in the tilt
+image closest to 0°, and shows the B-factor and the contrast in the logger. The raw tilt
+series and its CTF parameters are needed, but splines and molecules are not.</p>
 <p>The logger also shows</p>
 <ul>
 <li>the noise level of each tilt with the average,</li>
-<li>the B-factor determined for each tilt image from the molecules, with the fitted line,</li>
-<li>the average decay of the signal with the curve expected from the line, and</li>
-<li>the contrast of the Thon rings with the fitted curve.</li>
+<li>the B-factor determined for each tilt image from the molecules, with the fitted line,
+  and</li>
+<li>the average decay of the signal with the curve expected from the line.</li>
 </ul>
 <p>To simulate images of similar quality, set the estimated <code>noise_sd_relative</code>, <code>bfactor</code>
 and <code>bfactor_increment</code>.</p>
