@@ -9,6 +9,7 @@ from magicclass.utils import thread_worker
 
 if TYPE_CHECKING:
     from cylindra._layer_line import LayerLineFit
+    from cylindra._thon_rings import ThonRingFit
 
 _Logger = getLogger("cylindra")
 
@@ -31,6 +32,29 @@ def on_ctf_finished(ctf_model: CTFModel | None = None, scale: float = 1.0):
         plt.figure()
         plt.imshow(np.fft.fftshift(ctf_image), cmap="gray")
         plt.title("Simulated CTF")
+        plt.show()
+
+
+@thread_worker.callback
+def on_thon_rings_measured(result: ThonRingFit):
+    """Show the B-factor and the contrast of the Thon rings."""
+    import matplotlib.pyplot as plt
+
+    _Logger.print_html(
+        f"bfactor = <b>{result.bfactor:.1f}</b> "
+        f"&plusmn; {result.bfactor_error:.1f} nm<sup>2</sup><br>"
+        f"Input defocus = {result.defocus_input:.2f} μm<br>"
+        f"Refined defocus = {result.defocus:.2f} μm"
+    )
+    with _Logger.set_plt():
+        plt.figure()
+        plt.errorbar(result.freq, result.contrast, result.contrast_error, fmt="o", ms=4)
+        freq = np.linspace(0, result.freq.max(), 100)
+        plt.plot(freq, result.contrast_at(freq), color="gray", ls="--")
+        plt.title(f"Thon rings at {result.tilt_angle:.1f} deg")
+        plt.xlabel("Spatial frequency (1/nm)")
+        plt.ylabel("Contrast / background")
+        plt.tight_layout()
         plt.show()
 
 

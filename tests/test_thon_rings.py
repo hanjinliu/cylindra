@@ -1,5 +1,8 @@
+from pathlib import Path
 from types import SimpleNamespace
 
+import impy as ip
+import mrcfile
 import numpy as np
 import pytest
 from acryo.ctf import TiltSeriesCTF
@@ -8,6 +11,9 @@ from numpy.testing import assert_allclose
 from scipy import fft as sfft
 
 from cylindra._thon_rings import fit_thon_rings
+from cylindra.components import CylTomogram
+from cylindra.simulate import projected_tilt_series
+from cylindra.widgets import CylindraMainWidget
 
 SCALE = 0.3
 
@@ -55,7 +61,6 @@ def test_fit_thon_rings(bfactor: float):
     # the given defocus is not accurate
     given = TiltSeriesCTF([-3.3], [-3.1], astigmatism_angle=30.0)
     fit = fit_thon_rings(_source(image, given))
-    assert fit is not None
     assert fit.tilt_angle == 0.0
     assert fit.defocus == pytest.approx(-3.0, abs=0.03)
     assert 0 < fit.bfactor_error < 1.0
@@ -68,12 +73,50 @@ def test_fit_thon_rings(bfactor: float):
 def test_fit_thon_rings_not_detected():
     ctf = TiltSeriesCTF([-3.0])
     noise = _ice_image(2.0, 0.0, ctf)
-    assert fit_thon_rings(_source(noise, ctf)) is None
+    with pytest.raises(ValueError, match="not detected"):
+        fit_thon_rings(_source(noise, ctf))
     image = _ice_image(2.0, 1.0, ctf)
-    assert fit_thon_rings(_source(image, ctf)) is not None
-    # no CTF parameters
-    assert fit_thon_rings(_source(image, None)) is None
-    # too few rings
-    assert fit_thon_rings(_source(image, TiltSeriesCTF([-0.2]))) is None
-    # the image is too small
-    assert fit_thon_rings(_source(image[:200, :200], ctf)) is None
+    fit = fit_thon_rings(_source(image, ctf))
+    # the order of the range does not matter
+    assert fit_thon_rings(_source(image, ctf), (1.2, 0.8)).bfactor == fit.bfactor
+    with pytest.raises(ValueError, match="not detected"):
+        fit_thon_rings(_source(image, ctf), (1.1, 1.2))
+    with pytest.raises(ValueError, match="no CTF parameters"):
+        fit_thon_rings(_source(image, None))
+    with pytest.raises(ValueError, match="too few"):
+        fit_thon_rings(_source(image, TiltSeriesCTF([-0.2])))
+    with pytest.raises(ValueError, match="too small"):
+        fit_thon_rings(_source(image[:200, :200], ctf))
+
+
+def test_measure_bfactor_by_thon_rings_in_gui(ui: CylindraMainWidget, tmp_path: Path):
+    degrees = np.array([-3.0, 0.0, 3.0])
+    ctf = TiltSeriesCTF([-3.0] * 3)
+    image = _ice_image(4.0, 1.0, ctf)
+    path = tmp_path / "ts.mrc"
+    mrcfile.write(path, np.stack([image] * 3).astype(np.float32))
+    ts = projected_tilt_series(degrees, SCALE, image.shape, ctf=ctf)
+    ts = ts.replace(image_path=path, image_indices=np.arange(3))
+    path.with_suffix(".json").write_text(ts.dump_json())
+    ui.open_tilt_series(
+        path.with_suffix(".json"),
+        tomo_hand=-1,
+        tomo_height=30 * SCALE,
+        bin_size=[4],
+        filter=None,
+    )
+    fit = ui.tomogram.measure_bfactor_by_thon_rings()
+    assert fit.bfactor == pytest.approx(4.0, abs=1.2)
+    ui.measure_bfactor_by_thon_rings()
+    assert str(ui.macro[-1]).startswith("ui.measure_bfactor_by_thon_rings(")
+    ui.measure_bfactor_by_thon_rings(defocus_factor_range=(0.9, 1.1))
+    # only the measurement
+    assert ui.tomogram.tilt_series.bfactor_increment == 0.0
+    ui.tomogram.tilt_series.release_cache()
+
+
+def test_measure_bfactor_by_thon_rings_without_tilt_series():
+    img = ip.zeros((10, 10, 10), dtype=np.float32, axes="zyx")
+    tomo = CylTomogram.from_image(img, scale=1.0)
+    with pytest.raises(ValueError, match="tilt series"):
+        tomo.measure_bfactor_by_thon_rings()

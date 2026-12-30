@@ -364,6 +364,11 @@ used in all the analyses. It can be updated later from the `Analysis > B-factor`
 - `Analysis > B-factor > Set B-factor increment`
   ([`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment])
   sets the value manually.
+- `Analysis > B-factor > Measure B-factor by Thon rings`
+  ([`measure_bfactor_by_thon_rings`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings])
+  measures the B-factor of the tilt image closest to 0°, not the increment. It is common
+  to all the tilt images and does not affect the weights, but is needed for the
+  [simulation](simulate.md#estimate-the-noise-level-of-real-data).
 
 B-factor weighting uses the same model as the [B-factor of the simulator](simulate.md#b-factor).
 

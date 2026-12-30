@@ -80,6 +80,7 @@ from cylindra.widgets._annotated import (
 from cylindra.widgets._callbacks import (
     on_bfactor_increment_measured,
     on_ctf_finished,
+    on_thon_rings_measured,
 )
 from cylindra.widgets._main_utils import (
     AutoSaver,
@@ -2625,6 +2626,27 @@ class CylindraMainWidget(MagicTemplate):
                 return tracker.as_undo_callback()
 
         return _global_cft_analysis_on_return
+
+    @set_design(text="Measure B-factor by Thon ring", location=_sw.AnalysisMenu.BFactor)
+    @thread_worker.with_progress(desc="Measuring B-factor by Thon rings")
+    def measure_bfactor_by_thon_rings(
+        self,
+        defocus_factor_range: Annotated[tuple[float, float], {"label": "defocus factor range", "options": {"min": 0.1, "max": 10.0, "step": 0.1}}] = (0.8, 1.2),
+    ):  # fmt: skip
+        """Measure the B-factor of the tilt image closest to 0 degree by Thon rings.
+
+        The B-factor is determined from the decay of the contrast of the Thon rings.
+        This is the B-factor at the beginning of the acquisition (`bfactor` of the
+        simulator), not the increment used to weight the tilt images. Only available for
+        tomograms opened from tilt series with the CTF parameters.
+
+        Parameters
+        ----------
+        defocus_factor_range : (float, float), default (0.8, 1.2)
+            Range of the defocus to search, relative to that of the CTF parameters.
+        """
+        result = self.tomogram.measure_bfactor_by_thon_rings(defocus_factor_range)
+        return on_thon_rings_measured.with_args(result)
 
     @set_design(text="Measure B-factor increment", location=_sw.AnalysisMenu.BFactor)
     @thread_worker.with_progress(desc="Measuring B-factor increment")

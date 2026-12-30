@@ -25,6 +25,11 @@ _MIN_TILE_SIZE: nm = 100.0
 _DEFOCUS_STEP: nm = 10.0
 _MIN_SIGNIFICANCE = 8.0  # up to ~5 without rings, as the defocus is searched
 _MAX_BFACTOR_ERROR = 5.0  # nm^2
+_NOT_DETECTED = (
+    "Thon rings were not detected in the tilt image at {:.1f} degree. Please check if "
+    "the CTF parameters of the tilt series are correct and the tilt images are not "
+    "CTF-corrected."
+)
 
 
 class ThonRingFit(NamedTuple):
@@ -40,6 +45,7 @@ class ThonRingFit(NamedTuple):
     significance: float  # amplitude divided by its error
     tilt_angle: float  # degree
     defocus: float  # refined mean defocus in um
+    defocus_input: float  # input mean defocus in um
     freq: NDArray[np.float64]  # (K,) in 1/nm
     contrast: NDArray[np.float64]  # (K,)
     contrast_error: NDArray[np.float64]  # (K,)
@@ -52,20 +58,24 @@ class ThonRingFit(NamedTuple):
 def fit_thon_rings(
     source: TiltSeriesSource,
     defocus_factor_range: tuple[float, float] = (0.8, 1.2),
-) -> ThonRingFit | None:
+) -> ThonRingFit:
     """Measure the B-factor of the first tilt image from its Thon rings.
 
     The first image is that of the tilt angle closest to 0 degree (see `tilt_ranks`).
     The contrast of the rings is relative to the background, so that its decay is that
     of the signal relative to the noise, as the B-factor of the simulation. The mean
-    defocus is refined within 20 %, because the rings vanish if it is not accurate.
+    defocus is refined within `defocus_factor_range` (relative to the given defocus),
+    because the rings vanish if it is not accurate.
 
-    Returns None if the tilt series has no CTF parameters, or the rings are too few or
-    too weak to determine the B-factor.
+    Raises ValueError if the tilt series has no CTF parameters, or the rings are too few
+    or too weak to determine the B-factor.
     """
     ts = source.tilt_series
     if (ctf := _projection_ctf(source)) is None:
-        return None
+        raise ValueError(
+            "The tilt series has no CTF parameters, which are needed to find the Thon "
+            "rings."
+        )
     tilt = int(np.argmin(tilt_ranks(ts.tilt_angles)))
     low, high = _FREQ_RANGE
     high = min(high, 0.45 / source.scale)
@@ -76,41 +86,83 @@ def fit_thon_rings(
         offset=math.asin(ts.ctf.amplitude_contrast) / math.pi,
     )
     if high <= low or abs(phase.linear) * (high**2 - low**2) < 4 * _HALF_WINDOW:
-        return None
+        raise ValueError(
+            "The Thon rings are too few to determine the B-factor. The defocus is too "
+            f"small ({defocus:.2f} um) or the pixel size is too large "
+            f"({source.scale:.3f} nm)."
+        )
 
     # The tiles must be much larger than the delocalization of the signals by the CTF.
-    defocus_factor_min, defocus_factor_max = defocus_factor_range
-    _d = int(abs(defocus_factor_max - defocus_factor_min) * 250) + 1
-    _defocus_factors = np.linspace(defocus_factor_min, defocus_factor_max, _d)
-    size = max(20 * abs(phase.linear) * high, _MIN_TILE_SIZE) / source.scale
-    size = sfft.next_fast_len(math.ceil(size), real=True)
+    defocus_factors, size = _prep_defocus_factors_and_size(
+        defocus_factor_range, phase.linear, high, source.scale
+    )
     image = np.asarray(source.tilt_image_source()[tilt], dtype=np.float32)
     if size > min(image.shape):
-        return None
-    freq2, power, weight = _power_spectrum(source, ctf, tilt, image, size, high)
-    sel = (weight > 0) & (freq2 > low**2)
-    freq2, power, weight = freq2[sel], power[sel], weight[sel]
+        raise ValueError(
+            f"The tilt image {image.shape} is too small to measure the Thon rings "
+            f"({size} pixels are needed)."
+        )
+    ps = _power_spectrum(source, ctf, tilt, image, size, high).filtered(low)
 
-    factor, score = 1.0, -np.inf
-    for _factor in _defocus_factors:
-        _, contrast, error = _ring_contrast(freq2, power, weight, phase.scaled(_factor))
-        _score = np.sum(contrast / error)
-        if _score > score * math.sqrt(contrast.size):
-            factor, score = float(_factor), _score / math.sqrt(contrast.size)
-    if not defocus_factor_min < factor < defocus_factor_max:
-        return None
-    freq, contrast, error = _ring_contrast(freq2, power, weight, phase.scaled(factor))
+    factor = ps.fit_factor(phase, defocus_factors)
+
+    if not defocus_factors.min() < factor < defocus_factors.max():
+        raise ValueError(_NOT_DETECTED.format(ts.tilt_angles[tilt]))
+    freq, contrast, error = ps.ring_contrast(phase.scaled(factor))
     fit = _fit_decay(freq, contrast, error)
     if fit is None or fit[3] < _MIN_SIGNIFICANCE or fit[1] > _MAX_BFACTOR_ERROR:
-        return None
+        raise ValueError(_NOT_DETECTED.format(ts.tilt_angles[tilt]))
     return ThonRingFit(
         *fit,
         tilt_angle=float(ts.tilt_angles[tilt]),
         defocus=defocus * factor,
+        defocus_input=defocus,
         freq=freq,
         contrast=contrast,
         contrast_error=error,
     )
+
+
+def _prep_defocus_factors_and_size(
+    defocus_factor_range,
+    linear_coeff: float,
+    high: float,
+    scale: nm,
+) -> tuple[NDArray[np.floating], int]:
+    defocus_factor_min, defocus_factor_max = sorted(defocus_factor_range)
+    _d = int((defocus_factor_max - defocus_factor_min) * 250) + 1
+    defocus_factors = np.linspace(defocus_factor_min, defocus_factor_max, _d)
+    size = max(20 * abs(linear_coeff) * high, _MIN_TILE_SIZE) / scale
+    size = sfft.next_fast_len(math.ceil(size), real=True)
+    return defocus_factors, size
+
+
+class PowerSpectrum(NamedTuple):
+    freq2: NDArray[np.float64]
+    power: NDArray[np.float64]
+    weight: NDArray[np.float64]
+
+    def filtered(self, min_freq2: float) -> PowerSpectrum:
+        sel = (self.weight > 0) & (self.freq2 > min_freq2**2)
+        return PowerSpectrum(
+            freq2=self.freq2[sel], power=self.power[sel], weight=self.weight[sel]
+        )
+
+    def ring_contrast(self, phase: _CTFPhase):
+        return _ring_contrast(self.freq2, self.power, self.weight, phase)
+
+    def fit_factor(
+        self,
+        phase: _CTFPhase,
+        defocus_factors: NDArray[np.floating],
+    ):
+        factor, score = 1.0, -np.inf
+        for _factor in defocus_factors:
+            _, contrast, error = self.ring_contrast(phase.scaled(_factor))
+            _score = np.sum(contrast / error)
+            if _score > score * math.sqrt(contrast.size):
+                factor, score = float(_factor), _score / math.sqrt(contrast.size)
+        return factor
 
 
 class _CTFPhase(NamedTuple):
@@ -135,7 +187,7 @@ def _power_spectrum(
     image: NDArray[np.float32],
     size: int,
     max_freq: float,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+) -> PowerSpectrum:
     """Squared frequency, the power and the number of pixels of the tilt image.
 
     The frequency is rescaled so that the rings of all the tiles overlap, considering
@@ -184,7 +236,7 @@ def _power_spectrum(
         power += np.bincount(index[sel], spectrum[sel], minlength=nbins)
         npixels += np.bincount(index[sel], minlength=nbins) * count
     centers = (np.arange(nbins) + 0.5) * width
-    return centers, power / np.maximum(npixels, 1), npixels
+    return PowerSpectrum(centers, power / np.maximum(npixels, 1), npixels)
 
 
 def _tile_starts(length: int, size: int) -> NDArray[np.int64]:
