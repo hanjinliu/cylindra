@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import threading
 import uuid
+import warnings
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable, Sequence
 from contextlib import ExitStack
@@ -17,7 +18,7 @@ from acryo.loader import LoaderBase
 from dask import array as da
 from numpy.typing import ArrayLike, NDArray
 
-from cylindra._projection import tilt_bfactors
+from cylindra._signal_decay import SignalDecay
 from cylindra.const import nm
 
 if TYPE_CHECKING:
@@ -71,9 +72,9 @@ class TiltSeriesSource:
     ctf : bool, default True
         Whether the CTF of the tilt images is corrected using the CTF parameters of the
         tilt series. If false, the CTF parameters of the tilt series are ignored.
-    bfactor_increment : float, default 0.0
-        Increment of the B-factor (nm^2) from the first to the last tilt image, used to
-        weight the tilt images (see `set_bfactor_increment`).
+    dose_per_tilt : float, optional
+        The dose per tilt with which the dose of the tilt series was updated after
+        reading the file (see `set_dose_per_tilt`), which is saved in the project.
     """
 
     def __init__(
@@ -89,7 +90,7 @@ class TiltSeriesSource:
         chunk_margin: int = 16,
         chunk_cache_size: int = 2**30,
         ctf: bool = True,
-        bfactor_increment: float = 0.0,
+        dose_per_tilt: float | None = None,
     ):
         if not ctf and loader.tilt_series.ctf is not None:
             loader = loader.with_tilt_series(loader.tilt_series.replace(ctf=None))
@@ -100,10 +101,10 @@ class TiltSeriesSource:
         self._binsizes = sorted({int(b) for b in binsizes})
         if any(b < 1 for b in self._binsizes):
             raise ValueError(f"Bin sizes must be positive, got {self._binsizes}.")
-        self._bfactor_increment = float(bfactor_increment)
         self._unweighted_loader = loader
-        self._loader = weight_by_bfactor(loader, self._bfactor_increment)
+        self._loader = weight_by_dose(loader)
         self._ctf = bool(ctf)
+        self._dose_per_tilt = dose_per_tilt
         self._shape = tuple(int(s) for s in shape)
         self._reference = reference
         if reference is None:
@@ -217,10 +218,10 @@ class TiltSeriesSource:
         with self._lock:
             loader = self._unweighted_loader.with_tilt_series(tilt_series)
             self._unweighted_loader = loader
-            # the order of the acquisition is determined by the new tilt angles
-            self._loader = weight_by_bfactor(loader, self._bfactor_increment)
+            self._loader = weight_by_dose(loader)
             self._chunks.clear()
             self._half_loaders = None
+        self._dose_per_tilt = None  # the new tilt series has its own dose
         self._unsaved_tilt_series = True
 
     def set_reference(self, reference: ip.ImgArray) -> None:
@@ -474,33 +475,16 @@ class TiltSeriesSource:
         return HalfMapLoader.sum_and_difference(loader0, loader1)
 
     @property
-    def bfactor_increment(self) -> float:
-        """Increment of the B-factor (nm^2) used to weight the tilt images."""
-        return self._bfactor_increment
+    def dose_per_tilt(self) -> float | None:
+        """Dose per tilt given by the user, or None if that of the file is used."""
+        return self._dose_per_tilt
 
-    def set_bfactor_increment(self, bfactor_increment: float) -> None:
-        """Weight the tilt images by the expected decay of the signal.
-
-        See `weight_by_bfactor` for the weights. They are applied to the subtomograms
-        and the images reconstructed from the tilt series, including those of the
-        halves, but not to the reference and the methods that directly use the tilt
-        images. The preprocessed tilt images are kept, while the reconstructed chunks
-        are released.
-
-        Parameters
-        ----------
-        bfactor_increment : float
-            Difference of the B-factor between the first and the last image in nm^2.
-            Tilt images are not weighted if 0.
-        """
-        bfactor_increment = float(bfactor_increment)
-        with self._lock:
-            # raises an error if the value is not valid
-            loader = weight_by_bfactor(self._unweighted_loader, bfactor_increment)
-            self._loader = loader
-            self._bfactor_increment = bfactor_increment
-            self._chunks.clear()
-            self._half_loaders = None
+    @property
+    def max_dose(self) -> float | None:
+        """Maximum cumulative dose (e/A^2) of the tilt images, or None if unknown."""
+        if (doses := self.tilt_series.cumulative_dose) is None:
+            return None
+        return float(doses.max())
 
     @property
     def chunk_size(self) -> int:
@@ -588,49 +572,38 @@ class TiltSeriesSource:
 
 
 @dataclass(frozen=True)
-class _BFactorWeight:
-    """Filter of the tilt images by the decay of the signal of each B-factor (nm^2)."""
+class _DoseWeight:
+    """Filter of the tilt images by the decay of the signal."""
 
-    bfactors: tuple[float, ...]
+    decay: SignalDecay
 
     def __call__(
         self, freq_y: NDArray[np.float32], freq_x: NDArray[np.float32], index: int
     ) -> NDArray[np.float32]:
-        return np.exp(-self.bfactors[index] / 4 * (freq_y**2 + freq_x**2))
+        return self.decay(np.hypot(freq_y, freq_x), index)
 
-    def select_tilts(self, indices: Iterable[int]) -> _BFactorWeight:
+    def select_tilts(self, indices: Iterable[int]) -> _DoseWeight:
         """The weights of the selected tilt images."""
-        return _BFactorWeight(tuple(self.bfactors[int(i)] for i in indices))
-
-    def mean_square(self, freq2: NDArray[np.floating]) -> NDArray[np.floating]:
-        """Mean of the squared weights of all the tilts at the squared frequencies."""
-        out = np.zeros_like(freq2)
-        for bfactor in self.bfactors:
-            out += np.exp(-bfactor / 2 * freq2)
-        return out / len(self.bfactors)
+        return _DoseWeight(self.decay.select_tilts(indices))
 
 
-def weight_by_bfactor(
-    loader: BackProjectionLoader, bfactor_increment: float
-) -> BackProjectionLoader:
+def weight_by_dose(loader: BackProjectionLoader) -> BackProjectionLoader:
     """Weight the tilt images by the expected decay of the signal.
 
     The signal at high resolution is weaker in the images taken later, while the noise
     is not. To reduce the noise of the reconstruction, each preprocessed tilt image is
-    multiplied by the expected decay of its signal, ``exp(-bfactor * freq**2 / 4)``, in
-    Fourier space. The B-factor increases linearly from 0 (the first image) to
-    ``bfactor_increment`` (the last image), in the order of the acquisition determined
-    by `tilt_ranks`. The B-factor common to all the images does not change the relative
-    weights.
+    multiplied by the expected decay of its signal in Fourier space (see `SignalDecay`),
+    which is determined by the cumulative dose of the tilt series. Nothing is done if
+    the dose is unknown.
 
     The weights are applied when the subtomograms are reconstructed, so the preprocessed
     tilt images are shared with the input loader.
     """
-    # also raises an error if negative
-    bfactors = tilt_bfactors(loader.tilt_series.tilt_angles, 0.0, bfactor_increment)
-    if bfactor_increment == 0:
+    doses = loader.tilt_series.cumulative_dose
+    if doses is None or not np.any(doses > 0):
         return loader
-    return loader.with_reconstruction_filters(_BFactorWeight(tuple(bfactors.tolist())))
+    decay = SignalDecay.from_tilt_series(loader.tilt_series)
+    return loader.with_reconstruction_filters(_DoseWeight(decay))
 
 
 @dataclass(frozen=True)
@@ -638,18 +611,18 @@ class AverageNormalizer:
     """Restores the amplitude of the averages of weighted subtomograms.
 
     High frequencies of the averages are weaker if the tilt images are weighted by the
-    B-factor (see `weight_by_bfactor`). The averages are divided by the root mean square
+    dose (see `weight_by_dose`). The averages are divided by the root mean square
     of the weights at each frequency, so that the noise level is the same as that of the
     average of the subtomograms without the weights. As the filter is isotropic, it does
     not change the signal-to-noise ratio at each frequency.
 
     Parameters
     ----------
-    weights : list of (_BFactorWeight or None, int)
+    weights : list of (_DoseWeight or None, int)
         Weights of the tilt images and the number of the molecules of each tomogram.
     """
 
-    weights: tuple[tuple[_BFactorWeight | None, int], ...] = ()
+    weights: tuple[tuple[_DoseWeight | None, int], ...] = ()
 
     @classmethod
     def from_loader(cls, loader: LoaderBase) -> AverageNormalizer:
@@ -676,20 +649,20 @@ class AverageNormalizer:
         freqs = [np.fft.fftfreq(s, d=scale) for s in shape[:2]]
         freqs.append(np.fft.rfftfreq(shape[2], d=scale))
         grids = np.meshgrid(*freqs, indexing="ij", sparse=True)
-        freq2 = sum(grid**2 for grid in grids).astype(np.float32)
-        mean_square = np.zeros_like(freq2)
+        freq = np.sqrt(sum(grid**2 for grid in grids)).astype(np.float32)
+        mean_square = np.zeros_like(freq)
         for weight, count in self.weights:
             mean_square += (
-                1.0 if weight is None else weight.mean_square(freq2)
+                1.0 if weight is None else weight.decay.mean_square(freq)
             ) * (count / total)  # fmt: skip
         ft = np.fft.rfftn(img, axes=(-3, -2, -1)) / np.sqrt(mean_square)
         return np.fft.irfftn(ft, s=shape, axes=(-3, -2, -1)).astype(np.float32)
 
 
-def _weight_of(loader: LoaderBase) -> _BFactorWeight | None:
+def _weight_of(loader: LoaderBase) -> _DoseWeight | None:
     """The weights of the tilt images in the loader, if any."""
     for filt in getattr(loader, "reconstruction_filters", ()):
-        if isinstance(filt, _BFactorWeight):
+        if isinstance(filt, _DoseWeight):
             return filt
     return None
 
@@ -894,6 +867,71 @@ def read_tilt_series(
     if ts.scale is None:
         raise ValueError(f"Pixel size of the tilt series {path} is not set.")
     return ts
+
+
+def infer_dose_per_tilt(tilt_series: TiltSeries) -> float | None:
+    """Dose per tilt (e/A^2) of the recorded cumulative dose, or None if unknown.
+
+    It is the median of the intervals, so that the tilts excluded from the tilt series
+    do not affect the result.
+    """
+    if tilt_series.cumulative_dose is None:
+        return None
+    intervals = np.diff(np.unique(tilt_series.cumulative_dose))
+    return float(np.median(intervals)) if intervals.size > 0 else None
+
+
+def with_acquisition_order(tilt_series: TiltSeries) -> TiltSeries:
+    """Determine the acquisition order by the cumulative dose, if not recorded.
+
+    The STAR files of RELION only have the dose. Same as the recorded order, the order
+    has gaps if some tilts are excluded.
+    """
+    if tilt_series.acquisition_order is not None:
+        return tilt_series
+    if (dose_per_tilt := infer_dose_per_tilt(tilt_series)) is None:
+        return tilt_series
+    dose = tilt_series.cumulative_dose
+    order = np.rint(dose / dose_per_tilt).astype(np.intp)
+    if np.unique(order).size < order.size:  # the dose is not constant
+        order = np.argsort(np.argsort(dose, kind="stable"))
+    return tilt_series.replace(acquisition_order=order)
+
+
+def set_dose_per_tilt(
+    tilt_series: TiltSeries, dose_per_tilt: float | None
+) -> TiltSeries:
+    """Set the cumulative dose of the tilt series using the dose per tilt (e/A^2).
+
+    The recorded dose is used if `dose_per_tilt` is None, and removed if 0 (the tilt
+    images will not be weighted). Otherwise, the recorded dose is scaled. This does not
+    change the dose if the value is that of `infer_dose_per_tilt`, and the dose of the
+    excluded tilts is considered. If the dose is not recorded, it is determined by the
+    acquisition order, which is supposed to be dose-symmetric if not recorded either.
+    """
+    if dose_per_tilt is None:
+        return tilt_series
+    if not (np.isfinite(dose_per_tilt) and dose_per_tilt >= 0):
+        raise ValueError(f"dose_per_tilt must be non-negative, got {dose_per_tilt}.")
+    if dose_per_tilt == 0:
+        return tilt_series.replace(cumulative_dose=None)
+    if (recorded := infer_dose_per_tilt(tilt_series)) is not None:
+        dose = tilt_series.cumulative_dose * (dose_per_tilt / recorded)
+        return tilt_series.replace(cumulative_dose=dose)
+    if tilt_series.acquisition_order is None:
+        from cylindra.simulate import dose_symmetric_order
+
+        warnings.warn(
+            "The acquisition order of the tilt series is not recorded in the file. The "
+            "dose of each tilt image is determined supposing that the tilt series was "
+            "taken by the dose-symmetric scheme. Set the dose per tilt to 0 if this is "
+            "not correct.",
+            UserWarning,
+            stacklevel=2,
+        )
+        order = dose_symmetric_order(tilt_series.tilt_angles)
+        tilt_series = tilt_series.replace(acquisition_order=order)
+    return tilt_series.with_dose_per_tilt(dose_per_tilt)
 
 
 def _resolve_image_path(image_path, directory: Path):

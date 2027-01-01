@@ -2522,8 +2522,8 @@ class SubtomogramAveraging(ChildWidget):
         of the scores are compared for all the seam positions. The tomogram must be
         opened from a tilt series.
 
-        The tilt images are not weighted by the B-factor when they are compared with the
-        projections, even if `bfactor_increment` is set.
+        The tilt images are not weighted by the dose when they are compared with the
+        projections.
 
         Parameters
         ----------
@@ -2668,8 +2668,8 @@ class SubtomogramAveraging(ChildWidget):
         Projections of the average placed at the molecules are compared with the tilt
         images, and the shifts of each tilt image are refined.
 
-        The tilt images are not weighted by the B-factor when they are compared with the
-        projections, even if `bfactor_increment` is set.
+        The tilt images are not weighted by the dose when they are compared with the
+        projections.
 
         Parameters
         ----------
@@ -2786,8 +2786,8 @@ class SubtomogramAveraging(ChildWidget):
         Segments of tubes are placed along the splines, and their projections are
         compared with the tilt images. Call `refine_tilt_series` for further refinement.
 
-        The tilt images are not weighted by the B-factor when they are compared with the
-        projections, even if `bfactor_increment` is set.
+        The tilt images are not weighted by the dose when they are compared with the
+        projections.
 
         Parameters
         ----------

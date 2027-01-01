@@ -123,12 +123,8 @@ You can open a reconstructed tomogram or a tilt series project for analysis.
     5. "Perform patch CTF correction" is checked by default, and the CTF parameters in
        the tilt series file are used to correct the CTF of the tilt images (including
        the coarse tomogram). Uncheck it to ignore them. This is saved in the project.
-    6. If you know how fast the signal decays by the radiation damage, set the
-       "B-factor increment". The tilt images are weighted by the expected decay of the
-       signal in all the analyses (see
-       [Weighting tilt images](lattice_params.md#weighting-tilt-images)). It can also be
-       measured or set later from the `Analysis > B-factor` menu, and is saved in the
-       project.
+    6. Set "Dose per tilt" to the electron dose (e<sup>-</sup>/Å<sup>2</sup>) of each tilt
+       image. This is used for [weighting tilt images](lattice_params.md#weighting-tilt-images). Set 0 if the tilt images are already dose-weighted.
     7. Click "Open tilt series" or "Open tilt series with reference" to start analysis.
 
     Tilt series requires preprocessing when any subvolumes are to be cropped. The
@@ -285,3 +281,14 @@ cylindra prep-defaults
 and edit the generated file. When you click the "Scan" button in the open-image dialog,
 the parameters in the toml file located in the same directory or any parent directories
 of the selected tomogram will be loaded as the default parameters.
+
+The parameters for tilt series can be specified in the `[tilt_series]` table. They are
+loaded by the "Scan" button in the open-tilt-series dialog.
+
+```toml title=".cylindra-defaults.toml"
+[tilt_series]
+tomo_hand = 1
+tomo_height = 300.0  # in nm
+reference_scale = 2.0  # pixel size of the coarse tomogram in nm
+dose_per_tilt = 3.0  # in e/A^2, prior to the dose recorded in the tilt series file
+```

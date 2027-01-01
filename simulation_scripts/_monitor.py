@@ -38,7 +38,7 @@ class ProgressMonitor:
         Number of the simulations of this process.
     summary : callable
         Function that converts the errors into the summary, as `summarize` does. The
-        "series" column is used as the legend if exists, otherwise "increment".
+        "series" column is used as the legend if exists, otherwise "dose".
     label : str
         Description of this process.
     """
@@ -156,11 +156,9 @@ def _write(path: Path, text: str, retry: int):
     tmp.unlink(missing_ok=True)
 
 
-def increment_label(suffix: str = "") -> pl.Expr:
-    """Expression of the label of `bfactor_increment` used in the legend."""
-    return pl.format("{}" + suffix, pl.col("increment").round(3)).str.replace(
-        r"\.0\b", ""
-    )
+def dose_label(suffix: str = "") -> pl.Expr:
+    """Expression of the label of the dose per tilt used in the legend."""
+    return pl.format("{}" + suffix, pl.col("dose").round(3)).str.replace(r"\.0\b", "")
 
 
 # Rendering ###################################################################
@@ -298,14 +296,14 @@ def _render_page(source: str, script: str) -> str:
 def _render_summary(df: pl.DataFrame, summary: pl.DataFrame) -> str:
     """Charts of the RMSE against the angle, and the table."""
     if "series" not in summary.columns:
-        summary = summary.with_columns(series=increment_label())
+        summary = summary.with_columns(series=dose_label())
     series = summary["series"].unique(maintain_order=True).to_list()
     seeds = df.group_by("angle").agg(pl.col("seed").n_unique()).sort("angle").rows()
     legend = "".join(
         f"<span><i style='background:var(--s{i % 4})'></i>{_esc(s)}</span>"
         for i, s in enumerate(series)
     )
-    values = ["increment", "series", "error", "rmse", "ratio", "ci_low", "ci_high"]
+    values = ["dose", "series", "error", "rmse", "ratio", "ci_low", "ci_high"]
     # the errors that are not RMSE, such as the fraction of the correct npf
     keys = [
         c
@@ -324,10 +322,10 @@ def _render_summary(df: pl.DataFrame, summary: pl.DataFrame) -> str:
         )
         out += (
             f"<section><h2>RMSE ({_esc(title)})</h2><div class='legend'>"
-            f"<span class='muted'>bfactor_increment</span>{legend}</div>"
+            f"<span class='muted'>dose per tilt (e/Å²)</span>{legend}</div>"
             f"<div class='panels'>{panels}</div></section>"
         )
-    others = [c for c in summary.columns if c not in ["increment", "series", *keys]]
+    others = [c for c in summary.columns if c not in ["dose", "series", *keys]]
     columns = ["angle", *keys, "series", *[c for c in others if c != "angle"]]
     head = "".join(f"<th>{_esc(c)}</th>" for c in columns)
     body = "".join(

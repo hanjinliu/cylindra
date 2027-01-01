@@ -53,6 +53,7 @@ from cylindra.const import PropertyNames as H
 from cylindra.project._defaults import TOMOGRAM_DEFAULTS_PATH_NAME
 from cylindra.simulate import (
     TEMPLATE_2D_INTENSITY_SCALE,
+    AcquisitionScheme,
     CTFInput,
     SimulatedTiltSeries,
     add_noise,
@@ -72,7 +73,12 @@ from cylindra.widgets._annotated import (
     assert_list_of_layers,
 )
 from cylindra.widgets._callbacks import on_ctf_finished
-from cylindra.widgets._widget_ext import CTFDict, CTFParams
+from cylindra.widgets._widget_ext import (
+    AcquisitionSchemeDict,
+    AcquisitionSchemeParams,
+    CTFDict,
+    CTFParams,
+)
 from cylindra.widgets.subwidgets._child_widget import ChildWidget
 
 if TYPE_CHECKING:
@@ -107,8 +113,9 @@ _NoiseSDs = Annotated[
 _BFactor = Annotated[
     float, {"label": "B-factor (nm²)", "min": 0.0, "max": 1000.0, "step": 1.0}
 ]
-_BFactorIncrement = Annotated[
-    float, {"label": "B-factor increment (nm²)", "min": 0.0, "max": 1000.0, "step": 1.0}
+_AcquisitionScheme = Annotated[
+    AcquisitionSchemeDict,
+    {"widget_type": AcquisitionSchemeParams, "label": "Acquisition scheme"},
 ]
 _ImageSize = Annotated[
     tuple[nm, nm, nm],
@@ -125,7 +132,7 @@ _Logger = getLogger("cylindra")
 _ICON_PATH = Path(__file__).parent.parent / "icons"
 
 
-def _check_removed_args(kwargs: dict[str, Any]) -> dict[str, Any]:
+def _check_simulation_args(kwargs: dict[str, Any]) -> dict[str, Any]:
     # images are projected and back-projected in Fourier space
     if "interpolation" in kwargs:
         kwargs.pop("interpolation")
@@ -146,10 +153,12 @@ def _check_removed_args(kwargs: dict[str, Any]) -> dict[str, Any]:
                 raise TypeError("'bfactor' is also given in the CTF parameters.")
             kwargs["bfactor"] = ctf["bfactor"]
             _Logger.warning("'bfactor' is no longer one of the CTF parameters.")
+    # raise an error before the simulation starts
+    AcquisitionScheme.from_dict(kwargs.get("acquisition_scheme"))
     return kwargs
 
 
-def _check_removed_args_from_tilt_series(kwargs: dict[str, Any]) -> dict[str, Any]:
+def _check_simulation_args_from_tilt_series(kwargs: dict[str, Any]) -> dict[str, Any]:
     if removed := [repr(k) for k in ("tilt_range", "ctf") if k in kwargs]:
         raise TypeError(
             f"{' and '.join(removed)} cannot be given anymore. The tilt angles and the "
@@ -157,7 +166,7 @@ def _check_removed_args_from_tilt_series(kwargs: dict[str, Any]) -> dict[str, An
             "`simulate_tilt_series`. Please give the CTF parameters to "
             "`simulate_tilt_series` instead."
         )
-    return _check_removed_args(kwargs)
+    return _check_simulation_args(kwargs)
 
 
 @magicclass(labels=False, record=False, layout="horizontal")
@@ -258,7 +267,7 @@ class Simulator(ChildWidget):
         degrees: NDArray[np.floating],
         ctf: CTFInput,
         bfactor: float,
-        bfactor_increment: float,
+        acquisition_scheme: AcquisitionSchemeDict,
     ) -> SimulatedTiltSeries:
         """Simulate the noise-free tilt series of the current tomogram."""
         main = self._get_main()
@@ -269,7 +278,7 @@ class Simulator(ChildWidget):
             main.tomogram.scale,
             ctf=ctf,
             bfactor=bfactor,
-            bfactor_increment=bfactor_increment,
+            acquisition_scheme=AcquisitionScheme.from_dict(acquisition_scheme),
         )
         _Logger.print(
             f"Template 2D intensity: {sim.template_2d_intensity:.4g} (per "
@@ -539,17 +548,17 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress()
-    @set_preprocessor(_check_removed_args)
+    @set_preprocessor(_check_simulation_args)
     def simulate_tomogram(
         self,
         components: Annotated[Any, {"bind": _get_components}],
         save_dir: Annotated[Path.Save, {"label": "Save at"}],
-        noise_sd_relative: _NoiseSDs = [10.0],
+        noise_sd_relative: _NoiseSDs = [5.0],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 41,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         bfactor: _BFactor = 5.0,
-        bfactor_increment: _BFactorIncrement = 100.0,
+        acquisition_scheme: _AcquisitionScheme = {"dose_per_tilt": 3.0},
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
         """Simulate tomographic images using the current model and save the images.
@@ -580,11 +589,12 @@ class Simulator(ChildWidget):
             be applied to the projection of each molecule. The defocus is that of the
             center of the tomogram, and changes with the depth of the molecule.
         bfactor : float, default 5.0
-            B-factor (nm^2) of the first image of the tilt series, which is the decay of
-            the signal, `exp(-bfactor * freq**2 / 4)`.
-        bfactor_increment : float, default 100.0
-            Increase of the B-factor (nm^2) from the first to the last image of the tilt
-            series due to the radiation damage and the weaker electron dose.
+            B-factor (nm^2) common to all the images of the tilt series, which is the
+            decay of the signal, `exp(-bfactor * freq**2 / 4)`.
+        acquisition_scheme : dict
+            How the tilt series is acquired. "dose_per_tilt" is the electron dose
+            (e⁻/Å²) of each tilt image. The signal decays by the radiation damage
+            accumulated before each image is taken, in the dose-symmetric order.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -596,7 +606,7 @@ class Simulator(ChildWidget):
         main = self._get_main()
         degrees = np.linspace(*tilt_range, n_tilt)
         _ctf = CTFInput.from_dict(ctf)
-        sim = self._simulate(components, degrees, _ctf, bfactor, bfactor_increment)
+        sim = self._simulate(components, degrees, _ctf, bfactor, acquisition_scheme)
 
         yield _on_radon_finished.with_args(
             sim.images, degrees, _ctf.with_bfactor(bfactor)
@@ -628,12 +638,12 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
-    @set_preprocessor(_check_removed_args_from_tilt_series)
+    @set_preprocessor(_check_simulation_args_from_tilt_series)
     def simulate_tomogram_from_tilt_series(
         self,
         path: Path.Read[FileFilter.IMAGE],
         template_2d_intensity: Annotated[Optional[float], {"options": {"value": 1.0, "max": 1e8}}] = None,
-        noise_sd_relative: _NoiseSD = 10.0,
+        noise_sd_relative: _NoiseSD = 5.0,
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         height: Annotated[nm, {"label": "height (nm)"}] = 50,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
@@ -645,8 +655,8 @@ class Simulator(ChildWidget):
         `light_background=False`). The tilt angles and the CTF parameters are read from
         the JSON file next to the image. If the CTF is left in the tilt series
         (`correct="none"`), it is corrected by phase flipping after adding the noise, in
-        the same way as `open_tilt_series`. The B-factor is already applied to the tilt
-        series. The tomogram is reconstructed by direct Fourier inversion, in the same
+        the same way as `open_tilt_series`. The B-factor and the radiation damage are
+        already applied to the tilt series. The tomogram is reconstructed by direct Fourier inversion, in the same
         frame as the tomogram of the simulation. It is saved in the cache directory and
         opened by `open_image`, and will be deleted when another image is opened.
 
@@ -714,17 +724,17 @@ class Simulator(ChildWidget):
         text="You have an opened image. Run anyway?",
         condition="not self._get_main().tomogram.is_dummy",
     )
-    @set_preprocessor(_check_removed_args)
+    @set_preprocessor(_check_simulation_args)
     def simulate_tomogram_and_open(
         self,
         components: Annotated[Any, {"bind": _get_components}],
-        noise_sd_relative: _NoiseSD = 10.0,
+        noise_sd_relative: _NoiseSD = 5.0,
         bin_size: Annotated[list[int], {"options": {"min": 1, "max": 32}}] = [1],
         tilt_range: _TiltRange = (-60.0, 60.0),
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 41,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         bfactor: _BFactor = 5.0,
-        bfactor_increment: _BFactorIncrement = 100.0,
+        acquisition_scheme: _AcquisitionScheme = {"dose_per_tilt": 3.0},
         as_tilt_series: Annotated[bool, {"text": "Open as tilt series"}] = False,
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
     ):  # fmt: skip
@@ -756,15 +766,16 @@ class Simulator(ChildWidget):
             be applied to the projection of each molecule. The defocus is that of the
             center of the tomogram, and changes with the depth of the molecule.
         bfactor : float, default 5.0
-            B-factor (nm^2) of the first image of the tilt series, which is the decay of
-            the signal, `exp(-bfactor * freq**2 / 4)`.
-        bfactor_increment : float, default 100.0
-            Increase of the B-factor (nm^2) from the first to the last image of the tilt
-            series due to the radiation damage and the weaker electron dose.
+            B-factor (nm^2) common to all the images of the tilt series, which is the
+            decay of the signal, `exp(-bfactor * freq**2 / 4)`.
+        acquisition_scheme : dict
+            How the tilt series is acquired. "dose_per_tilt" is the electron dose
+            (e⁻/Å²) of each tilt image. The signal decays by the radiation damage
+            accumulated before each image is taken, in the dose-symmetric order.
         as_tilt_series : bool, default False
             If true, open the simulated tilt series by `open_tilt_series`, instead of
             opening the tomogram reconstructed from it by `open_image`. The tilt images
-            are weighted using `bfactor_increment` in the analysis.
+            are weighted by the dose in the analysis.
         seed : int, optional
             Random seed used for the Gaussian noise.
         """
@@ -776,7 +787,7 @@ class Simulator(ChildWidget):
         sources = [layer.source_spline for layer in mole_layers]
         yield thread_worker.callback().with_desc("Simulating projections")
         _ctf = CTFInput.from_dict(ctf)
-        sim = self._simulate(components, degrees, _ctf, bfactor, bfactor_increment)
+        sim = self._simulate(components, degrees, _ctf, bfactor, acquisition_scheme)
 
         yield _on_radon_finished.with_args(
             sim.images, degrees, _ctf.with_bfactor(bfactor)
@@ -799,7 +810,6 @@ class Simulator(ChildWidget):
                 tomo_hand=-1,
                 tomo_height=height * sim.scale,
                 bin_size=bin_size,
-                bfactor_increment=bfactor_increment,
             )
             proj = main.tomogram.tilt_series.reference.mean("z")
         else:
@@ -833,7 +843,7 @@ class Simulator(ChildWidget):
 
     @set_design(text=capitalize, location=SimulateMenu)
     @dask_thread_worker.with_progress(desc="Simulating tilt series...")
-    @set_preprocessor(_check_removed_args)
+    @set_preprocessor(_check_simulation_args)
     def simulate_tilt_series(
         self,
         components: Annotated[Any, {"bind": _get_components}],
@@ -843,7 +853,7 @@ class Simulator(ChildWidget):
         n_tilt: Annotated[int, {"label": "Number of tilts"}] = 41,
         ctf: Annotated[CTFDict, {"widget_type": CTFParams, "label": "CTF Parameters"}] = None,
         bfactor: _BFactor = 5.0,
-        bfactor_increment: _BFactorIncrement = 100.0,
+        acquisition_scheme: _AcquisitionScheme = {"dose_per_tilt": 3.0},
         seed: Optional[Annotated[int, {"min": 0, "max": 1e8}]] = None,
         light_background: bool = False,
     ):  # fmt: skip
@@ -885,11 +895,12 @@ class Simulator(ChildWidget):
             be applied to the projection of each molecule. The defocus is that of the
             center of the tomogram, and changes with the depth of the molecule.
         bfactor : float, default 5.0
-            B-factor (nm^2) of the first image of the tilt series, which is the decay of
-            the signal, `exp(-bfactor * freq**2 / 4)`.
-        bfactor_increment : float, default 100.0
-            Increase of the B-factor (nm^2) from the first to the last image of the tilt
-            series due to the radiation damage and the weaker electron dose.
+            B-factor (nm^2) common to all the images of the tilt series, which is the
+            decay of the signal, `exp(-bfactor * freq**2 / 4)`.
+        acquisition_scheme : dict
+            How the tilt series is acquired. "dose_per_tilt" is the electron dose
+            (e⁻/Å²) of each tilt image. The signal decays by the radiation damage
+            accumulated before each image is taken, in the dose-symmetric order.
         seed : int, optional
             Random seed used for the Gaussian noise.
         light_background : bool, default False
@@ -904,7 +915,7 @@ class Simulator(ChildWidget):
         _ctf = CTFInput.from_dict(ctf)
         scale = self._get_main().tomogram.scale
         yield on_ctf_finished.with_args(_ctf.with_bfactor(bfactor), scale=scale)
-        sim = self._simulate(components, degrees, _ctf, bfactor, bfactor_increment)
+        sim = self._simulate(components, degrees, _ctf, bfactor, acquisition_scheme)
         ts = sim.images
         _Logger.print(
             f"Tilt series simulated. Shape: {ts.shape}, size: {ts.nbytes / 2**20:.2f} MB"
@@ -937,7 +948,7 @@ class Simulator(ChildWidget):
             tilt_range=tilt_range,
             ctf=ctf,
             bfactor=bfactor,
-            bfactor_increment=bfactor_increment,
+            acquisition_scheme=acquisition_scheme,
             seed=seed,
             light_background=light_background,
         )
@@ -952,12 +963,15 @@ class Simulator(ChildWidget):
     ):  # fmt: skip
         """Estimate the noise level and the B-factor of the opened tilt series.
 
-        This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` with
-        which the simulation reproduces the signal and the noise of the tilt series of
-        the current tomogram. The molecules must be aligned to the actual structures in
+        This method estimates `noise_sd_relative` and `bfactor` of the simulation from
+        the tilt series of the current tomogram. The increase of the B-factor from the
+        first to the last tilt image (`bfactor_increment`) is also estimated, which
+        shows how fast the signal decays during the acquisition. The dose of the tilt
+        series is not used, except to determine the acquisition order if only the dose
+        is recorded. The tilt series is supposed to be taken by the dose-symmetric
+        scheme if neither is recorded. The molecules must be aligned to the actual structures in
         the tomogram, and the templates must be those used for the simulation. `bfactor`
-        also includes the difference between the templates and the actual structures. Use
-        `measure_bfactor_by_thon_rings` to measure it without the templates.
+        also includes the difference between the templates and the actual structures.
 
         Parameters
         ----------
@@ -1179,7 +1193,7 @@ def _write_simulation_info(
     tilt_range: tuple[float, float],
     ctf: "CTFDict | None",
     bfactor: float,
-    bfactor_increment: float,
+    acquisition_scheme: AcquisitionSchemeDict,
     seed: int | None,
     light_background: bool,
 ) -> Path:
@@ -1206,7 +1220,7 @@ def _write_simulation_info(
         "tilt_range": [float(t) for t in tilt_range],
         "ctf": None if ctf is None else {k: _as_builtin(v) for k, v in ctf.items()},
         "bfactor": float(bfactor),
-        "bfactor_increment": float(bfactor_increment),
+        "acquisition_scheme": AcquisitionScheme.from_dict(acquisition_scheme)._asdict(),
         "seed": None if seed is None else int(seed),
         "light_background": bool(light_background),
         "images": {
@@ -1322,8 +1336,7 @@ def _signal_decay(
     info = amp**2 * stats.model * weight
     info_sum = info.sum(axis=0)
     info_sum = np.where(info_sum > 0, info_sum, np.nan)
-    bfactors = est.bfactor + est.bfactor_increment * est.rank
-    fit = np.exp(-bfactors[:, np.newaxis] * stats.freq**2 / 4)
+    fit = est.signal_decay(stats.freq)
     return (
         (amp * stats.cross * weight).sum(axis=0) / info_sum,
         1 / np.sqrt(info_sum),
@@ -1347,8 +1360,9 @@ def _estimate_noise(
     )
     unit = noise_sd(intensity, 1.0, source.scale)
     stats = ring_statistics(source, components, (1 / res_max, 1 / res_min))
-    tilt_angles = np.asarray(source.tilt_series.tilt_angles, dtype=np.float64)
-    est = estimate_noise(stats, tilt_angles)
+    ts = source.tilt_series
+    tilt_angles = np.asarray(ts.tilt_angles, dtype=np.float64)
+    est = estimate_noise(stats, tilt_angles, ts.acquisition_order)
     if not est.is_detected:
         raise ValueError(
             "The signal of the molecules was not detected in the tilt images. Please "
@@ -1373,7 +1387,7 @@ def _estimate_noise(
         signal_decay_error=decay_error,
         signal_decay_fit=decay_fit,
         is_light_background=est.sign < 0,
-        has_ctf=source.tilt_series.ctf is not None,
+        has_ctf=ts.ctf is not None,
     )
 
 
@@ -1469,8 +1483,7 @@ def _on_noise_estimated(info: _NoiseInfo):
         )
     _Logger.print(
         "`bfactor` may be larger than the actual value due to the difference from the "
-        "templates. Use `Analysis > B-factor > Measure B-factor by Thon rings` to "
-        "measure it without the templates."
+        "templates."
     )
     if not info.is_light_background:
         _Logger.warning(

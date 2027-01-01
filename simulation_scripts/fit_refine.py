@@ -26,9 +26,9 @@ NAME = "fit_refine"
 COLUMNS = ["z", "xy", "angle_z", "angle_xy", "radius"]
 
 
-def run(data: Dataset, increment: float, displacement: float, phase: float):
+def run(data: Dataset, dose: float, displacement: float, phase: float):
     sim, tomo = data.sim, data.tomo
-    tomo.set_bfactor_increment(increment)
+    data.set_dose(dose)
     frame = sim.frame
     shift = displacement * (np.cos(phase) * frame[:, 0] + np.sin(phase) * frame[:, 2])
     tomo.splines.clear()
@@ -40,7 +40,7 @@ def run(data: Dataset, increment: float, displacement: float, phase: float):
         errors = sim.spline_errors(spl)
         radius = tomo.measure_radius(i=i, update=False)
         return {
-            **data.info, "increment": increment, "stage": stage, **errors,
+            **data.info, "dose": dose, "stage": stage, **errors,
             "radius": float(radius) - RADIUS,
         }  # fmt: skip
 
@@ -64,7 +64,7 @@ def summarize_errors(df: pl.DataFrame) -> pl.DataFrame:
 
 
 def main():
-    parser = make_parser(__doc__, seeds=12, length=300.0, noises=[5.0, 15.0])
+    parser = make_parser(__doc__, seeds=12, length=300.0)
     parser.add_argument(
         "--displacement", type=float, default=2.0,
         help="distance (nm) of the initial spline from the true axis",
@@ -74,8 +74,8 @@ def main():
     with monitor_progress(args, NAME, summarize_errors) as monitor:
         for data in iter_datasets(args, NAME, monitor):
             phase = data.rng.uniform(0, 2 * np.pi)
-            for increment in args.increments:
-                rows += run(data, increment, args.displacement, phase)
+            for dose in args.doses:
+                rows += run(data, dose, args.displacement, phase)
             df = save(rows, args, NAME)
     print_summary(summarize_errors(df), args, NAME)
 

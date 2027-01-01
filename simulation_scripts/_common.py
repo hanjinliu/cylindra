@@ -30,13 +30,18 @@ from numpy.typing import NDArray
 
 from cylindra.components import CylSpline, CylTomogram
 from cylindra.components.spline import SplineConfig
-from cylindra.simulate import CTFInput, SimulatedTiltSeries, simulate_tilt_series
+from cylindra.simulate import (
+    AcquisitionScheme,
+    CTFInput,
+    SimulatedTiltSeries,
+    simulate_tilt_series,
+)
 
 ANGLES = (0.0, 20.0, 45.0, 80.0)
 DEFAULT_TEMPLATE = Path(__file__).parents[1] / "tests" / "beta-tubulin.mrc"
 
 SCALE = 0.5  # nm/pixel
-DEGREES = np.linspace(-60.0, 60.0, 61)
+TILT_RANGE = (-60.0, 60.0)  # deg
 CTF = CTFInput.from_dict(
     {
         "kv": 300.0,
@@ -46,7 +51,7 @@ CTF = CTFInput.from_dict(
         "correct": "none",  # corrected when the tilt series is opened
     }
 )
-BFACTOR = 5.0  # nm^2, B-factor of the first image
+BFACTOR = 5.0  # nm^2, B-factor common to all the images
 
 NPF, START, RADIUS = 13, 3, 11.2
 SPACING = 4.1  # nm
@@ -85,10 +90,12 @@ class CommonArgs(argparse.Namespace):
 
     angles: list[float]
     """Angles (deg) between the microtubule and the tilt axis."""
-    increments: list[float]
-    """`bfactor_increment` (nm^2) used in the analysis, sorted. The first one is 0."""
-    damage: float
-    """True increment of the B-factor (nm^2) in the simulation."""
+    doses: list[float]
+    """Dose per tilt (e/A^2) used in the analysis, sorted. The first one is 0."""
+    true_dose: float
+    """True dose per tilt (e/A^2) in the simulation."""
+    tilts: int
+    """Number of the tilt images."""
     noises: list[float]
     """SD of the noise relative to the 2D intensity of the template (positive)."""
     seeds: int
@@ -107,7 +114,7 @@ class CommonArgs(argparse.Namespace):
     """Suffix of the output files. Empty if not given."""
 
 
-def make_parser(description: str, *, seeds: int, length: float, noises: list[float]):
+def make_parser(description: str, *, seeds: int, length: float):
     """The argument parser common to all the benchmarks."""
     parser = argparse.ArgumentParser(
         description=description, formatter_class=argparse.ArgumentDefaultsHelpFormatter
@@ -121,23 +128,24 @@ def make_parser(description: str, *, seeds: int, length: float, noises: list[flo
         help="angles (deg) between the microtubule and the tilt axis",
     )
     add(
-        "--increments",
+        "--doses",
         type=float,
         nargs="+",
-        default=[0.0, 120.0],
-        help="bfactor_increment (nm^2) used in the analysis; 0 is always the control",
+        default=[0.0, 2.0],
+        help="dose per tilt (e/A^2) used in the analysis; 0 is always the control",
     )
     add(
-        "--damage",
+        "--true-dose",
         type=float,
-        default=120.0,
-        help="true increment of the B-factor (nm^2) in the simulation",
+        default=2.0,
+        help="true dose per tilt (e/A^2) in the simulation",
     )
+    add("--tilts", type=int, default=41, help="number of the tilt images (+/-60 deg)")
     add(
         "--noises",
         type=float,
         nargs="+",
-        default=noises,
+        default=[5.0, 10.0],
         help="SD of the noise relative to the 2D intensity of the template",
     )
     add("--seeds", type=int, default=seeds, help="number of the simulations")
@@ -172,7 +180,7 @@ def parse_args(parser: argparse.ArgumentParser) -> CommonArgs:
         parser.error("--noises must be positive")
     if not args.template.exists():
         parser.error(f"template {args.template} does not exist")
-    args.increments = [0.0] + sorted({x for x in args.increments if x != 0})
+    args.doses = [0.0] + sorted({x for x in args.doses if x != 0})
     args.out.mkdir(parents=True, exist_ok=True)
     dask.config.set(num_workers=args.workers)
     return args
@@ -231,12 +239,12 @@ class Simulation:
         """Simulate the tilt series without noise."""
         return simulate_tilt_series(
             [(mole, args.template)],
-            DEGREES,
+            np.linspace(*TILT_RANGE, args.tilts),
             self.shape,
             SCALE,
             ctf=CTF,
             bfactor=BFACTOR,
-            bfactor_increment=args.damage,
+            acquisition_scheme=AcquisitionScheme(args.true_dose),
         )
 
     def open(self, path: Path) -> CylTomogram:
@@ -274,6 +282,15 @@ class Dataset:
     molecules: Molecules
     rng: np.random.Generator
     info: dict[str, float]
+
+    def set_dose(self, dose_per_tilt: float) -> None:
+        """Set the dose used to weight the tilt images, which are not weighted if 0."""
+        ts = self.tomo.tilt_series.tilt_series
+        if dose_per_tilt == 0:
+            ts = ts.replace(cumulative_dose=None)
+        else:
+            ts = ts.with_dose_per_tilt(dose_per_tilt)
+        self.tomo.update_tilt_series(ts)
 
 
 def monitor_progress(
@@ -352,17 +369,17 @@ def summarize(
             # sum of the squared errors and the number of the values of each seed
             mean_sq = (
                 group.drop_nulls(col)
-                .group_by("increment", "seed")
+                .group_by("dose", "seed")
                 .agg(pl.col(col).pow(2).sum().alias("sum"), pl.len().alias("n"))
             )
-            control = mean_sq.filter(pl.col("increment") == 0)
-            for inc in sorted(group["increment"].unique()):
-                target = mean_sq.filter(pl.col("increment") == inc)
+            control = mean_sq.filter(pl.col("dose") == 0)
+            for dose in sorted(group["dose"].unique()):
+                target = mean_sq.filter(pl.col("dose") == dose)
                 joined = control.join(target, on="seed", suffix="_t").sort("seed")
                 row = dict(zip(keys, group_key, strict=True))
-                row |= {"increment": inc, "error": col}
+                row |= {"dose": dose, "error": col}
                 row["rmse"] = np.sqrt(target["sum"].sum() / max(target["n"].sum(), 1))
-                if inc != 0 and len(joined) > 0:
+                if dose != 0 and len(joined) > 0:
                     values = joined.select("sum", "n", "sum_t", "n_t").to_numpy()
                     idx = rng.integers(0, len(values), (n_boot, len(values)))
                     boot = _rmse_ratio(values[idx].sum(axis=1))

@@ -1383,7 +1383,7 @@ def test_simulate_and_open(
             "defocus": -3.0,
             "correct": correct,
         },
-        bfactor_increment=20.0,
+        acquisition_scheme={"dose_per_tilt": 2.0},
         as_tilt_series=as_tilt_series,
         seed=0,
     )
@@ -1395,7 +1395,8 @@ def test_simulate_and_open(
     # shown in the same way as `open_image` or `open_tilt_series`
     assert ui._reserved_layers.ref_inverted == as_tilt_series
     if as_tilt_series:
-        assert source.bfactor_increment == 20.0
+        assert source.max_dose == 40.0
+        assert len(source.loader.reconstruction_filters) == 1
         assert (source.tilt_series.ctf is None) == (correct == "phaseflip")
         assert source.reference_binsize == 3
         assert source.reference.shape == (27, 28, 27)
@@ -1470,7 +1471,7 @@ def test_simulated_tomogram_frame(ui: CylindraMainWidget, tmpdir):
         noise_sd_relative=[0],
         n_tilt=11,
         bfactor=0,
-        bfactor_increment=0,
+        acquisition_scheme={"dose_per_tilt": 0},
     )
     img = ip.imread(tmpdir / "image-0.mrc")
     assert img.shape == shape
@@ -1517,7 +1518,7 @@ def test_estimate_noise_from_tilt_series(ui: CylindraMainWidget, tmpdir):
             "correct": "none",
         },
         bfactor=10.0,
-        bfactor_increment=40.0,
+        acquisition_scheme={"dose_per_tilt": 8.0},
         seed=0,
         light_background=True,
     )
@@ -1539,8 +1540,9 @@ def test_estimate_noise_from_tilt_series(ui: CylindraMainWidget, tmpdir):
     assert 0 < info.bfactor_error < 5
     assert 0 < info.bfactor_increment_error < 15
     assert info.bfactor == pytest.approx(10.0, abs=10.0)
-    assert info.bfactor_increment == pytest.approx(40.0, abs=25.0)
-    assert_allclose(np.sort(info.rank), np.linspace(0, 1, 12))
+    assert info.bfactor_increment > info.bfactor_increment_error * 2
+    # the order in the JSON file is used
+    assert_allclose(info.rank, source.tilt_series.acquisition_order / 11)
     assert info.bfactor_per_tilt.shape == (12,)
     # the noise is the same in all the tilts
     assert_allclose(np.sort(info.tilt_angles), np.linspace(-50.0, 60.0, 12), atol=1e-5)
@@ -1557,6 +1559,12 @@ def test_estimate_noise_from_tilt_series(ui: CylindraMainWidget, tmpdir):
     diff = np.sum(diff * weight) / np.sum(weight)
     assert abs(diff) < 0.1
     ui.simulator.estimate_noise_from_tilt_series(components)
+
+    # the dose is not used
+    ts = source.tilt_series
+    ui.tomogram.update_tilt_series(ts.replace(cumulative_dose=None))
+    assert _estimate(layer.name).bfactor_increment == info.bfactor_increment
+    ui.tomogram.update_tilt_series(ts)
 
     with pytest.raises(ValueError, match="Resolution must be positive"):
         _estimate(layer.name, resolution_range=(0.0, 20.0))
@@ -1608,7 +1616,7 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
         },
         light_background=True,
         bfactor=20.0,
-        bfactor_increment=30.0,
+        acquisition_scheme={"dose_per_tilt": 4.0},
         **kwargs,
     )
     ui.simulator.simulate_tomogram(
@@ -1617,7 +1625,7 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
         noise_sd_relative=[0],
         ctf={"kv": 300, "spherical_aberration": 2.7, "defocus": -3.0},
         bfactor=20.0,
-        bfactor_increment=30.0,
+        acquisition_scheme={"dose_per_tilt": 4.0},
         **kwargs,
     )
     # B-factor used to be one of the CTF parameters
@@ -1646,6 +1654,15 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     ts_json = json.loads((tmpdir / "light" / "image-0.json").read_text())
     assert ts_json["image_path"] == "image-0.mrc"
     assert ts_json["ctf"] is not None
+    # the cumulative dose before each image
+    assert sorted(ts_json["cumulative_dose"]) == [4.0 * i for i in range(11)]
+    with pytest.raises(ValueError, match="Unknown keys"):
+        ui.simulator.simulate_tilt_series(
+            components=components,
+            save_dir=tmpdir / "error",
+            acquisition_scheme={"dose": 3.0},
+            **kwargs,
+        )
 
     # the noise is relative to the 2D intensity of the template per 1 A/pixel, which is
     # computed at 0.5 nm/pixel
@@ -1680,12 +1697,12 @@ def test_simulate_tilt_series(ui: CylindraMainWidget, tmpdir):
     assert info["seed"] == 0
     assert info["ctf"] is None
     assert info["bfactor"] == 5.0
-    assert info["bfactor_increment"] == 100.0
+    assert info["acquisition_scheme"] == {"dose_per_tilt": 3.0}
     assert not info["light_background"]
     info = json.loads((tmpdir / "light" / "simulation-info.json").read_text())
     assert info["ctf"]["defocus"] == -3.0
     assert info["bfactor"] == 20.0
-    assert info["bfactor_increment"] == 30.0
+    assert info["acquisition_scheme"] == {"dose_per_tilt": 4.0}
     assert info["light_background"]
 
     # the template 2D intensity is read from the information

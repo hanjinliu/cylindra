@@ -19,7 +19,7 @@ these parameters.
   "sigma" parameters. These parameters are used to dilate the binarized template image
   and soften the edges by Gaussian blurring.
 
-:sparkles: *New in v1.4.0*: [B-factor weighting](../lattice_params.md#weighting-tilt-images) will be applied as part of the cross correlation calculation.
+:sparkles: *New in v1.4.0*: [Dose weighting](../lattice_params.md#weighting-tilt-images) will be applied as part of the cross correlation calculation.
 
 ## Index
 

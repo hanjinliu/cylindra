@@ -19,7 +19,8 @@ from acryo.projection import (
 from numpy.typing import NDArray
 
 from cylindra._dask import compute, delayed
-from cylindra._projection import mean_projection_max, project_molecules, tilt_bfactors
+from cylindra._projection import mean_projection_max, project_molecules
+from cylindra._signal_decay import SignalDecay
 from cylindra.const import nm
 
 if TYPE_CHECKING:
@@ -42,7 +43,7 @@ def simulate_tilt_series(
     scale: nm,
     ctf: CTFInput | None = None,
     bfactor: float = 0.0,
-    bfactor_increment: float = 0.0,
+    acquisition_scheme: AcquisitionScheme | None = None,
 ) -> SimulatedTiltSeries:
     """Simulate a tilt series without noise.
 
@@ -60,10 +61,11 @@ def simulate_tilt_series(
         CTF applied to the projection of each molecule. The defocus is that of the
         center of the tomogram.
     bfactor : float, default 0.0
-        B-factor (nm^2) of the first image of the tilt series.
-    bfactor_increment : float, default 0.0
-        Increase of the B-factor (nm^2) from the first to the last image. The order of
-        the acquisition is determined from the tilt angles of the output `TiltSeries`.
+        B-factor (nm^2) common to all the images of the tilt series.
+    acquisition_scheme : AcquisitionScheme, optional
+        How the tilt series is acquired. The signal decays by the cumulative dose (see
+        `SignalDecay`), which is also set to the output `TiltSeries`. The radiation
+        damage is not simulated by default.
 
     Returns
     -------
@@ -74,12 +76,14 @@ def simulate_tilt_series(
     --------
     >>> sim = simulate_tilt_series(
     ...     [(molecules, template_path)],
-    ...     degrees, shape, scale, ctf=ctf, bfactor=5, bfactor_increment=100,
+    ...     degrees, shape, scale, ctf=ctf, bfactor=5,
+    ...     acquisition_scheme=AcquisitionScheme(dose_per_tilt=3.0),
     ... )
     >>> images = sim.with_noise(5.0, rng=0)
     >>> json_path = sim.save("image.mrc", images, light_background=True)
     """
     ctf = ctf or CTFInput()
+    scheme = acquisition_scheme or AcquisitionScheme()
     degrees = np.asarray(degrees, dtype=np.float64)
     _components = list[tuple["Molecules", NDArray[np.float32]]]()
     intensities = list[float]()
@@ -92,14 +96,14 @@ def simulate_tilt_series(
     tilt_series = projected_tilt_series(
         degrees, scale, shape[1:], ctf=ctf.remaining_ctf(degrees.size)
     )
+    tilt_series = scheme.set_dose(tilt_series, degrees)
     images = project_molecules(
         _components,
         degrees,
         shape,
         scale,
         ctf=ctf.ctf_model,
-        # the same order as that in the analysis of the tilt series
-        bfactors=tilt_bfactors(tilt_series.tilt_angles, bfactor, bfactor_increment),
+        decay=SignalDecay.from_tilt_series(tilt_series, bfactor),
     )
     images = ip.asarray(images, axes=["degree", "y", "x"], name="Simulated")
     return SimulatedTiltSeries(
@@ -235,6 +239,62 @@ class CTFInput(NamedTuple):
         if self.ctf_model is None or not self.corrected:
             return img
         return flip_phase(img, degrees, self.tilt_series_ctf(len(degrees)))
+
+
+class AcquisitionScheme(NamedTuple):
+    """How the tilt series is acquired in the simulation."""
+
+    dose_per_tilt: float = 0.0  # e/A^2
+
+    @classmethod
+    def from_dict(cls, scheme: dict | None) -> AcquisitionScheme:
+        """Create from a dictionary.
+
+        "dose_per_tilt" is the electron dose (e/A^2) of each tilt image. The signal does
+        not decay if it is 0 or not given.
+        """
+        scheme = dict(scheme or {})
+        if unknown := set(scheme) - set(cls._fields):
+            raise ValueError(
+                f"Unknown keys in the acquisition scheme: {sorted(unknown)}. Available "
+                f"keys are {list(cls._fields)}."
+            )
+        return cls(**{k: float(v) for k, v in scheme.items()})
+
+    def set_dose(
+        self, tilt_series: TiltSeries, degrees: NDArray[np.floating]
+    ) -> TiltSeries:
+        """Set the acquisition order of the images of `degrees` and the dose."""
+        if not (np.isfinite(self.dose_per_tilt) and self.dose_per_tilt >= 0):
+            raise ValueError(
+                f"dose_per_tilt must be non-negative, got {self.dose_per_tilt}."
+            )
+        order = dose_symmetric_order(degrees)
+        tilt_series = tilt_series.replace(acquisition_order=order)
+        if self.dose_per_tilt == 0:
+            return tilt_series
+        return tilt_series.with_dose_per_tilt(self.dose_per_tilt)
+
+
+def dose_symmetric_order(degrees: NDArray[np.floating]) -> NDArray[np.intp]:
+    """0-based acquisition order of the tilt images in the dose-symmetric scheme.
+
+    The acquisition starts from the tilt angle closest to 0 degree and proceeds to the
+    higher angles on both sides, switching the side every two images. For example, the
+    tilt angles `[-6, -3, 0, 3, 6]` are the `[3, 2, 0, 1, 4]`-th images. After one side
+    is finished, the other side is taken continuously.
+    """
+    degrees = np.asarray(degrees, dtype=np.float64)
+    order = np.argsort(degrees, kind="stable")
+    # position from the first image, in the ascending order of the tilt angles
+    pos = np.arange(order.size) - np.argmin(np.abs(degrees[order]).round(4))
+    # positive side is the 1, 4, 5, 8, 9, ... and negative side is 2, 3, 6, 7, ...-th
+    nth = np.abs(pos)
+    keys = 2 * nth - np.where(pos > 0, nth % 2, (nth + 1) % 2)
+    keys[pos == 0] = 0
+    out = np.empty(order.size, dtype=np.intp)
+    out[order[np.argsort(keys)]] = np.arange(order.size)
+    return out
 
 
 def template_2d_intensity(path: str | Path) -> float:

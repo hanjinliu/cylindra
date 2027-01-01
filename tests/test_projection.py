@@ -4,6 +4,7 @@ import impy as ip
 import numpy as np
 import pytest
 from acryo import Molecules
+from acryo.projection import TiltSeries
 from numpy.testing import assert_allclose, assert_array_equal
 from scipy.ndimage import gaussian_filter
 from scipy.spatial.transform import Rotation
@@ -13,9 +14,8 @@ from cylindra._projection import (
     mean_projection_max,
     project_molecules,
     projection_samples,
-    tilt_bfactors,
-    tilt_ranks,
 )
+from cylindra._signal_decay import SignalDecay, damage_exponent
 
 SIGMA = 1.2  # pixel
 
@@ -134,33 +134,46 @@ def test_project_molecules_ctf():
     assert np.abs(uniform - ans).max() > atol * 10
 
 
-@pytest.mark.parametrize(
-    "degrees, order",
-    [
-        ([-6, -3, 0, 3, 6], [3, 2, 0, 1, 4]),
-        ([6, 3, 0, -3, -6], [4, 1, 0, 2, 3]),
-        ([-12, -9, -6, -3, 0, 3, 6, 9, 12], [7, 6, 3, 2, 0, 1, 4, 5, 8]),
-        ([-5, -3, -1, 1, 3, 5], [3, 2, 0, 1, 4, 5]),
-        ([-3.1, 0.2, 2.9, 6.1, 9.0, 12.1], [2, 0, 1, 3, 4, 5]),
-        ([10, 20, 30], [0, 1, 2]),
-        ([0], [0]),
-    ],
-)
-def test_tilt_ranks(degrees, order):
-    ranks = tilt_ranks(degrees)
-    assert_allclose(ranks * max(len(degrees) - 1, 1), order)
-    assert_allclose(tilt_bfactors(degrees, 5.0, 40.0), 5.0 + 40.0 * ranks)
+def test_damage_exponent():
+    # Ne = 0.245 * k**-1.665 + 2.81, where k is in 1/A
+    freq = np.array([0.0, 0.25, 1.0, 1 / 0.3])
+    critical = 0.245 * (freq[1:] / 10) ** -1.665 + 2.81
+    out = damage_exponent(freq, 30.0)
+    assert_allclose(out, [0.0, *(30.0 / 2 / critical)])
+    assert_allclose(damage_exponent(freq) * 30.0, out)
+    assert damage_exponent(freq.astype(np.float32), 30.0).dtype == np.float32
 
 
-def test_tilt_bfactors_negative():
+def test_signal_decay():
+    decay = SignalDecay((60.0, 0.0, 30.0), bfactor=5.0)
+    freq = np.linspace(0, 1, 11)
+    expected = [
+        np.exp(-5.0 * freq**2 / 4 - damage_exponent(freq, dose)) for dose in decay.doses
+    ]
+    for i in range(3):
+        assert_allclose(decay(freq, i), expected[i])
+    assert_allclose(decay.mean_square(freq), np.mean(np.square(expected), axis=0))
+    assert decay.select_tilts([2, 0]) == SignalDecay((30.0, 60.0), bfactor=5.0)
+    assert [decay.has_decay(i) for i in range(3)] == [True] * 3
+    decay = SignalDecay(decay.doses)
+    assert [decay.has_decay(i) for i in range(3)] == [True, False, True]
+    assert SignalDecay((0.0,)).blur_size() == 0
     with pytest.raises(ValueError, match="non-negative"):
-        tilt_bfactors([-3, 0, 3], -1.0, 10.0)
+        SignalDecay((0.0, 1.0), bfactor=-1.0)
     with pytest.raises(ValueError, match="non-negative"):
-        tilt_bfactors([-3, 0, 3], 5.0, -10.0)
+        SignalDecay((0.0, -1.0))
+
+
+def test_signal_decay_from_tilt_series():
+    ts = TiltSeries(tilt_angles=np.array([-3.0, 0.0, 3.0]), tilt_axis_angle=0.0)
+    # no damage if the dose is unknown
+    assert SignalDecay.from_tilt_series(ts) == SignalDecay((0.0, 0.0, 0.0))
+    ts = ts.replace(cumulative_dose=np.array([6.0, 0.0, 3.0]))
+    assert SignalDecay.from_tilt_series(ts, 2.0) == SignalDecay((6.0, 0.0, 3.0), 2.0)
 
 
 @pytest.mark.parametrize("defocus", [None, -3.0])
-def test_project_molecules_bfactor(defocus):
+def test_project_molecules_decay(defocus):
     scale = 0.5
     shape = (40, 120, 130)
     center = (np.array(shape) - 1) / 2 * scale
@@ -168,23 +181,31 @@ def test_project_molecules_bfactor(defocus):
     mole = Molecules(pos + center, Rotation.random(2, random_state=0))
     template = _make_template(_make_atoms(), (24, 24, 24))
     degrees = np.array([-60.0, 0.0, 45.0])
-    bfactors = np.array([60.0, 0.0, 20.0])
     ctf = None if defocus is None else _ctf_model(defocus)
     args = ([(mole, template)], degrees, shape, scale)
     ts0 = project_molecules(*args, ctf=ctf)
-    ts = project_molecules(*args, ctf=ctf, bfactors=bfactors)
-    # the same as blurring the whole images with Gaussian
+    # the same as filtering the whole images
     atol = np.abs(ts0).max() * 0.002
     freq = np.hypot(
         np.fft.fftfreq(shape[1], scale)[:, np.newaxis], np.fft.rfftfreq(shape[2], scale)
     )
-    for t, bfactor in enumerate(bfactors):
-        ft = np.fft.rfft2(ts0[t]) * np.exp(-bfactor * freq**2 / 4)
-        assert_allclose(ts[t], np.fft.irfft2(ft, s=shape[1:]), atol=atol)
-        sigma = np.sqrt(bfactor / 8) / np.pi / scale
+    for decay in [
+        SignalDecay((0.0, 0.0, 0.0), bfactor=60.0),
+        SignalDecay((120.0, 0.0, 40.0)),
+        SignalDecay((60.0, 0.0, 20.0), bfactor=10.0),
+    ]:
+        ts = project_molecules(*args, ctf=ctf, decay=decay)
+        for t in range(3):
+            ft = np.fft.rfft2(ts0[t]) * decay(freq, t)
+            assert_allclose(ts[t], np.fft.irfft2(ft, s=shape[1:]), atol=atol)
+        assert np.abs(ts - ts0).max() > atol * 50
+    # the B-factor is Gaussian blurring
+    ts = project_molecules(*args, ctf=ctf, decay=SignalDecay((0.0,) * 3, bfactor=60.0))
+    sigma = np.sqrt(60.0 / 8) / np.pi / scale
+    for t in range(3):
         assert_allclose(ts[t], gaussian_filter(ts0[t], sigma), atol=atol * 5)
-    assert np.abs(ts - ts0).max() > atol * 50
-    assert_array_equal(project_molecules(*args, ctf=ctf, bfactors=np.zeros(3)), ts0)
+    no_decay = SignalDecay((0.0, 0.0, 0.0))
+    assert_array_equal(project_molecules(*args, ctf=ctf, decay=no_decay), ts0)
 
 
 def test_ctf_handedness():

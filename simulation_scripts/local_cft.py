@@ -27,7 +27,7 @@ from cylindra.const import PropertyNames as H
 from cylindra.widgets.main import _norm_npf_prior
 
 NAME = "local_cft"
-KEYS = ["angle", "noise", "templates", "mirror"]
+KEYS = ["angle", "noise", "mirror"]
 
 
 def prepare_spline(data: Dataset, kind: str, displacement: float, phase: float):
@@ -54,15 +54,15 @@ def summarize_errors(df: pl.DataFrame) -> pl.DataFrame:
     is_correct = pl.col("npf") == NPF
     all_correct = is_correct.all().over([*KEYS, "seed", "window"])
     summary = summarize(df.filter(all_correct), KEYS, ["spacing", "twist"])
-    npf = df.group_by(*KEYS, "increment", maintain_order=True).agg(
+    npf = df.group_by(*KEYS, "dose", maintain_order=True).agg(
         is_correct.mean().alias("npf_correct"),
         all_correct.mean().alias("windows_used"),
     )
-    return npf.join(summary, on=[*KEYS, "increment"], how="left", maintain_order="left")
+    return npf.join(summary, on=[*KEYS, "dose"], how="left", maintain_order="left")
 
 
 def main():
-    parser = make_parser(__doc__, seeds=10, length=500.0, noises=[5.0, 15.0])
+    parser = make_parser(__doc__, seeds=10, length=500.0)
     add = parser.add_argument
     add(
         "--spline",
@@ -78,13 +78,6 @@ def main():
     )
     add("--interval", type=float, default=25.0, help="interval of the windows (nm)")
     add("--depth", type=float, default=50.0, help="length of each window (nm)")
-    add(
-        "--templates",
-        nargs="+",
-        choices=["none", "global"],
-        default=["none", "global"],
-        help="radial templates",
-    )
     add("--mirror", action="store_true", help="also correct the mirror image")
     args = parse_args(parser)  # fmt: skip
     rows = []
@@ -92,31 +85,28 @@ def main():
         for data in iter_datasets(args, NAME, monitor):
             tomo, glob = data.tomo, data.sim.spline.props
             phase = data.rng.uniform(0, 2 * np.pi)
-            for increment in args.increments:
-                tomo.set_bfactor_increment(increment)
+            for dose in args.doses:
+                data.set_dose(dose)
                 prepare_spline(data, args.spline, args.displacement, phase)
                 tomo.make_anchors(i=0, interval=args.interval)
                 prior = _norm_npf_prior(5.35, tomo.splines[0])
                 for mirror in [False, True] if args.mirror else [False]:
-                    for templates in args.templates:
-                        res = tomo.local_cft_params(
-                            i=0,
-                            depth=args.depth,
-                            npf_prior_mean_sd=prior,
-                            radial_templates=None if templates == "none" else templates,
-                            correct_mirror_image=mirror,
-                            update=False,
-                        )
-                        rows += [
-                            {
-                                **data.info, "increment": increment,
-                                "templates": templates, "mirror": mirror, "window": j,
-                                "npf": int(res[H.npf][j]),
-                                "spacing": res[H.spacing][j] - glob.get_glob(H.spacing),
-                                "twist": res[H.twist][j] - glob.get_glob(H.twist),
-                            }
-                            for j in range(len(res))
-                        ]  # fmt: skip
+                    res = tomo.local_cft_params(
+                        i=0,
+                        depth=args.depth,
+                        npf_prior_mean_sd=prior,
+                        correct_mirror_image=mirror,
+                        update=False,
+                    )
+                    rows += [
+                        {
+                            **data.info, "dose": dose, "mirror": mirror, "window": j,
+                            "npf": int(res[H.npf][j]),
+                            "spacing": res[H.spacing][j] - glob.get_glob(H.spacing),
+                            "twist": res[H.twist][j] - glob.get_glob(H.twist),
+                        }
+                        for j in range(len(res))
+                    ]  # fmt: skip
             df = save(rows, args, NAME)
     print_summary(summarize_errors(df), args, NAME)
 

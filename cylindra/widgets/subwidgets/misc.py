@@ -1,5 +1,6 @@
 import glob
 import json
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -268,10 +269,9 @@ class TiltSeriesLoader(MagicTemplate):
     halves : str or None
         Method to split the tilt series into halves for the methods that use half
         tomograms, such as defect detection.
-    bfactor_increment : float
-        Increment of the B-factor (nm²) from the first to the last tilt image. If
-        positive, the tilt images are weighted by the expected decay of the signal. Do
-        not use this option if the tilt images are already dose-weighted.
+    dose_per_tilt : float
+        Electron dose per tilt image in e⁻/Å², used to weight the tilt images. Tilt images
+        are not weighted if 0. Set 0 if the tilt images are already dose-weighted.
     save_reference : bool
         Whether to save the coarse tomogram after creation. The coarse tomogram will be
         reused next time if available to save computation time.
@@ -324,8 +324,8 @@ class TiltSeriesLoader(MagicTemplate):
     halves = vfield(label="Half tomograms", widget_type=ToggleButtons).with_choices(
         [("None", None), ("Odd/even tilts", "odd_even")]
     )
-    bfactor_increment = vfield(0.0, label="B-factor increment (nm²)").with_options(
-        min=0.0, max=1000.0, step=1.0
+    dose_per_tilt = vfield(2.0, label="Dose per tilt (e⁻/Å²)").with_options(
+        min=0.0, max=100.0, step=0.01
     )
     save_reference = vfield(False, label="Save coarse tomogram")
     bin_size = vfield([2, 4]).with_options(options={"min": 1, "max": 32})
@@ -355,6 +355,8 @@ class TiltSeriesLoader(MagicTemplate):
             return
         if scale_ := _infer_scale_for_tilt_series(path):
             self.scale.scale_value = f"{scale_:.4f}"
+        if (_dose := _infer_dose_per_tilt(path, scale_)) is not None:
+            self.dose_per_tilt = round(_dose, 2)
         ref_found = False
         if default_setting := TomogramDefaults.from_dir(path.parent):
             if (_tomo_hand := default_setting.tilt_series.tomo_hand) is not None:
@@ -365,8 +367,8 @@ class TiltSeriesLoader(MagicTemplate):
                 self.scale.scale_value = f"{_scale:.4f}"
             if (_ref_scale := default_setting.tilt_series.reference_scale) is not None:
                 self.reference_scale = _ref_scale
-            if (_inc := default_setting.tilt_series.bfactor_increment) is not None:
-                self.bfactor_increment = _inc
+            if (_dose := default_setting.tilt_series.dose_per_tilt) is not None:
+                self.dose_per_tilt = _dose
             if (_filter := default_setting.filter) is not None:
                 self.filter = _filter
             if _img_ref := default_setting.resolve_reference_path(path):
@@ -408,11 +410,10 @@ def _get_tilt_series_image_path(path) -> str | list[str] | None:
     elif path.suffix == ".edf":  # IMOD
         return path.with_name(f"{path.stem}.mrc").as_posix()
     elif path.suffix == ".star":  # RELION 5
-        import starfile_rs
-
-        df = starfile_rs.read_star(path).first().to_polars()
-        # TODO: to absolute path
-        return df.sort("rlnTomoNominalStageTiltAngle")["rlnMicrographName"].to_list()
+        # paths are relative to the RELION project directory
+        ts = _read_relion_tilt_series(path)
+        paths = [ts.image_path[i].as_posix() for i in np.argsort(ts.tilt_angles)]
+        return paths[0] if len(set(paths)) == 1 else paths
     return None
 
 
@@ -422,6 +423,8 @@ def _infer_scale_for_tilt_series(path) -> float | None:
         # more precise than the pixel size in the image header
         if (scale := json.loads(Path(path).read_text()).get("scale")) is not None:
             return float(scale)
+    elif Path(path).suffix == ".star":
+        return _read_relion_tilt_series(path).scale
     path = _get_tilt_series_image_path(path)
     if path is None:
         return None
@@ -432,6 +435,30 @@ def _infer_scale_for_tilt_series(path) -> float | None:
     header = _io.read_header(path)
     scale = header.scale["x"]
     return scale
+
+
+def _read_relion_tilt_series(path) -> "TiltSeries":
+    from cylindra.components.tomogram._tilt_series import read_tilt_series
+
+    with warnings.catch_warnings():
+        # the alignment is not needed here
+        warnings.simplefilter("ignore", UserWarning)
+        return read_tilt_series(path, ctf=False)
+
+
+def _infer_dose_per_tilt(path, scale: float | None) -> float | None:
+    """Dose per tilt recorded in the given tilt series file, or None if unknown."""
+    from cylindra.components.tomogram import _tilt_series as _ts
+
+    if Path(path).suffix == ".star":
+        ts = _read_relion_tilt_series(path)
+    else:
+        try:
+            ts = _ts.read_tilt_series(path, scale, ctf=False, local_alignment="none")
+        except (OSError, ValueError, KeyError):
+            # incomplete files will raise an error when they are opened
+            return None
+    return _ts.infer_dose_per_tilt(ts)
 
 
 def _resolve_path_str(path_input):
@@ -501,6 +528,12 @@ def _local_alignment_info(ts: "TiltSeries") -> str:
     return " + ".join(reversed(parts))
 
 
+def _max_dose_info(dose: float | None) -> str:
+    if dose is None:
+        return "Unknown (tilt images are not weighted)"
+    return f"{dose:.1f} e⁻/Å²"
+
+
 @magicclass(record=False, widget_type="collapsible", labels=False)
 class GeneralInfo(MagicTemplate):
     """General information of the current project.
@@ -549,9 +582,8 @@ class GeneralInfo(MagicTemplate):
             tilt_series_info = (
                 f'<br><span style="color: gray;">CTF:</span> {_ctf_info(ts.tilt_series.ctf)}'
                 f'<br><span style="color: gray;">Local alignment:</span> {_local_alignment_info(ts.tilt_series)}'
+                f'<br><span style="color: gray;">Max dose:</span> {_max_dose_info(ts.max_dose)}'
             )  # fmt: skip
-            if ts.bfactor_increment != 0:
-                tilt_series_info += f'<br><span style="color: gray;">B-factor increment:</span> {ts.bfactor_increment:.1f} nm²'  # fmt: skip
             if ts.halves_method is not None:
                 tilt_series_info += f'<br><span style="color: gray;">Half tomograms:</span> {ts.halves_method}'  # fmt: skip
         else:

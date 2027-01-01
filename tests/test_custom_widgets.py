@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 import pytest
 from pytestqt.qtbot import QtBot
 
@@ -72,6 +74,18 @@ def test_ctf_params(qtbot: QtBot):
     assert widget.value["correct"] == "phaseflip"
     widget._has_input.value = False
     widget._has_input.value = True
+
+
+def test_acquisition_scheme_params(qtbot: QtBot):
+    widget = _widget_ext.AcquisitionSchemeParams(value={"dose_per_tilt": 2.5})
+    qtbot.addWidget(widget.native)
+    assert widget.value == {"dose_per_tilt": 2.5}
+    mock = MagicMock()
+    widget.changed.connect(mock)
+    widget._dose_per_tilt.value = 4.0
+    mock.assert_called_once_with({"dose_per_tilt": 4.0})
+    widget.value = {"dose_per_tilt": 0.0}
+    assert widget.value == {"dose_per_tilt": 0.0}
 
 
 def test_kernel_edit():

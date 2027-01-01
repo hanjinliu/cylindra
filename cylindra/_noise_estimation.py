@@ -12,8 +12,9 @@ from scipy import ndimage as ndi
 from scipy.optimize import minimize
 
 from cylindra._dask import compute, delayed
-from cylindra._projection import TemplateProjector, _project_one_tilt, tilt_ranks
+from cylindra._projection import TemplateProjector, _project_one_tilt
 from cylindra.const import nm
+from cylindra.simulate import dose_symmetric_order
 
 if TYPE_CHECKING:
     from acryo import Molecules
@@ -43,8 +44,8 @@ class RingStatistics(NamedTuple):
 class TiltNoiseEstimate(NamedTuple):
     """The signal and noise of each tilt image, in the unit of the tilt image.
 
-    Each tilt image is `amplitude * exp(-B * freq**2 / 4) * model` plus noise, where the
-    B-factor `B` is `bfactor + bfactor_increment * rank`.
+    Each tilt image is `amplitude * signal_decay * model` plus noise, where the decay is
+    `exp(-(bfactor + rank * bfactor_increment) * freq**2 / 4)`.
     """
 
     amplitude: NDArray[np.float64]  # (T,) NaN if there's no molecule in the image
@@ -52,13 +53,18 @@ class TiltNoiseEstimate(NamedTuple):
     noise_sd: NDArray[np.float64]  # (T,) SD of the equivalent white noise per pixel
     noise_to_signal: float  # average of all the tilts, see `estimate_noise`
     noise_to_signal_error: float
-    rank: NDArray[np.float64]  # (T,) order of the acquisition, see `tilt_ranks`
+    rank: NDArray[np.float64]  # (T,) order of the acquisition, 0 (first) to 1 (last)
     bfactor: float  # nm^2, of the first image
     bfactor_error: float
     bfactor_increment: float  # nm^2, from the first to the last image
     bfactor_increment_error: float
     bfactor_per_tilt: NDArray[np.float64]  # (T,) determined for each tilt, or NaN
     bfactor_per_tilt_error: NDArray[np.float64]  # (T,)
+
+    def signal_decay(self, freq: NDArray[np.floating]) -> NDArray[np.float64]:
+        """(T, K) decay of the signal in each tilt image at the frequencies (1/nm)."""
+        bfactors = self.bfactor + self.rank * self.bfactor_increment
+        return np.exp(-np.outer(bfactors, freq**2 / 4))
 
     @property
     def sign(self) -> int:
@@ -157,15 +163,17 @@ def ring_statistics(
 
 
 def estimate_noise(
-    stats: RingStatistics, tilt_angles: NDArray[np.floating]
+    stats: RingStatistics,
+    tilt_angles: NDArray[np.floating],
+    acquisition_order: NDArray[np.integer] | None = None,
 ) -> TiltNoiseEstimate:
     """Estimate the signal amplitude, the B-factor and the noise SD of each tilt.
 
-    The B-factor is supposed to increase linearly with the order of the acquisition
-    (`tilt_ranks`). The line is fitted to all the tilts at once by the maximum
-    likelihood, with the amplitude of each tilt. This is the same as fitting the line to
-    the B-factors of the tilts with the weights by their errors, but also works if the
-    B-factors of some tilts cannot be determined due to the weak signal. The B-factor
+    The B-factor is supposed to increase linearly with the order of the acquisition. The
+    line is fitted to all the tilts at once by the maximum
+    likelihood, with the amplitude of each tilt. This works even if the B-factor of some
+    tilts cannot be determined due to the weak signal. This is a description of the
+    images independent of `SignalDecay`, and does not need the dose. The B-factor
     of each tilt is also calculated to check the linearity. The difference between the
     templates and the actual structures also changes the B-factors, which affects the
     intercept of the line rather than the slope. Noise SD is that of the
@@ -183,12 +191,18 @@ def estimate_noise(
         Output of `ring_statistics`.
     tilt_angles : (T,) array
         Tilt angles in degree.
+    acquisition_order : (T,) array of int, optional
+        0-based acquisition order of the tilt images, which may have gaps if some images
+        are excluded. If not given, the tilt series is supposed to be taken by the
+        dose-symmetric scheme (`dose_symmetric_order`).
     """
     valid = stats.model.sum(axis=1) > 0
-    ranks = tilt_ranks(tilt_angles)
+    if acquisition_order is None:
+        acquisition_order = dose_symmetric_order(tilt_angles)
+    ranks = np.asarray(acquisition_order) / max(np.max(acquisition_order), 1)
     fit = _SignalFit(
         rank=ranks[valid],
-        freq2=stats.freq**2 / 4,
+        freq=stats.freq,
         image=stats.image[valid],
         model=stats.model[valid],
         cross=stats.cross[valid],
@@ -202,7 +216,7 @@ def estimate_noise(
         var = fit.residual_variance(line, var)
     line = fit.fit_line(var)
     cov = np.linalg.pinv(fit.line_information(line, var))
-    amp, info, _ = fit.amplitude(fit.bfactors(line), var)
+    amp, info, _ = fit.amplitude(fit.exponents(line), var)
     sd, ratio, ratio_error = fit.noise(line, var)
     # the errors of the B-factors are propagated to the ratio
     step = 1.0  # nm^2
@@ -241,57 +255,70 @@ class _SignalFit(NamedTuple):
     """
 
     rank: NDArray[np.float64]  # (T,)
-    freq2: NDArray[np.float64]  # (K,) freq**2 / 4
+    freq: NDArray[np.float64]  # (K,) in 1/nm
     image: NDArray[np.float64]  # (T, K)
     model: NDArray[np.float64]  # (T, K)
     cross: NDArray[np.float64]  # (T, K)
     npixels: NDArray[np.float64]  # (T, K)
 
-    def bfactors(self, line: NDArray[np.float64]) -> NDArray[np.float64]:
-        return line[0] + line[1] * self.rank
+    def exponents(self, line: NDArray[np.float64]) -> NDArray[np.float64]:
+        """(T, K) exponents of the decay of the signal."""
+        return np.outer(line[0] + self.rank * line[1], self.freq**2 / 4)
 
-    def amplitude(self, bfactors: NDArray[np.float64], var: NDArray[np.float64]):
+    def amplitude(self, exponents: NDArray[np.float64], var: NDArray[np.float64]):
         """Amplitude of each tilt, the inverse of its variance, and the decay."""
-        decay = np.exp(-bfactors[:, np.newaxis] * self.freq2)
+        decay = np.exp(-exponents)
         info = (self.model * decay**2 / var).sum(axis=1)
         return (self.cross * decay / var).sum(axis=1) / info, info, decay
 
     def log_likelihood(
-        self, bfactors: NDArray[np.float64], var: NDArray[np.float64]
+        self, exponents: NDArray[np.float64], var: NDArray[np.float64]
     ) -> NDArray[np.float64]:
         """(T,) log-likelihood with the best amplitudes, relative to no signal."""
-        amp, info, _ = self.amplitude(bfactors, var)
+        amp, info, _ = self.amplitude(exponents, var)
         return amp**2 * info / 2
 
     def residual_variance(
         self, line: NDArray[np.float64], var: NDArray[np.float64]
     ) -> NDArray[np.float64]:
-        amp, _, decay = self.amplitude(self.bfactors(line), var)
+        amp, _, decay = self.amplitude(self.exponents(line), var)
         signal = amp[:, np.newaxis] * decay
         residual = self.image - 2 * signal * self.cross + signal**2 * self.model
         return np.maximum(residual / self.npixels, 1e-30)
 
-    def bfactor_information(
-        self, bfactors: NDArray[np.float64], var: NDArray[np.float64]
+    def information(
+        self,
+        exponents: NDArray[np.float64],
+        gradients: NDArray[np.float64],
+        var: NDArray[np.float64],
     ) -> NDArray[np.float64]:
-        """(T,) inverse of the variance of the B-factor of each tilt."""
-        amp, info, decay = self.amplitude(bfactors, var)
+        """(P, P, T) information matrix of the parameters of the exponents in each tilt.
+
+        `gradients` is the (P, T, K) derivatives of the exponents by the parameters.
+        """
+        amp, info, decay = self.amplitude(exponents, var)
         weight = self.model * decay**2 / var
-        mean = (weight * self.freq2).sum(axis=1) / info
+        mean = (weight * gradients).sum(axis=2) / info
+        product = np.einsum("tk,ptk,qtk->pqt", weight, gradients, gradients)
         # the amplitude is determined at the same time
-        return amp**2 * ((weight * self.freq2**2).sum(axis=1) - mean**2 * info)
+        return amp**2 * (product - mean[:, np.newaxis] * mean * info)
 
     def line_information(
         self, line: NDArray[np.float64], var: NDArray[np.float64]
     ) -> NDArray[np.float64]:
         """(2, 2) inverse of the covariance matrix of `line`."""
-        design = np.stack([np.ones_like(self.rank), self.rank])
-        return design * self.bfactor_information(self.bfactors(line), var) @ design.T
+        gradients = np.stack(
+            [
+                (self.exponents(line + d) - self.exponents(line - d)) / 2
+                for d in np.eye(2)  # nm^2
+            ]
+        )
+        return self.information(self.exponents(line), gradients, var).sum(axis=2)
 
     def fit_line(self, var: NDArray[np.float64]) -> NDArray[np.float64]:
         def _cost(line: NDArray[np.float64]) -> float:
-            bfactors = self.bfactors(np.asarray(line) * _MAX_BFACTOR)
-            return -float(self.log_likelihood(bfactors, var).sum())
+            exponents = self.exponents(np.asarray(line) * _MAX_BFACTOR)
+            return -float(self.log_likelihood(exponents, var).sum())
 
         grid = np.linspace(0, 1, 26) ** 2  # finer for small B-factors
         starts = [(b, d) for b in grid for d in grid]
@@ -305,9 +332,11 @@ class _SignalFit(NamedTuple):
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """B-factor of each tilt and its error, NaN if it cannot be determined."""
         ntilts = self.rank.size
+        freq2 = self.freq**2 / 4
         grid = np.arange(-200.0, _MAX_BFACTOR, 2.0)
         values = np.stack(
-            [self.log_likelihood(np.full(ntilts, b), var) for b in grid], axis=1
+            [self.log_likelihood(np.tile(b * freq2, (ntilts, 1)), var) for b in grid],
+            axis=1,
         )
         idx = np.argmax(values, axis=1)
         inside = (idx > 0) & (idx < grid.size - 1)
@@ -315,7 +344,8 @@ class _SignalFit(NamedTuple):
         left, center, right = (values[np.arange(ntilts), idx + i] for i in (-1, 0, 1))
         curvature = np.where(inside, 2 * center - left - right, 1.0)
         best = grid[idx] + (right - left) / (2 * curvature) * (grid[1] - grid[0])
-        information = self.bfactor_information(best, var)
+        gradient = np.tile(freq2, (1, ntilts, 1))
+        information = self.information(np.outer(best, freq2), gradient, var)[0, 0]
         # the signal must be detected, and the error must be smaller than the range
         ok = inside & (center > 4.5) & (information > 100.0**-2)
         error = 1 / np.sqrt(np.where(ok, information, 1.0))
@@ -325,7 +355,7 @@ class _SignalFit(NamedTuple):
         self, line: NDArray[np.float64], var: NDArray[np.float64]
     ) -> tuple[NDArray[np.float64], float, float]:
         """Noise SD of each tilt, the average noise-to-signal ratio and its error."""
-        amp, info, decay = self.amplitude(self.bfactors(line), var)
+        amp, info, decay = self.amplitude(self.exponents(line), var)
         # white noise of the same information
         sd = np.sqrt((self.model * decay**2).sum(axis=1) / info)
         # average of (amp / sd), where 1 / weight is its variance
