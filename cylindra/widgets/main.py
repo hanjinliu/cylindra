@@ -4384,6 +4384,51 @@ class CylindraMainWidget(MagicTemplate):
         self._reserved_layers.rescale_layers(factor)
         self.GeneralInfo._refer_tomogram(self.tomogram)
 
+    @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
+    @thread_worker.with_progress(desc="Finding beads")
+    def find_beads(self, diameter: float = 10.0):
+        from cylindra.preprocessing import find_beads
+
+        out = find_beads(self.tomogram, diameter=diameter)
+
+        @thread_worker.callback
+        def _out():
+            _Logger.print(f"{out.height} beads found")
+            mole = Molecules.from_dataframe(out)
+            self.add_molecules(
+                mole,
+                name="Beads",
+                face_color="#00000000",
+                size=diameter * 1.6,
+                border_width=0.2,
+            )
+
+        return _out
+
+    @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
+    @thread_worker.with_progress(desc="Erasing beads")
+    def erase_beads(
+        self,
+        layer: MoleculesLayer,
+        diameter_erase: float = 10.0,
+        delete_beads_layer: bool = True,
+    ):
+        from cylindra.preprocessing import erase_beads
+
+        ref = erase_beads(
+            self.tomogram,
+            layer.molecules.to_dataframe(),
+            diameter=diameter_erase,
+        )
+
+        @thread_worker.callback
+        def _out():
+            self._show_coarse_tomogram(ref)
+            if delete_beads_layer:
+                self.parent_viewer.layers.remove(layer)
+
+        return _out
+
     # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
     #   Non-GUI methods
     # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -4558,6 +4603,15 @@ class CylindraMainWidget(MagicTemplate):
             )
 
         self.events.tomogram_initialized.emit()
+
+    def _show_coarse_tomogram(self, img: ip.ImgArray):
+        """Show the coarse tomogram with the current filter and inversion."""
+        filt = self._reserved_layers.ref_filter
+        inverted = self._reserved_layers.ref_inverted
+        self._update_reference_image(-img if inverted else img)
+        self._reserved_layers.ref_inverted = inverted
+        if filt is not None:
+            self.filter_reference_image(*filt)
 
     def _set_default_dims_margin(self):
         """Set the default slice thickness (dims margins) of the viewer.
