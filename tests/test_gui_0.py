@@ -923,11 +923,18 @@ def test_align_averaged_transform(ui: CylindraMainWidget, tmpdir):
     ui.open_image(img_path, scale=1.0, tilt_range=None, bin_size=[1], filter=None)
     rot = Rotation.from_rotvec([[0.4, -0.9, 0.7]])
     mole = Molecules(np.array([[48.0, 47.0, 49.0]]), rot)
-    ui.add_molecules(mole, name="mole")
-    # transform of the average: shift (in the coordinates before rotation) and then
-    # rotation around the y-axis
-    shift = np.array([0.0, 1.0, 2.0])
-    rotvec = np.array([0.0, np.deg2rad(20), 0.0])
+    # spline at the axis of the cylinder on which the molecule is
+    radius = 11.0
+    axis_pos = mole.pos[0] - radius * mole.z[0]
+    ui.register_path(
+        [axis_pos + d * mole.y[0] for d in (-20.0, 0.0, 20.0)], err_max=1e-4
+    )
+    ui.splines[0].radius = radius
+    ui.add_molecules(mole, name="mole", source=ui.splines[0])
+    # molecules must be rotated around the axis of the cylinder
+    angle = np.deg2rad(12)
+    shift = np.array([radius * np.cos(angle) - radius, 1.0, radius * np.sin(angle)])
+    rotvec = np.array([0.0, -angle, 0.0])
     mole_true = mole.translate_internal(shift).rotate_by_rotvec_internal(rotvec)
     loader = ui.tomogram.get_subtomogram_loader(mole_true, binsize=1, order=1)
     template_path = Path(tmpdir) / "template.mrc"
@@ -938,14 +945,16 @@ def test_align_averaged_transform(ui: CylindraMainWidget, tmpdir):
         layers=["mole"],
         template_path=template_path,
         mask_params=None,
-        max_shifts=(3.0, 3.0, 3.0),
-        rotations=((0.0, 0.0), (20.0, 20.0), (0.0, 0.0)),
+        max_shifts=(0.0, 3.0, 3.0),
         bin_size=1,
     )
     mole_aln = ui.mole_layers.last().molecules
     assert_allclose(
-        mole_aln.rotator.as_matrix(), mole_true.rotator.as_matrix(), atol=1e-4
+        mole_aln.rotator.as_matrix(), mole_true.rotator.as_matrix(), atol=0.02
     )
+    # the axis of the cylinder only moves in the axial direction
+    move = mole_aln.pos[0] - radius * mole_aln.z[0] - axis_pos
+    assert_allclose(move, (move @ mole.y[0]) * mole.y[0], atol=1e-2)
     # tolerance for the sub-pixel peak detection
     assert_allclose(mole_aln.pos, mole_true.pos, atol=0.25)
 

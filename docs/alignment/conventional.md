@@ -72,9 +72,19 @@ image. New molecules layer will be suffixed with "ALN1", "ALN2", etc.
 
 This method is mostly used after molecules are initialized by [`map_monomers`](../molecules/spline_to_molecules.md#molecules-on-the-cylinder-surface).
 It first calculates the average, then fit the average to the template image. The
-optimal fitting parameters are then used to shift and rotate all the molecules. It
-means that if you run `average_all` on the aligned molecules, the average image
+optimal fitting parameters are then used to move all the molecules. It means that if you run `average_all` on the aligned molecules, the average image
 should be *almost* well fitted to the template image.
+
+Both the average and the template are converted into the polar coordinates around the
+cylinder axis, and fitted only by shifting. Therefore, molecules move along the surface
+of the cylinder; lateral shift and rotation around the cylinder axis are always coupled.
+The template is weighted by the [FSC](#fourier-shell-correlation-fsc) between the half
+sets of the molecules, so that noisy frequencies do not contribute to the fitting. The
+template image can be a single subunit, such as a tubulin monomer.
+
+The radius of the cylinder is determined by the source spline of the molecules. If there's
+no source spline, it is determined by the positions and the orientations of the
+neighboring molecules.
 
 ![Align averaged](../images/align_averaged.png){ loading=lazy, width=480px }
 
@@ -83,15 +93,13 @@ should be *almost* well fitted to the template image.
        usually not needed, as the average image does not have much noise outside.
     2. "layers" is the molecules layer(s) that will be averaged. If you selected
        multiple layers, all the molecules will be averaged to a single image.
-    3. "Max shifts (nm)" is the maximum allowed shift in (z, y, x) direction. If not
-       lattice parameters will be used to infer the maximum shift, so you don't have
-       to set this parameter in most cases.
-    4. "rotations" is the maximum allowed rotation angles in degree around each axis.
-       Two `float` values are expected for each axis. `(a, b)` means the rotation
-       angle will be between `-a` and `a` with step `b`. For example, `(4, 2)` means
-       the rotation angles will be `-4`, `-2`, `0`, `2`, `4`.
-    5. "bin size" is the binning factor for resampling.
-    6. "method" is the method used to calculate cross correlation.
+    3. "Max shifts (nm)" is the maximum allowed shift in (radial, axial, lateral)
+       direction. The lateral shift is the length of the arc. If not given, the
+       distances between the molecules will be used to infer the maximum shift, and the
+       molecules will not move in the radial direction. You don't have to set this
+       parameter in most cases.
+    4. "bin size" is the binning factor for resampling.
+    5. "method" is the method used to calculate cross correlation.
 
 :sparkles: *New in v1.2.0*: You can apply a cylindrical mask to get rid of the density
 near the cylinder by checking "Use cylindrical mask". The mask is automatically

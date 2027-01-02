@@ -6,28 +6,23 @@ import impy as ip
 import numpy as np
 from numpy.typing import NDArray
 
-from cylindra import cylmeasure
 from cylindra.const import nm
 
 if TYPE_CHECKING:
-    from acryo import Molecules
-
     from cylindra.components import CylSpline
+    from cylindra.components.spline import SplineConfig
 
 
 def make_cylindrical_mask(
-    spl: CylSpline,
-    mole: Molecules,
+    radius: nm,
+    config: SplineConfig,
     shape: tuple[int, int, int],
     scale: nm,
 ) -> NDArray[np.float32]:
-    _inner = spl.config.thickness_inner / scale
-    _outer = spl.config.thickness_outer / scale
-    if spl.radius is None:
-        _radius_nm: nm = cylmeasure.calc_radius(mole, spl).mean()
-    else:
-        _radius_nm = spl.radius
-    _radius = _radius_nm / scale
+    """Mask of the cylinder wall around the molecule at the center of the image."""
+    _inner = config.thickness_inner / scale
+    _outer = config.thickness_outer / scale
+    _radius = radius / scale
     zz, xx = np.indices((shape[0], shape[2]), dtype=np.float32)
     xx -= (shape[2] - 1) / 2
     zz -= (shape[0] - 1) / 2 - _radius
