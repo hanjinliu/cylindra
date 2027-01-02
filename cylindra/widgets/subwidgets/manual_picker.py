@@ -251,7 +251,7 @@ class ManualPicker(ChildWidget):
         scale = tomo.scale * bsize
         d_px = roundint(self.params.depth / scale)
         w_px = roundint(self.params.width_ / scale)
-        coords = mole.translate([-tr, -tr, -tr]).local_coordinates(
+        coords = mole.translate(np.broadcast_to(-tr, 3)).local_coordinates(
             (w_px, d_px, w_px), scale
         )
 

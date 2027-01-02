@@ -15,6 +15,7 @@ from magicclass import (
 from magicclass.ext.pyqtgraph import QtMultiImageCanvas
 from magicclass.logging import getLogger
 from magicclass.types import Path
+from numpy.typing import NDArray
 
 from cylindra.const import FileFilter, Mode
 from cylindra.const import PropertyNames as H
@@ -251,13 +252,11 @@ class SplineControl(ChildWidget):
             npf_list = [npf] * anc.size
         else:
             npf_list = [0] * anc.size
-        binsize, imgb = self._get_bin_size_and_image()
+        binsize, imgb, tr = self._get_bin_size_and_image()
         length_px = tomo.nm2pixel(spl.config.fit_depth, binsize=binsize)
         width_px = tomo.nm2pixel(spl.config.fit_width, binsize=binsize)
 
-        mole = spl.anchors_to_molecules(anc)
-        if binsize > 1:
-            mole = mole.translate(-main.tomogram.multiscale_translation(binsize))
+        mole = spl.anchors_to_molecules(anc).translate(np.broadcast_to(-tr, 3))
         loc_shape = (width_px, length_px, width_px)
         coords = mole.local_coordinates(
             shape=loc_shape,
@@ -278,7 +277,7 @@ class SplineControl(ChildWidget):
     def _update_canvas(self, pos: int | None = None, num: int | None = None):
         parent = self._get_main()
         tomo = parent.tomogram
-        binsize, _ = self._get_bin_size_and_image()
+        binsize, _, _ = self._get_bin_size_and_image()
         if num is None:
             num = self.num
         if pos is None:
@@ -409,20 +408,24 @@ class SplineControl(ChildWidget):
         main = self._get_main()
         return main._update_local_properties_in_widget()
 
-    def _get_bin_size_and_image(self) -> tuple[int, ip.ImgArray | ip.LazyImgArray]:
+    def _get_bin_size_and_image(
+        self,
+    ) -> tuple[float, ip.ImgArray | ip.LazyImgArray, float | NDArray[np.float64]]:
+        """Bin size, the image and the position (nm) of its first voxel."""
         main = self._get_main()
         binsize = self._bin_size or main._current_binsize
         ts = main.tomogram.tilt_series
         if ts is not None and binsize == ts.reference_binsize:
             # the coarse tomogram of the tilt series is only for visualization
-            return binsize, main._reserved_layers.image_data
+            layers = main._reserved_layers
+            return binsize, layers.image_data, layers.translate
         try:
             imgb = main.tomogram._get_multiscale_or_original(binsize)
         except ValueError:
             binsize = main._current_binsize
             imgb = main.tomogram._get_multiscale_or_original(binsize)
 
-        return binsize, imgb
+        return binsize, imgb, main.tomogram.multiscale_translation(binsize)
 
 
 def _circle(

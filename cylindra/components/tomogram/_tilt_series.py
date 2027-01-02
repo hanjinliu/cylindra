@@ -181,6 +181,21 @@ class TiltSeriesSource:
         return self._reference_binsize
 
     @property
+    def reference_translation(self) -> NDArray[np.float64] | None:
+        """Position (nm) of the first voxel of the coarse tomogram in the tomogram.
+
+        The voxel ``i`` of the coarse tomogram is at ``i * scale + translation`` nm,
+        where ``scale`` is the pixel size of the coarse tomogram. The voxel
+        ``shape // 2`` is at the origin of the tilt series. Therefore, unlike the images
+        binned from the bin-1 tomogram (see `Tomogram.multiscale_translation`), the
+        translation depends on the shapes and is different between the axes.
+        """
+        if self._reference is None or self._reference_binsize is None:
+            return None
+        center = np.array(self._reference.shape) // 2
+        return self.tomogram_center - center * self._reference_binsize * self.scale
+
+    @property
     def binsizes(self) -> list[int]:
         """Bin sizes of the tomogram available for analysis."""
         return list(self._binsizes)

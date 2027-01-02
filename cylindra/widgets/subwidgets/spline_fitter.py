@@ -362,7 +362,7 @@ class SplineFitter(ChildWidget):
 
         # coordinates of the displayed (binned) image
         tr = parent._reserved_layers.translate
-        mole = spl.anchors_to_molecules(positions=anc).translate([-tr, -tr, -tr])
+        mole = spl.anchors_to_molecules(positions=anc).translate(-tr)
         coords = mole.local_coordinates(
             shape=(width_px, length_px, width_px),
             scale=tomo.scale * binsize,

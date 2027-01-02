@@ -52,8 +52,7 @@ def find_beads(
         is_gold.value, img.value, properties=["centroid"]
     )
     centroids = np.stack([props[f"centroid-{i}"] for i in range(3)], axis=1)
-    # the voxel `shape // 2` of the coarse tomogram is at the origin of the tilt series
-    return (centroids - np.array(img.shape) // 2) * scale + src.tomogram_center
+    return centroids * scale + src.reference_translation
 
 
 def erase_beads(

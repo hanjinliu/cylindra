@@ -272,12 +272,12 @@ def add_molecules(
 def add_labels(
     viewer: napari.Viewer,
     label: ip.Label,
-    tr: float,
+    tr: float | Sequence[float],
 ) -> Labels:
     return viewer.add_labels(
         label,
         name=label.name,
-        translate=[tr, tr, tr],
+        translate=np.broadcast_to(tr, 3),
         scale=list(label.scale.values()),
         opacity=0.4,
         blending="translucent_no_depth",

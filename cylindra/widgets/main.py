@@ -105,6 +105,7 @@ from cylindra.widgets.sta import SubtomogramAveraging
 if TYPE_CHECKING:
     import napari
     from napari.utils.events import Event
+    from numpy.typing import NDArray
 
     from cylindra.components._base import BaseComponent
     from cylindra.plugin import CylindraPluginFunction
@@ -1145,7 +1146,7 @@ class CylindraMainWidget(MagicTemplate):
         label = ip.imread(path)
         if label.ndim != 3:
             raise ValueError("Label image must be 3-D.")
-        tr = self.tomogram.multiscale_translation(label.scale.x / self.tomogram.scale)
+        tr = self._translation_of_image(label)
         label_layer = widget_utils.add_labels(self.parent_viewer, label, tr)
         self._reserved_layers.to_be_removed.add(label_layer)
         return label_layer
@@ -1527,14 +1528,17 @@ class CylindraMainWidget(MagicTemplate):
         ts = tomo.tilt_series
         if any(b == bin_size for b, _ in tomo.multiscaled):
             imgb = tomo.get_multiscale(bin_size)
+            tr = tomo.multiscale_translation(bin_size)
         elif ts is not None and ts.reference is not None and bin_size == ts.reference_binsize:  # fmt: skip
             # the coarse tomogram of the tilt series, shown with the same contrast
             inverted = self._reserved_layers.ref_inverted
             imgb = -ts.reference if inverted else ts.reference
+            tr = ts.reference_translation
         else:
             imgb = tomo.get_multiscale(bin_size)  # raise an error
+            tr = tomo.multiscale_translation(bin_size)
         factor = self._reserved_layers.scale / imgb.scale.x
-        self._reserved_layers.update_image(imgb, tomo.multiscale_translation(bin_size))
+        self._reserved_layers.update_image(imgb, tr)
         current_z = self.parent_viewer.dims.current_step[0]
         self.parent_viewer.dims.set_current_step(axis=0, value=current_z * factor)
 
@@ -4677,14 +4681,30 @@ class CylindraMainWidget(MagicTemplate):
         viewer.dims.margin_left = margin
         viewer.dims.margin_right = margin
 
+    def _translation_of_image(self, img: ip.ImgArray) -> "float | NDArray[np.float64]":
+        """Position (nm) of the first voxel of a (binned) image of the tomogram.
+
+        Images of the same grid as the coarse tomogram of the tilt series, such as the
+        denoised or segmented ones, are at the same position as the coarse tomogram.
+        Other images are considered to be binned from the bin-1 tomogram.
+        """
+        tomo = self.tomogram
+        ts = tomo.tilt_series
+        if (
+            ts is not None
+            and ts.reference is not None
+            and img.shape == ts.reference.shape
+            and np.isclose(img.scale.x, ts.reference.scale.x, rtol=1e-3, atol=0)
+        ):
+            return ts.reference_translation
+        return tomo.multiscale_translation(img.scale.x / tomo.scale)
+
     def _update_reference_image(
         self,
         img: ip.ImgArray | ip.LazyImgArray,
-        bin_size: int | None = None,
     ):
         viewer = self.parent_viewer
-        if bin_size is None:
-            bin_size = img.scale.x / self.tomogram.scale
+        tr = self._translation_of_image(img)
         _is_lazy = isinstance(img, ip.LazyImgArray)
         self._reserved_layers.is_lazy = _is_lazy
         self._reserved_layers.ref_filter = None
@@ -4692,7 +4712,6 @@ class CylindraMainWidget(MagicTemplate):
             img = ip.zeros(img.shape, dtype=np.int8, like=img)
             img[0, [0, 0, 1, 1], [0, 1, 0, 1]] = 1
             img[1, [0, 0, 1, 1], [0, 1, 0, 1]] = 1
-        tr = self.tomogram.multiscale_translation(bin_size)
         # update image layer
         if self._reserved_layers.image not in viewer.layers:
             self._reserved_layers.reset_image(img, tr)
@@ -5045,6 +5064,6 @@ def _safe_concat_global_props(tomo: CylTomogram, splines: list[int]):
     # reorder
     common_columns = [col for col in dfs[0].columns if col in common_columns]
     dfs = [df.select(common_columns) for df in dfs]
-    df = pl.concat(dfs, how="vertical_relaxed").to_pandas().transpose()
+    df = pl.concat(dfs, how="vertical_relaxed").to_pandas().astype(object).transpose()
     df.columns = [f"Spline-{i}" for i in splines]
     return df
