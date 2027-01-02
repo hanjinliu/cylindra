@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.8">
+      <meta name="generator" content="zensical-0.1.9">
     
     
       
@@ -2224,6 +2224,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        AcquisitionScheme
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AcquisitionScheme">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme.from_dict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        from_dict
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme.set_dose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        set_dose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#cylindra.simulate.CTFInput" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2427,6 +2466,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         back_project
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cylindra.simulate.dose_symmetric_order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dose_symmetric_order
       </span>
     </span>
   </a>
@@ -2958,6 +3008,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        AcquisitionScheme
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AcquisitionScheme">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme.from_dict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        from_dict
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cylindra.simulate.AcquisitionScheme.set_dose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        set_dose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#cylindra.simulate.CTFInput" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3168,6 +3257,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cylindra.simulate.dose_symmetric_order" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        dose_symmetric_order
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#cylindra.simulate.flip_phase" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3288,6 +3388,223 @@
 
 
 
+<h3 id="cylindra.simulate.AcquisitionScheme" class="doc doc-heading">
+            <code>AcquisitionScheme</code>
+
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>How the tilt series is acquired in the simulation.</p>
+
+
+
+
+
+
+
+
+              <details class="mkdocstrings-source">
+                <summary>Source code in <code>cylindra/simulate.py</code></summary>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">244</span>
+<span class="normal">245</span>
+<span class="normal">246</span>
+<span class="normal">247</span>
+<span class="normal">248</span>
+<span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionScheme</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""How the tilt series is acquired in the simulation."""</span>
+
+    <span class="n">dose_per_tilt</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># e/A^2</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionScheme</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Create from a dictionary.</span>
+
+<span class="sd">        "dose_per_tilt" is the electron dose (e/A^2) of each tilt image. The signal does</span>
+<span class="sd">        not decay if it is 0 or not given.</span>
+<span class="sd">        """</span>
+        <span class="n">scheme</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">scheme</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="k">if</span> <span class="n">unknown</span> <span class="o">:=</span> <span class="nb">set</span><span class="p">(</span><span class="n">scheme</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">_fields</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unknown keys in the acquisition scheme: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. Available "</span>
+                <span class="sa">f</span><span class="s2">"keys are </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">_fields</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">scheme</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_dose</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">tilt_series</span><span class="p">:</span> <span class="n">TiltSeries</span><span class="p">,</span> <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeries</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Set the acquisition order of the images of `degrees` and the dose."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"dose_per_tilt must be non-negative, got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">dose_symmetric_order</span><span class="p">(</span><span class="n">degrees</span><span class="p">)</span>
+        <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">acquisition_order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">tilt_series</span>
+        <span class="k">return</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">with_dose_per_tilt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+              </details>
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="cylindra.simulate.AcquisitionScheme.from_dict" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">from_dict</span><span class="p">(</span><span class="n">scheme</span><span class="p">)</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Create from a dictionary.</p>
+<p>"dose_per_tilt" is the electron dose (e/A^2) of each tilt image. The signal does
+not decay if it is 0 or not given.</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>cylindra/simulate.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionScheme</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Create from a dictionary.</span>
+
+<span class="sd">    "dose_per_tilt" is the electron dose (e/A^2) of each tilt image. The signal does</span>
+<span class="sd">    not decay if it is 0 or not given.</span>
+<span class="sd">    """</span>
+    <span class="n">scheme</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">scheme</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="n">unknown</span> <span class="o">:=</span> <span class="nb">set</span><span class="p">(</span><span class="n">scheme</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">_fields</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Unknown keys in the acquisition scheme: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. Available "</span>
+            <span class="sa">f</span><span class="s2">"keys are </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">_fields</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">scheme</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="cylindra.simulate.AcquisitionScheme.set_dose" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">set_dose</span><span class="p">(</span><span class="n">tilt_series</span><span class="p">,</span> <span class="n">degrees</span><span class="p">)</span></code>
+
+</h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Set the acquisition order of the images of <code>degrees</code> and the dose.</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>cylindra/simulate.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">set_dose</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span> <span class="n">tilt_series</span><span class="p">:</span> <span class="n">TiltSeries</span><span class="p">,</span> <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeries</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Set the acquisition order of the images of `degrees` and the dose."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"dose_per_tilt must be non-negative, got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">dose_symmetric_order</span><span class="p">(</span><span class="n">degrees</span><span class="p">)</span>
+    <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">acquisition_order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">tilt_series</span>
+    <span class="k">return</span> <span class="n">tilt_series</span><span class="o">.</span><span class="n">with_dose_per_tilt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dose_per_tilt</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
 <h3 id="cylindra.simulate.CTFInput" class="doc doc-heading">
             <code>CTFInput</code>
 
@@ -3310,11 +3627,7 @@
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>cylindra/simulate.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">184</span>
-<span class="normal">185</span>
-<span class="normal">186</span>
-<span class="normal">187</span>
-<span class="normal">188</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">188</span>
 <span class="normal">189</span>
 <span class="normal">190</span>
 <span class="normal">191</span>
@@ -3363,7 +3676,11 @@
 <span class="normal">234</span>
 <span class="normal">235</span>
 <span class="normal">236</span>
-<span class="normal">237</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CTFInput</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">CTFInput</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""CTF of the simulation. The CTF is not simulated by default."""</span>
 
     <span class="n">ctf_model</span><span class="p">:</span> <span class="n">CTFModel</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -3457,11 +3774,7 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">191</span>
-<span class="normal">192</span>
-<span class="normal">193</span>
-<span class="normal">194</span>
-<span class="normal">195</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">195</span>
 <span class="normal">196</span>
 <span class="normal">197</span>
 <span class="normal">198</span>
@@ -3476,7 +3789,11 @@ the CTF is left in the images.</p>
 <span class="normal">207</span>
 <span class="normal">208</span>
 <span class="normal">209</span>
-<span class="normal">210</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@classmethod</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ctf</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CTFInput</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Create from a dictionary.</span>
 
@@ -3518,11 +3835,11 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">233</span>
-<span class="normal">234</span>
-<span class="normal">235</span>
-<span class="normal">236</span>
-<span class="normal">237</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">recover</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span> <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">recover</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span> <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Correct the CTF of the projections of `project_molecules`, if needed."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctf_model</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">corrected</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">img</span>
@@ -3549,11 +3866,11 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">227</span>
-<span class="normal">228</span>
-<span class="normal">229</span>
-<span class="normal">230</span>
-<span class="normal">231</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">remaining_ctf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ntilts</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeriesCTF</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">remaining_ctf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ntilts</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeriesCTF</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""CTF parameters of the CTF left in the simulated tilt images, if any."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctf_model</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">corrected</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -3580,14 +3897,14 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">218</span>
-<span class="normal">219</span>
-<span class="normal">220</span>
-<span class="normal">221</span>
-<span class="normal">222</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">222</span>
 <span class="normal">223</span>
 <span class="normal">224</span>
-<span class="normal">225</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">tilt_series_ctf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ntilts</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeriesCTF</span><span class="p">:</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">tilt_series_ctf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ntilts</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TiltSeriesCTF</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""CTF parameters of the tilt images, at the center of the tomogram."""</span>
     <span class="k">return</span> <span class="n">TiltSeriesCTF</span><span class="p">(</span>
         <span class="n">defocus_u</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">ntilts</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctf_model</span><span class="o">.</span><span class="n">defocus</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
@@ -3617,11 +3934,11 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">212</span>
-<span class="normal">213</span>
-<span class="normal">214</span>
-<span class="normal">215</span>
-<span class="normal">216</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_bfactor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CTFModel</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_bfactor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CTFModel</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""CTF model with the B-factor, for plotting."""</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctf_model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -3670,11 +3987,7 @@ the CTF is left in the images.</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>cylindra/simulate.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">115</span>
-<span class="normal">116</span>
-<span class="normal">117</span>
-<span class="normal">118</span>
-<span class="normal">119</span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">119</span>
 <span class="normal">120</span>
 <span class="normal">121</span>
 <span class="normal">122</span>
@@ -3736,7 +4049,11 @@ the CTF is left in the images.</p>
 <span class="normal">178</span>
 <span class="normal">179</span>
 <span class="normal">180</span>
-<span class="normal">181</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SimulatedTiltSeries</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A simulated tilt series without noise (see `simulate_tilt_series`)."""</span>
 
@@ -4075,11 +4392,7 @@ the CTF is left in the images.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">153</span>
-<span class="normal">154</span>
-<span class="normal">155</span>
-<span class="normal">156</span>
-<span class="normal">157</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">157</span>
 <span class="normal">158</span>
 <span class="normal">159</span>
 <span class="normal">160</span>
@@ -4103,7 +4416,11 @@ the CTF is left in the images.</p>
 <span class="normal">178</span>
 <span class="normal">179</span>
 <span class="normal">180</span>
-<span class="normal">181</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">images</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span> <span class="n">light_background</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Save the images and the JSON file of the tilt series.</span>
@@ -4202,11 +4519,7 @@ templates per 1 A/pixel (see <code>noise_sd</code>).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">137</span>
-<span class="normal">138</span>
-<span class="normal">139</span>
-<span class="normal">140</span>
-<span class="normal">141</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">141</span>
 <span class="normal">142</span>
 <span class="normal">143</span>
 <span class="normal">144</span>
@@ -4216,7 +4529,11 @@ templates per 1 A/pixel (see <code>noise_sd</code>).</p>
 <span class="normal">148</span>
 <span class="normal">149</span>
 <span class="normal">150</span>
-<span class="normal">151</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_noise</span><span class="p">(</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">with_noise</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Tilt images with noise, whose CTF is corrected if `ctf.corrected`.</span>
@@ -4262,17 +4579,17 @@ templates per 1 A/pixel (see <code>noise_sd</code>).</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">289</span>
-<span class="normal">290</span>
-<span class="normal">291</span>
-<span class="normal">292</span>
-<span class="normal">293</span>
-<span class="normal">294</span>
-<span class="normal">295</span>
-<span class="normal">296</span>
-<span class="normal">297</span>
-<span class="normal">298</span>
-<span class="normal">299</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">add_noise</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
+<span class="normal">352</span>
+<span class="normal">353</span>
+<span class="normal">354</span>
+<span class="normal">355</span>
+<span class="normal">356</span>
+<span class="normal">357</span>
+<span class="normal">358</span>
+<span class="normal">359</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">add_noise</span><span class="p">(</span>
     <span class="n">images</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span> <span class="n">sd</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Add Gaussian noise of standard deviation `sd` to the images."""</span>
@@ -4309,32 +4626,32 @@ the simulated tomogram for any shape.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">351</span>
-<span class="normal">352</span>
-<span class="normal">353</span>
-<span class="normal">354</span>
-<span class="normal">355</span>
-<span class="normal">356</span>
-<span class="normal">357</span>
-<span class="normal">358</span>
-<span class="normal">359</span>
-<span class="normal">360</span>
-<span class="normal">361</span>
-<span class="normal">362</span>
-<span class="normal">363</span>
-<span class="normal">364</span>
-<span class="normal">365</span>
-<span class="normal">366</span>
-<span class="normal">367</span>
-<span class="normal">368</span>
-<span class="normal">369</span>
-<span class="normal">370</span>
-<span class="normal">371</span>
-<span class="normal">372</span>
-<span class="normal">373</span>
-<span class="normal">374</span>
-<span class="normal">375</span>
-<span class="normal">376</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">back_project</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">411</span>
+<span class="normal">412</span>
+<span class="normal">413</span>
+<span class="normal">414</span>
+<span class="normal">415</span>
+<span class="normal">416</span>
+<span class="normal">417</span>
+<span class="normal">418</span>
+<span class="normal">419</span>
+<span class="normal">420</span>
+<span class="normal">421</span>
+<span class="normal">422</span>
+<span class="normal">423</span>
+<span class="normal">424</span>
+<span class="normal">425</span>
+<span class="normal">426</span>
+<span class="normal">427</span>
+<span class="normal">428</span>
+<span class="normal">429</span>
+<span class="normal">430</span>
+<span class="normal">431</span>
+<span class="normal">432</span>
+<span class="normal">433</span>
+<span class="normal">434</span>
+<span class="normal">435</span>
+<span class="normal">436</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">back_project</span><span class="p">(</span>
     <span class="n">tilt_images</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span>
     <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">],</span>
     <span class="n">scale</span><span class="p">:</span> <span class="n">nm</span><span class="p">,</span>
@@ -4369,6 +4686,69 @@ the simulated tomogram for any shape.</p>
 <div class="doc doc-object doc-function">
 
 
+<h3 id="cylindra.simulate.dose_symmetric_order" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">dose_symmetric_order</span><span class="p">(</span><span class="n">degrees</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>0-based acquisition order of the tilt images in the dose-symmetric scheme.</p>
+<p>The acquisition starts from the tilt angle closest to 0 degree and proceeds to the
+higher angles on both sides, switching the side every two images. For example, the
+tilt angles <code>[-6, -3, 0, 3, 6]</code> are the <code>[3, 2, 0, 1, 4]</code>-th images. After one side
+is finished, the other side is taken continuously.</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>cylindra/simulate.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span>
+<span class="normal">297</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dose_symmetric_order</span><span class="p">(</span><span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""0-based acquisition order of the tilt images in the dose-symmetric scheme.</span>
+
+<span class="sd">    The acquisition starts from the tilt angle closest to 0 degree and proceeds to the</span>
+<span class="sd">    higher angles on both sides, switching the side every two images. For example, the</span>
+<span class="sd">    tilt angles `[-6, -3, 0, 3, 6]` are the `[3, 2, 0, 1, 4]`-th images. After one side</span>
+<span class="sd">    is finished, the other side is taken continuously.</span>
+<span class="sd">    """</span>
+    <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
+    <span class="c1"># position from the first image, in the ascending order of the tilt angles</span>
+    <span class="n">pos</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">order</span><span class="o">.</span><span class="n">size</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">degrees</span><span class="p">[</span><span class="n">order</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+    <span class="c1"># positive side is the 1, 4, 5, 8, 9, ... and negative side is 2, 3, 6, 7, ...-th</span>
+    <span class="n">nth</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">nth</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">pos</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">nth</span> <span class="o">%</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="n">nth</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">keys</span><span class="p">[</span><span class="n">pos</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">order</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">keys</span><span class="p">)]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">order</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h3 id="cylindra.simulate.flip_phase" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">flip_phase</span><span class="p">(</span><span class="n">tilt_images</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span></code>
 
@@ -4384,28 +4764,28 @@ same way as <code>open_tilt_series</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">327</span>
-<span class="normal">328</span>
-<span class="normal">329</span>
-<span class="normal">330</span>
-<span class="normal">331</span>
-<span class="normal">332</span>
-<span class="normal">333</span>
-<span class="normal">334</span>
-<span class="normal">335</span>
-<span class="normal">336</span>
-<span class="normal">337</span>
-<span class="normal">338</span>
-<span class="normal">339</span>
-<span class="normal">340</span>
-<span class="normal">341</span>
-<span class="normal">342</span>
-<span class="normal">343</span>
-<span class="normal">344</span>
-<span class="normal">345</span>
-<span class="normal">346</span>
-<span class="normal">347</span>
-<span class="normal">348</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">flip_phase</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">387</span>
+<span class="normal">388</span>
+<span class="normal">389</span>
+<span class="normal">390</span>
+<span class="normal">391</span>
+<span class="normal">392</span>
+<span class="normal">393</span>
+<span class="normal">394</span>
+<span class="normal">395</span>
+<span class="normal">396</span>
+<span class="normal">397</span>
+<span class="normal">398</span>
+<span class="normal">399</span>
+<span class="normal">400</span>
+<span class="normal">401</span>
+<span class="normal">402</span>
+<span class="normal">403</span>
+<span class="normal">404</span>
+<span class="normal">405</span>
+<span class="normal">406</span>
+<span class="normal">407</span>
+<span class="normal">408</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">flip_phase</span><span class="p">(</span>
     <span class="n">tilt_images</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">,</span> <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">],</span> <span class="n">ctf</span><span class="p">:</span> <span class="n">TiltSeriesCTF</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Correct the CTF of the projections of `project_molecules` by phase flipping.</span>
@@ -4450,17 +4830,17 @@ same way as <code>open_tilt_series</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">254</span>
-<span class="normal">255</span>
-<span class="normal">256</span>
-<span class="normal">257</span>
-<span class="normal">258</span>
-<span class="normal">259</span>
-<span class="normal">260</span>
-<span class="normal">261</span>
-<span class="normal">262</span>
-<span class="normal">263</span>
-<span class="normal">264</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">mean_template_2d_intensity</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">314</span>
+<span class="normal">315</span>
+<span class="normal">316</span>
+<span class="normal">317</span>
+<span class="normal">318</span>
+<span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">mean_template_2d_intensity</span><span class="p">(</span>
     <span class="n">intensities</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">counts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The template 2D intensity of the simulation, the unit of the noise.</span>
@@ -4496,26 +4876,26 @@ noise per pixel is proportional to <code>1 / scale**2</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">267</span>
-<span class="normal">268</span>
-<span class="normal">269</span>
-<span class="normal">270</span>
-<span class="normal">271</span>
-<span class="normal">272</span>
-<span class="normal">273</span>
-<span class="normal">274</span>
-<span class="normal">275</span>
-<span class="normal">276</span>
-<span class="normal">277</span>
-<span class="normal">278</span>
-<span class="normal">279</span>
-<span class="normal">280</span>
-<span class="normal">281</span>
-<span class="normal">282</span>
-<span class="normal">283</span>
-<span class="normal">284</span>
-<span class="normal">285</span>
-<span class="normal">286</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">noise_sd</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">noise_sd</span><span class="p">(</span>
     <span class="n">template_2d_intensity</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">noise_sd_relative</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">scale</span><span class="p">:</span> <span class="n">nm</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Absolute standard deviation of the noise of the images of pixel size `scale`.</span>
@@ -4558,29 +4938,29 @@ noise per pixel is proportional to <code>1 / scale**2</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">302</span>
-<span class="normal">303</span>
-<span class="normal">304</span>
-<span class="normal">305</span>
-<span class="normal">306</span>
-<span class="normal">307</span>
-<span class="normal">308</span>
-<span class="normal">309</span>
-<span class="normal">310</span>
-<span class="normal">311</span>
-<span class="normal">312</span>
-<span class="normal">313</span>
-<span class="normal">314</span>
-<span class="normal">315</span>
-<span class="normal">316</span>
-<span class="normal">317</span>
-<span class="normal">318</span>
-<span class="normal">319</span>
-<span class="normal">320</span>
-<span class="normal">321</span>
-<span class="normal">322</span>
-<span class="normal">323</span>
-<span class="normal">324</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">projected_tilt_series</span><span class="p">(</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">362</span>
+<span class="normal">363</span>
+<span class="normal">364</span>
+<span class="normal">365</span>
+<span class="normal">366</span>
+<span class="normal">367</span>
+<span class="normal">368</span>
+<span class="normal">369</span>
+<span class="normal">370</span>
+<span class="normal">371</span>
+<span class="normal">372</span>
+<span class="normal">373</span>
+<span class="normal">374</span>
+<span class="normal">375</span>
+<span class="normal">376</span>
+<span class="normal">377</span>
+<span class="normal">378</span>
+<span class="normal">379</span>
+<span class="normal">380</span>
+<span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">projected_tilt_series</span><span class="p">(</span>
     <span class="n">degrees</span><span class="p">:</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">],</span>
     <span class="n">scale</span><span class="p">:</span> <span class="n">nm</span><span class="p">,</span>
     <span class="n">image_shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
@@ -4613,7 +4993,7 @@ noise per pixel is proportional to <code>1 / scale**2</code>.</p>
 
 
 <h3 id="cylindra.simulate.simulate_tilt_series" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">simulate_tilt_series</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">bfactor</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">simulate_tilt_series</span><span class="p">(</span><span class="n">components</span><span class="p">,</span> <span class="n">degrees</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">bfactor</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">acquisition_scheme</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -4724,7 +5104,7 @@ center of the tomogram.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>B-factor (nm^2) of the first image of the tilt series.</p>
+                <p>B-factor (nm^2) common to all the images of the tilt series.</p>
               </div>
             </td>
             <td>
@@ -4733,19 +5113,20 @@ center of the tomogram.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                <code>bfactor_increment</code>
+                <code>acquisition_scheme</code>
             </td>
             <td>
-                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>
+                  <code><a class="autorefs autorefs-internal" title="AcquisitionScheme (cylindra.simulate.AcquisitionScheme)" href="./#cylindra.simulate.AcquisitionScheme">AcquisitionScheme</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Increase of the B-factor (nm^2) from the first to the last image. The order of
-the acquisition is determined from the tilt angles of the output <code>TiltSeries</code>.</p>
+                <p>How the tilt series is acquired. The signal decays by the cumulative dose (see
+<code>SignalDecay</code>), which is also set to the output <code>TiltSeries</code>. The radiation
+damage is not simulated by default.</p>
               </div>
             </td>
             <td>
-                  <code>0.0</code>
+                  <code>None</code>
             </td>
           </tr>
       </tbody>
@@ -4784,7 +5165,8 @@ the acquisition is determined from the tilt angles of the output <code>TiltSerie
     <p>``` python
 sim = simulate_tilt_series(
     [(molecules, template_path)],
-    degrees, shape, scale, ctf=ctf, bfactor=5, bfactor_increment=100,
+    degrees, shape, scale, ctf=ctf, bfactor=5,
+    acquisition_scheme=AcquisitionScheme(dose_per_tilt=3.0),
 )
 images = sim.with_noise(5.0, rng=0)
 json_path = sim.save("image.mrc", images, light_background=True)</p>
@@ -4792,8 +5174,7 @@ json_path = sim.save("image.mrc", images, light_background=True)</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 38</span>
-<span class="normal"> 39</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"> 39</span>
 <span class="normal"> 40</span>
 <span class="normal"> 41</span>
 <span class="normal"> 42</span>
@@ -4866,14 +5247,18 @@ json_path = sim.save("image.mrc", images, light_background=True)</p>
 <span class="normal">109</span>
 <span class="normal">110</span>
 <span class="normal">111</span>
-<span class="normal">112</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">simulate_tilt_series</span><span class="p">(</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">simulate_tilt_series</span><span class="p">(</span>
     <span class="n">components</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Molecules</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">]],</span>
     <span class="n">degrees</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
     <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
     <span class="n">scale</span><span class="p">:</span> <span class="n">nm</span><span class="p">,</span>
     <span class="n">ctf</span><span class="p">:</span> <span class="n">CTFInput</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">bfactor</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">bfactor_increment</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">acquisition_scheme</span><span class="p">:</span> <span class="n">AcquisitionScheme</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimulatedTiltSeries</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Simulate a tilt series without noise.</span>
 
@@ -4891,10 +5276,11 @@ json_path = sim.save("image.mrc", images, light_background=True)</p>
 <span class="sd">        CTF applied to the projection of each molecule. The defocus is that of the</span>
 <span class="sd">        center of the tomogram.</span>
 <span class="sd">    bfactor : float, default 0.0</span>
-<span class="sd">        B-factor (nm^2) of the first image of the tilt series.</span>
-<span class="sd">    bfactor_increment : float, default 0.0</span>
-<span class="sd">        Increase of the B-factor (nm^2) from the first to the last image. The order of</span>
-<span class="sd">        the acquisition is determined from the tilt angles of the output `TiltSeries`.</span>
+<span class="sd">        B-factor (nm^2) common to all the images of the tilt series.</span>
+<span class="sd">    acquisition_scheme : AcquisitionScheme, optional</span>
+<span class="sd">        How the tilt series is acquired. The signal decays by the cumulative dose (see</span>
+<span class="sd">        `SignalDecay`), which is also set to the output `TiltSeries`. The radiation</span>
+<span class="sd">        damage is not simulated by default.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -4905,12 +5291,14 @@ json_path = sim.save("image.mrc", images, light_background=True)</p>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; sim = simulate_tilt_series(</span>
 <span class="sd">    ...     [(molecules, template_path)],</span>
-<span class="sd">    ...     degrees, shape, scale, ctf=ctf, bfactor=5, bfactor_increment=100,</span>
+<span class="sd">    ...     degrees, shape, scale, ctf=ctf, bfactor=5,</span>
+<span class="sd">    ...     acquisition_scheme=AcquisitionScheme(dose_per_tilt=3.0),</span>
 <span class="sd">    ... )</span>
 <span class="sd">    &gt;&gt;&gt; images = sim.with_noise(5.0, rng=0)</span>
 <span class="sd">    &gt;&gt;&gt; json_path = sim.save("image.mrc", images, light_background=True)</span>
 <span class="sd">    """</span>
     <span class="n">ctf</span> <span class="o">=</span> <span class="n">ctf</span> <span class="ow">or</span> <span class="n">CTFInput</span><span class="p">()</span>
+    <span class="n">scheme</span> <span class="o">=</span> <span class="n">acquisition_scheme</span> <span class="ow">or</span> <span class="n">AcquisitionScheme</span><span class="p">()</span>
     <span class="n">degrees</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="n">_components</span> <span class="o">=</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="s2">"Molecules"</span><span class="p">,</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">]]]()</span>
     <span class="n">intensities</span> <span class="o">=</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]()</span>
@@ -4923,14 +5311,14 @@ json_path = sim.save("image.mrc", images, light_background=True)</p>
     <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">projected_tilt_series</span><span class="p">(</span>
         <span class="n">degrees</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="o">.</span><span class="n">remaining_ctf</span><span class="p">(</span><span class="n">degrees</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
     <span class="p">)</span>
+    <span class="n">tilt_series</span> <span class="o">=</span> <span class="n">scheme</span><span class="o">.</span><span class="n">set_dose</span><span class="p">(</span><span class="n">tilt_series</span><span class="p">,</span> <span class="n">degrees</span><span class="p">)</span>
     <span class="n">images</span> <span class="o">=</span> <span class="n">project_molecules</span><span class="p">(</span>
         <span class="n">_components</span><span class="p">,</span>
         <span class="n">degrees</span><span class="p">,</span>
         <span class="n">shape</span><span class="p">,</span>
         <span class="n">scale</span><span class="p">,</span>
         <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="o">.</span><span class="n">ctf_model</span><span class="p">,</span>
-        <span class="c1"># the same order as that in the analysis of the tilt series</span>
-        <span class="n">bfactors</span><span class="o">=</span><span class="n">tilt_bfactors</span><span class="p">(</span><span class="n">tilt_series</span><span class="o">.</span><span class="n">tilt_angles</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">,</span> <span class="n">bfactor_increment</span><span class="p">),</span>
+        <span class="n">decay</span><span class="o">=</span><span class="n">SignalDecay</span><span class="o">.</span><span class="n">from_tilt_series</span><span class="p">(</span><span class="n">tilt_series</span><span class="p">,</span> <span class="n">bfactor</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="n">images</span> <span class="o">=</span> <span class="n">ip</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">images</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="s2">"degree"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Simulated"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">SimulatedTiltSeries</span><span class="p">(</span>
@@ -4968,18 +5356,18 @@ nm/pixel takes a few seconds even for a template of 10 nm.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/simulate.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">240</span>
-<span class="normal">241</span>
-<span class="normal">242</span>
-<span class="normal">243</span>
-<span class="normal">244</span>
-<span class="normal">245</span>
-<span class="normal">246</span>
-<span class="normal">247</span>
-<span class="normal">248</span>
-<span class="normal">249</span>
-<span class="normal">250</span>
-<span class="normal">251</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">template_2d_intensity</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">300</span>
+<span class="normal">301</span>
+<span class="normal">302</span>
+<span class="normal">303</span>
+<span class="normal">304</span>
+<span class="normal">305</span>
+<span class="normal">306</span>
+<span class="normal">307</span>
+<span class="normal">308</span>
+<span class="normal">309</span>
+<span class="normal">310</span>
+<span class="normal">311</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">template_2d_intensity</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The 2D intensity of a template.</span>
 
 <span class="sd">    The mean of the maximum values of the projections of the template (see</span>
@@ -5106,7 +5494,7 @@ nm/pixel takes a few seconds even for a template of 10 nm.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.annotate","content.code.copy","navigation.sections","navigation.indexes","navigation.footer","toc.follow","search.suggest","search.share"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      <script src="../../assets/javascripts/bundle.7ed7bb52.min.js"></script>
       
       
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>

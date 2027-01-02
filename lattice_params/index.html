@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.8">
+      <meta name="generator" content="zensical-0.1.9">
     
     
       
@@ -3309,69 +3309,34 @@ fails but you are sure about the values.</p>
 measurement of lattice parameters.</p>
 <h3 id="weighting-tilt-images">Weighting tilt images</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.4.0</em></p>
-<p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
-the tilt images can be weighted before the reconstruction by the <code>bfactor_increment</code>
-argument. It is a property of the tilt series, so that it is saved in the project and
-used in all the analyses. It can be updated later from the <code>Analysis &gt; B-factor</code> menu:</p>
-<ul>
-<li><code>Analysis &gt; B-factor &gt; Measure B-factor increment</code> measures the value
-  from the tilt images.</li>
-<li><code>Analysis &gt; B-factor &gt; Set B-factor increment</code>
-  (<a class="autorefs autorefs-internal" title="set_bfactor_increment(bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment"><code>set_bfactor_increment</code></a>)
-  sets the value manually.</li>
-<li><code>Analysis &gt; B-factor &gt; Measure B-factor by Thon rings</code>
-  (<a class="autorefs autorefs-internal" title="measure_bfactor_by_thon_rings(defocus_factor_range=(0.8, 1.2))" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings"><code>measure_bfactor_by_thon_rings</code></a>)
-  measures the B-factor of the tilt image closest to 0°, not the increment. It is common
-  to all the tilt images and does not affect the weights, but is needed for the
-  <a href="../simulate/#estimate-the-noise-level-of-real-data">simulation</a>.</li>
-</ul>
-<p>B-factor weighting uses the same model as the <a href="../simulate/#b-factor">B-factor of the simulator</a>.</p>
+<p>If the tomogram is <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, dose_per_tilt=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
+the tilt images are weighted before the reconstruction by the cumulative electron dose,
+as the signal at high resolution decays by the radiation damage. The weights are used in
+all the analyses, and are determined by the dose of each tilt image (<code>dose_per_tilt</code> of
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, dose_per_tilt=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>, or
+"Dose per tilt" in the dialog).</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <ul>
-<li>Do not use this option if the tilt images are already dose-weighted (such as by
-  <code>mtffilter</code> of IMOD). The images would be weighted twice.</li>
+<li>Do not use the tilt images that are already dose-weighted (such as by <code>mtffilter</code>
+  of IMOD) together with the dose. The images would be weighted twice. Set
+  <code>dose_per_tilt=0</code> not to weight the tilt images.</li>
 <li>If the spline is almost perpendicular to the tilt axis, the signal of the
   protofilament number is mainly in the images at high tilt angles, which are
   weighted less. Check if the protofilament number is correct.</li>
 </ul>
 </div>
 <details class="info">
-<summary>Measuring the B-factor increment</summary>
-<p>With <code>Analysis &gt; B-factor &gt; Measure B-factor increment</code> (<a class="autorefs autorefs-internal" title="measure_bfactor_increment(splines=None, segment_length=100.0, margin=6.0, soft_edge=12.0, min_significance=8.0, update_now=True)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment"><code>measure_bfactor_increment</code></a>), the B-factor
-increment <span class="arithmatex">\(\Delta B\)</span> is measured from the raw tilt images. Each tilt image is
-straightened along the projected spline, and the power of the layer line of the
-pitch (~4 nm for microtubules) is measured (molecules and template images are not
-needed).</p>
-<p>The power in the tilt image of the order <span class="arithmatex">\(r\)</span> is:</p>
+<summary>Model of the radiation damage</summary>
+<p>If the specimen had received the dose of <span class="arithmatex">\(N\)</span> (e<sup>-</sup>/Å<sup>2</sup>) before a
+tilt image was taken, the amplitude of the signal at the spatial frequency <span class="arithmatex">\(k\)</span>
+(Å<sup>-1</sup>) is supposed to decay by</p>
 <div class="arithmatex">\[
-P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
+\exp \left( -\frac{N}{2 N_e(k)} \right), \quad N_e(k) = 0.245 k^{-1.665} + 2.81
 \]</div>
-<p>The profile of the layer line <span class="arithmatex">\(I(k)\)</span> is unknown but the same in all the tilt images,
-so that <span class="arithmatex">\(I(k)\)</span> and <span class="arithmatex">\(\Delta B\)</span> are determined together. All the splines are used to
-determine a single <span class="arithmatex">\(\Delta B\)</span>.</p>
-<ol>
-<li>Open the raw (not CTF-corrected, not dose-weighted) tilt series with
-    <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a>,
-    with the CTF parameters.</li>
-<li>Fit splines, and measure the radius and the pitch in advance. The pitch is
-   measured by <a href="#global-cft">global-CFT</a>.</li>
-<li>Run this method. <span class="arithmatex">\(\Delta B\)</span> and the power of the layer line in each tilt image
-   are shown in the logger, and the tilt images are <a href="#weighting-tilt-images">weighted</a>
-   using the measured <span class="arithmatex">\(\Delta B\)</span>.</li>
-</ol>
-<p>The simulator has a similar method, <a class="autorefs autorefs-internal" title="estimate_noise_from_tilt_series(components, resolution_range=(2.0, 20.0))" href="../api/widgets/subwidgets/#cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series"><code>estimate_noise_from_tilt_series</code></a>.
-It compares the tilt images with the template images projected to the positions of
-the molecules, using a wide range of the resolution. The results of these two
-methods may differ, because</p>
-<ul>
-<li>the actual decay of the signal is not exactly the same as that of a B-factor, so
-  the result depends on the resolution.</li>
-<li>the power of the layer line is not affected by the shift of the tilt images, while
-  the comparison with the templates is.</li>
-</ul>
-<p>Use <code>measure_bfactor_increment</code> for the analysis of the lattice parameters, and
-<code>estimate_noise_from_tilt_series</code> for the simulation.</p>
+<p>where <span class="arithmatex">\(N_e(k)\)</span> is the critical dose measured at 300 kV
+(<a href="https://doi.org/10.7554/eLife.06980">Grant &amp; Grigorieff, 2015</a>). Each tilt image
+is multiplied by this decay.</p>
 </details>
 <h3 id="correcting-the-mirror-image">Correcting the mirror image</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.4.0</em></p>
@@ -3391,11 +3356,10 @@ less tilted filaments, you should rely on them.</p>
 <ul>
 <li>Highly tilted filaments are more prone to erroneous spline fitting in the first
   place.</li>
-<li>The signal in the tilt images is supposed to decay by the <code>bfactor_increment</code>
-  of the tilt series, and this supposition is crucial for the theory of the mirror
-  image correction. Error in the B-factor increment directly affects the estimation
-  of the contamination parameter, and consequently the accuracy of the mirror image
-  correction.</li>
+<li>The signal in the tilt images is supposed to decay by the
+  <a href="#weighting-tilt-images">cumulative dose</a> of the tilt series, and this supposition
+  is crucial for the theory of the mirror image correction. Double check the dose
+  is correctly set.</li>
 </ul>
 </div>
 <details class="info">
@@ -3407,7 +3371,7 @@ The observed coefficient is:</p>
 c_{obs} = c + \varepsilon c^*
 \]</div>
 <p>where <span class="arithmatex">\(\varepsilon\)</span> is the contamination of the mirror image. If the tomogram is
-<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
+<a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, dose_per_tilt=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series">opened from a tilt series</a>,
 it can be corrected by:</p>
 <div class="arithmatex">\[
 c = \frac{c_{obs} - \varepsilon c_{obs}^*}{1 - |\varepsilon|^2}
@@ -3517,7 +3481,7 @@ known structure (here we use simulated protofilaments).</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.annotate","content.code.copy","navigation.sections","navigation.indexes","navigation.footer","toc.follow","search.suggest","search.share"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      <script src="../assets/javascripts/bundle.7ed7bb52.min.js"></script>
       
       
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>

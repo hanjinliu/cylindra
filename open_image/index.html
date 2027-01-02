@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.8">
+      <meta name="generator" content="zensical-0.1.9">
     
     
       
@@ -3026,7 +3026,7 @@ loaded image can also be inverted from the menu (see <a href="#invert-images">In
 </div>
 <div class="tabbed-block">
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.3.0 (beta)</em></p>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a> or <a class="autorefs autorefs-internal" title="open_tilt_series_with_reference(path, scale, reference_path, tomo_hand=-1, ctf=True, bin_size=[2, 4], filter=None, invert_reference=True, halves=None, bfactor_increment=0.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series_with_reference"><code>open_tilt_series_with_reference</code></a>.</p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="open_tilt_series(path, scale=None, reference_scale=2.0, tomo_hand=-1, tomo_height=300.0, ctf=True, bin_size=[2, 4], filter=None, save_coarse_tomogram=False, halves=None, dose_per_tilt=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series"><code>open_tilt_series</code></a> or <a class="autorefs autorefs-internal" title="open_tilt_series_with_reference(path, scale, reference_path, tomo_hand=-1, ctf=True, bin_size=[2, 4], filter=None, invert_reference=True, halves=None, dose_per_tilt=None)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.open_tilt_series_with_reference"><code>open_tilt_series_with_reference</code></a>.</p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>File &gt; Open tilt series</code></p>
 <p><img alt="open tilt series dialog" loading="lazy," src="../images/open_tilt_series_dialog.png" width="400px" /></p>
 <p>Bin-1 tomograms usually take up a lot of storage space and time to reconstruct.
@@ -3052,12 +3052,8 @@ subvolumes on demand. For visualization, a coarse tomogram will be generated.</p
 <li>"Perform patch CTF correction" is checked by default, and the CTF parameters in
    the tilt series file are used to correct the CTF of the tilt images (including
    the coarse tomogram). Uncheck it to ignore them. This is saved in the project.</li>
-<li>If you know how fast the signal decays by the radiation damage, set the
-   "B-factor increment". The tilt images are weighted by the expected decay of the
-   signal in all the analyses (see
-   <a href="../lattice_params/#weighting-tilt-images">Weighting tilt images</a>). It can also be
-   measured or set later from the <code>Analysis &gt; B-factor</code> menu, and is saved in the
-   project.</li>
+<li>Set "Dose per tilt" to the electron dose (e<sup>-</sup>/Å<sup>2</sup>) of each tilt
+   image. This is used for <a href="../lattice_params/#weighting-tilt-images">weighting tilt images</a>. Set 0 if the tilt images are already dose-weighted.</li>
 <li>Click "Open tilt series" or "Open tilt series with reference" to start analysis.</li>
 </ol>
 <p>Tilt series requires preprocessing when any subvolumes are to be cropped. The
@@ -3178,6 +3174,14 @@ tomogram. Since v1.0.3, you can specify directory-specific default parameters us
 <p>and edit the generated file. When you click the "Scan" button in the open-image dialog,
 the parameters in the toml file located in the same directory or any parent directories
 of the selected tomogram will be loaded as the default parameters.</p>
+<p>The parameters for tilt series can be specified in the <code>[tilt_series]</code> table. They are
+loaded by the "Scan" button in the open-tilt-series dialog.</p>
+<div class="highlight"><span class="filename">.cylindra-defaults.toml</span><pre><span></span><code><span class="k">[tilt_series]</span>
+<span class="n">tomo_hand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+<span class="n">tomo_height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">300.0</span><span class="w">  </span><span class="c1"># in nm</span>
+<span class="n">reference_scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0</span><span class="w">  </span><span class="c1"># pixel size of the coarse tomogram in nm</span>
+<span class="n">dose_per_tilt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.0</span><span class="w">  </span><span class="c1"># in e/A^2, prior to the dose recorded in the tilt series file</span>
+</code></pre></div>
 
 
 
@@ -3280,7 +3284,7 @@ of the selected tomogram will be loaded as the default parameters.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.annotate","content.code.copy","navigation.sections","navigation.indexes","navigation.footer","toc.follow","search.suggest","search.share"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      <script src="../assets/javascripts/bundle.7ed7bb52.min.js"></script>
       
       
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
