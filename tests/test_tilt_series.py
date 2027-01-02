@@ -428,24 +428,6 @@ def test_set_dose_per_tilt():
         set_dose_per_tilt(ts, -1.0)
 
 
-def test_acquisition_order_from_dose():
-    from acryo.projection import TiltSeries
-
-    from cylindra.components.tomogram._tilt_series import with_acquisition_order
-
-    ts = TiltSeries(tilt_angles=[-6.0, -3.0, 0.0, 3.0, 6.0], tilt_axis_angle=0.0)
-    assert with_acquisition_order(ts) is ts
-    for dose, order in [
-        ([9.15, 6.1, 0.0, 3.05, 15.25], [3, 2, 0, 1, 5]),  # the 5th image is excluded
-        ([0.0, 3.0, 6.0, 7.0, 7.2], [0, 1, 2, 3, 4]),  # not constant
-    ]:
-        out = with_acquisition_order(ts.replace(cumulative_dose=dose))
-        np.testing.assert_array_equal(out.acquisition_order, order)
-        np.testing.assert_allclose(out.cumulative_dose, dose)
-    recorded = ts.replace(acquisition_order=[4, 3, 2, 1, 0], cumulative_dose=dose)
-    assert with_acquisition_order(recorded) is recorded
-
-
 def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
     from acryo import BatchLoader
 
@@ -630,7 +612,8 @@ def test_mirror_image_correction_in_cft(tilt_series_files: TiltSeriesFiles):
     # the contamination is small, as the spline is about 15 degrees from the tilt axis
     for dose_per_tilt, kwargs in [
         (0.0, {}),
-        (3.0, {"radial_templates": "global"}),
+        # the effect must be larger than the resolution of the peak detection
+        (10.0, {"radial_templates": "global"}),
     ]:
         _set_dose(tomo, dose_per_tilt)
         df0 = tomo.local_cft_params(i=0, update=False, **kwargs)

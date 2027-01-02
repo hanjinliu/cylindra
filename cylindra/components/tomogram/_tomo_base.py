@@ -491,8 +491,6 @@ class Tomogram:
             ts = _ts.read_tilt_series(ts_path, scale, ctf=ctf)
         if ts.scale is None:
             raise ValueError("Pixel size of the tilt series is not set.")
-        # before the recorded dose is removed by `dose_per_tilt=0`
-        ts = _ts.with_acquisition_order(ts)
         ts = _ts.set_dose_per_tilt(ts, dose_per_tilt)
         scale = ts.scale
 

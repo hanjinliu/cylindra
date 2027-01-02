@@ -881,23 +881,6 @@ def infer_dose_per_tilt(tilt_series: TiltSeries) -> float | None:
     return float(np.median(intervals)) if intervals.size > 0 else None
 
 
-def with_acquisition_order(tilt_series: TiltSeries) -> TiltSeries:
-    """Determine the acquisition order by the cumulative dose, if not recorded.
-
-    The STAR files of RELION only have the dose. Same as the recorded order, the order
-    has gaps if some tilts are excluded.
-    """
-    if tilt_series.acquisition_order is not None:
-        return tilt_series
-    if (dose_per_tilt := infer_dose_per_tilt(tilt_series)) is None:
-        return tilt_series
-    dose = tilt_series.cumulative_dose
-    order = np.rint(dose / dose_per_tilt).astype(np.intp)
-    if np.unique(order).size < order.size:  # the dose is not constant
-        order = np.argsort(np.argsort(dose, kind="stable"))
-    return tilt_series.replace(acquisition_order=order)
-
-
 def set_dose_per_tilt(
     tilt_series: TiltSeries, dose_per_tilt: float | None
 ) -> TiltSeries:
