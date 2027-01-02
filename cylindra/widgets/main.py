@@ -105,6 +105,7 @@ from cylindra.widgets.sta import SubtomogramAveraging
 if TYPE_CHECKING:
     import napari
     from napari.utils.events import Event
+    from numpy.typing import NDArray
 
     from cylindra.components._base import BaseComponent
     from cylindra.plugin import CylindraPluginFunction
@@ -1145,7 +1146,7 @@ class CylindraMainWidget(MagicTemplate):
         label = ip.imread(path)
         if label.ndim != 3:
             raise ValueError("Label image must be 3-D.")
-        tr = self.tomogram.multiscale_translation(label.scale.x / self.tomogram.scale)
+        tr = self._translation_of_image(label)
         label_layer = widget_utils.add_labels(self.parent_viewer, label, tr)
         self._reserved_layers.to_be_removed.add(label_layer)
         return label_layer
@@ -1527,14 +1528,17 @@ class CylindraMainWidget(MagicTemplate):
         ts = tomo.tilt_series
         if any(b == bin_size for b, _ in tomo.multiscaled):
             imgb = tomo.get_multiscale(bin_size)
+            tr = tomo.multiscale_translation(bin_size)
         elif ts is not None and ts.reference is not None and bin_size == ts.reference_binsize:  # fmt: skip
             # the coarse tomogram of the tilt series, shown with the same contrast
             inverted = self._reserved_layers.ref_inverted
             imgb = -ts.reference if inverted else ts.reference
+            tr = ts.reference_translation
         else:
             imgb = tomo.get_multiscale(bin_size)  # raise an error
+            tr = tomo.multiscale_translation(bin_size)
         factor = self._reserved_layers.scale / imgb.scale.x
-        self._reserved_layers.update_image(imgb, tomo.multiscale_translation(bin_size))
+        self._reserved_layers.update_image(imgb, tr)
         current_z = self.parent_viewer.dims.current_step[0]
         self.parent_viewer.dims.set_current_step(axis=0, value=current_z * factor)
 
@@ -4384,6 +4388,98 @@ class CylindraMainWidget(MagicTemplate):
         self._reserved_layers.rescale_layers(factor)
         self.GeneralInfo._refer_tomogram(self.tomogram)
 
+    @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
+    @thread_worker.with_progress(desc="Finding beads")
+    def find_beads(
+        self,
+        diameter: Annotated[nm, {"label": "beads diameter (nm)"}] = 10.0,
+        highpass_cutoff_size_relative: Annotated[float, {"min": 2.0}] = 10.0,
+    ):
+        """Find gold beads in the coarse tomogram of the tilt series.
+
+        The beads are added as a molecules layer. Check the layer, and remove false
+        positives if any, before running `erase_beads`.
+
+        Parameters
+        ----------
+        diameter : nm, default 10.0
+            Approximate diameter of the beads in nm.
+        highpass_cutoff_size_relative : float, default 10.0
+            Bead diameter x this value gives the highpass filter cutoff size.
+        """
+        from cylindra.preprocessing import find_beads
+
+        pos = find_beads(
+            self.tomogram,
+            diameter=diameter,
+            highpass_cutoff_size_relative=highpass_cutoff_size_relative,
+        )
+
+        @thread_worker.callback
+        def _out():
+            _Logger.print(f"{len(pos)} beads found")
+            self.add_molecules(
+                Molecules(pos),
+                name="Beads",
+                face_color="#00000000",
+                size=diameter * 1.6,
+                border_width=0.2,
+            )
+
+        return _out
+
+    @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
+    @do_not_record(recursive=False)
+    @thread_worker.with_progress(desc="Erasing beads")
+    @confirm(
+        text="The tilt series will be opened again. Splines and molecules will be discarded. Run anyway?",
+        condition="len(self.splines) > 0 or len(self.mole_layers) > 1",
+    )  # fmt: skip
+    def erase_beads(
+        self,
+        # NOTE: `MoleculesLayerType` has a validator, with which magicclass does not run
+        # the unrecorded methods in the worker.
+        layer: MoleculesLayer,
+        save_path: Path.Save[FileFilter.JSON],
+        diameter_erase: Annotated[nm, {"label": "diameter to erase (nm)"}] = 13.0,
+    ):
+        """Erase gold beads from the tilt images.
+
+        The positions of the beads in each tilt image are saved in a new tilt series
+        JSON file and the file will be reopened. The image files will not be modified.
+        The beads are erased every time the JSON file is opened.
+
+        Parameters
+        ----------
+        layer : MoleculesLayer
+            Layer of the beads, such as the one created by `find_beads`.
+        save_path : Path
+            Path to the new tilt series JSON file.
+        diameter_erase : nm, default 10.0
+            Diameter of the disks erased from the tilt images in nm. It should be
+            slightly larger than that of the beads.
+        """
+        from cylindra.components.tomogram._tilt_series import save_tilt_series
+        from cylindra.preprocessing import erase_beads
+
+        layer = assert_layer(layer, self.parent_viewer)
+        save_path = Path(save_path)
+        ts = erase_beads(self.tomogram, layer.molecules.pos, diameter=diameter_erase)
+        save_tilt_series(ts, save_path)
+        src = self.tomogram.tilt_series
+        ref_filter = self._reserved_layers.ref_filter
+        yield from self.open_tilt_series.arun(
+            save_path,
+            scale=src.scale,
+            reference_scale=src.scale * src.reference_binsize,
+            tomo_hand=src.loader.tomo_hand,
+            tomo_height=src.shape[0] * src.scale,
+            ctf=src.ctf,
+            bin_size=src.binsizes,
+            filter=None if ref_filter is None else ref_filter[0],
+            halves=src.halves_method,
+        )
+
     # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
     #   Non-GUI methods
     # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -4559,6 +4655,15 @@ class CylindraMainWidget(MagicTemplate):
 
         self.events.tomogram_initialized.emit()
 
+    def _show_coarse_tomogram(self, img: ip.ImgArray):
+        """Show the coarse tomogram with the current filter and inversion."""
+        filt = self._reserved_layers.ref_filter
+        inverted = self._reserved_layers.ref_inverted
+        self._update_reference_image(-img if inverted else img)
+        self._reserved_layers.ref_inverted = inverted
+        if filt is not None:
+            self.filter_reference_image(*filt)
+
     def _set_default_dims_margin(self):
         """Set the default slice thickness (dims margins) of the viewer.
 
@@ -4576,14 +4681,30 @@ class CylindraMainWidget(MagicTemplate):
         viewer.dims.margin_left = margin
         viewer.dims.margin_right = margin
 
+    def _translation_of_image(self, img: ip.ImgArray) -> "float | NDArray[np.float64]":
+        """Position (nm) of the first voxel of a (binned) image of the tomogram.
+
+        Images of the same grid as the coarse tomogram of the tilt series, such as the
+        denoised or segmented ones, are at the same position as the coarse tomogram.
+        Other images are considered to be binned from the bin-1 tomogram.
+        """
+        tomo = self.tomogram
+        ts = tomo.tilt_series
+        if (
+            ts is not None
+            and ts.reference is not None
+            and img.shape == ts.reference.shape
+            and np.isclose(img.scale.x, ts.reference.scale.x, rtol=1e-3, atol=0)
+        ):
+            return ts.reference_translation
+        return tomo.multiscale_translation(img.scale.x / tomo.scale)
+
     def _update_reference_image(
         self,
         img: ip.ImgArray | ip.LazyImgArray,
-        bin_size: int | None = None,
     ):
         viewer = self.parent_viewer
-        if bin_size is None:
-            bin_size = img.scale.x / self.tomogram.scale
+        tr = self._translation_of_image(img)
         _is_lazy = isinstance(img, ip.LazyImgArray)
         self._reserved_layers.is_lazy = _is_lazy
         self._reserved_layers.ref_filter = None
@@ -4591,7 +4712,6 @@ class CylindraMainWidget(MagicTemplate):
             img = ip.zeros(img.shape, dtype=np.int8, like=img)
             img[0, [0, 0, 1, 1], [0, 1, 0, 1]] = 1
             img[1, [0, 0, 1, 1], [0, 1, 0, 1]] = 1
-        tr = self.tomogram.multiscale_translation(bin_size)
         # update image layer
         if self._reserved_layers.image not in viewer.layers:
             self._reserved_layers.reset_image(img, tr)
@@ -4944,6 +5064,6 @@ def _safe_concat_global_props(tomo: CylTomogram, splines: list[int]):
     # reorder
     common_columns = [col for col in dfs[0].columns if col in common_columns]
     dfs = [df.select(common_columns) for df in dfs]
-    df = pl.concat(dfs, how="vertical_relaxed").to_pandas().transpose()
+    df = pl.concat(dfs, how="vertical_relaxed").to_pandas().astype(object).transpose()
     df.columns = [f"Spline-{i}" for i in splines]
     return df

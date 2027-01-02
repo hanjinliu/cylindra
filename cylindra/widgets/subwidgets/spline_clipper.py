@@ -131,7 +131,7 @@ class SplineClipper(ChildWidget):
 
         # sample subtomogram at the edge (in the coordinates of the displayed image)
         tr = parent._reserved_layers.translate
-        mole = spl.anchors_to_molecules([0.0, 1.0]).translate([-tr, -tr, -tr])
+        mole = spl.anchors_to_molecules([0.0, 1.0]).translate(-tr)
         index = 0 if self._clip_at_start else mole.count() - 1
         coords = mole.subset(index).local_coordinates(
             shape=(width_px, length_px, width_px),

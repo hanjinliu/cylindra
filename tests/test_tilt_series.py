@@ -902,8 +902,9 @@ def test_open_tilt_series(
     assert ui._current_binsize == 2
     assert [b for _, b in ui._get_available_binsize()] == [1]
     # the reference is shown as a binned image
+    translation = src.tomogram_center - np.array(ref.shape) // 2 * SCALE * 2
     np.testing.assert_allclose(
-        ui._reserved_layers.image.translate, [tomo.multiscale_translation(2)] * 3
+        ui._reserved_layers.image.translate, translation, atol=1e-6
     )
     np.testing.assert_allclose(ui._reserved_layers.image_data, -ref)
     assert ui._reserved_layers.ref_inverted
@@ -1101,7 +1102,7 @@ def test_refine_tilt_series(
     # a new coarse tomogram is shown with the same filter
     ui.filter_reference_image("Lowpass", 2.0)
     filtered = np.asarray(ui._reserved_layers.image_data)
-    ui.sta._show_coarse_tomogram(new_ref)
+    ui._show_coarse_tomogram(new_ref)
     np.testing.assert_allclose(ui._reserved_layers.image_data, filtered, atol=1e-5)
     assert ui._reserved_layers.ref_filter == ("Lowpass", 2.0)
     assert ui._reserved_layers.ref_inverted
@@ -1544,7 +1545,7 @@ def test_save_project_with_tilt_series(
     # after refining the tilt series
     new_ref = src.reconstruct_reference()
     src.set_reference(new_ref)
-    ui.sta._show_coarse_tomogram(new_ref)
+    ui._show_coarse_tomogram(new_ref)
     src.mark_unsaved(tilt_series=True, reference=False)
     expected = np.asarray(src.reference)
     with mrcfile.mmap(tilt_series_files.json.parent / "ts.mrc", mode="r") as mrc:
@@ -1805,7 +1806,8 @@ def test_open_tilt_series_dialog(
     assert [b for _, b in ui._get_displayable_binsize()] == [2.5]
     np.testing.assert_allclose(
         ui._reserved_layers.image.translate,
-        [ui.tomogram.multiscale_translation(2.5)] * 3,
+        src.tomogram_center - np.array([7, 41, 20]) * SCALE * 2.5,
+        atol=1e-6,
     )
     assert src.has_unsaved_reference
     assert not (tmp_path / "ts_rec_bin2.5.mrc").exists()
@@ -1866,6 +1868,7 @@ def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path
     assert sim_shape == (80, 84, 83)
     layer = ui.mole_layers.last()
     mole = layer.molecules
+    spl_true = ui.splines[0].copy()
     ui.simulator.simulate_tilt_series(
         components=[(layer.name, template)],
         save_dir=tmp_path,
@@ -1901,6 +1904,37 @@ def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path
     img = np.asarray(ui.tomogram.image[sl].compute())
     shift, _, _ = phase_cross_correlation(truth[sl], img, upsample_factor=20)
     np.testing.assert_allclose(shift, 0.0, atol=0.15)  # (0.5, -0.1, 2.0) if old
+
+    # The coarse tomogram is shown at the same position as the bin-1 tomogram, not at
+    # `multiscale_translation` (0.4 nm) in all the axes.
+    layers = ui._reserved_layers
+    np.testing.assert_allclose(layers.translate, [0.25, -0.05, 1.0])
+    ref = np.asarray(layers.image_data, dtype=np.float32)
+    grid = np.indices(ref.shape).reshape(3, -1) * 1.3 + layers.translate[:, np.newaxis]
+    smooth = ndi.gaussian_filter(np.asarray(ui.tomogram.image.compute()), 1.0)
+    img_at_ref = ndi.map_coordinates(smooth, grid / scale, order=1).reshape(ref.shape)
+    sl = (slice(3, -3),) * 3
+    shift, _, _ = phase_cross_correlation(img_at_ref[sl], -ref[sl], upsample_factor=20)
+    np.testing.assert_allclose(shift * 1.3, 0.0, atol=0.15)
+
+    # a denoised image of the coarse tomogram is also at the same position
+    path_denoised = tmp_path / "denoised.mrc"
+    (-src.reference).set_scale(zyx=1.3, unit="nm").astype(np.float32).imsave(
+        path_denoised
+    )
+    ui.open_reference_image(path_denoised)
+    np.testing.assert_allclose(layers.translate, [0.25, -0.05, 1.0])
+
+    # tools that sample the displayed image find the center at the true spline
+    ui.tomogram.splines.append(spl_true)
+    ui.SplinesMenu.Fitting.fit_splines_manually()
+    fitter = ui.spline_fitter
+    for pos in range(fitter.pos.max + 1):  # both ends
+        fitter.pos.value = pos
+        fitter.auto_center()
+    assert np.abs(np.mean(fitter.shifts[0], axis=0) * 1.3).max() < 0.25
+    fitter.close()
+    ui.tomogram.splines.clear()
 
     # the shape is saved in the project
     ui.save_project(tmp_path / "project")

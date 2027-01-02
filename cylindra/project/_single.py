@@ -1028,18 +1028,12 @@ def _save_tilt_series(
     tomo: "CylTomogram", results_dir: Path, save_coarse_tomogram: bool = True
 ) -> None:
     """Save the tilt series and the reference that are not saved in any file."""
+    from cylindra.components.tomogram._tilt_series import save_tilt_series
+
     if (ts := tomo.tilt_series) is None:
         return None
     if ts.has_unsaved_tilt_series:
-        tilt_series = ts.tilt_series
-        if (image_path := tilt_series.image_path) is not None:
-            # paths of the tilt images are absolute, as the JSON is in the project
-            if isinstance(image_path, tuple):
-                image_path = tuple(Path(p).resolve() for p in image_path)
-            else:
-                image_path = Path(image_path).resolve()
-            tilt_series = tilt_series.replace(image_path=image_path)
-        (results_dir / TILT_SERIES_FILE).write_text(tilt_series.dump_json())
+        save_tilt_series(ts.tilt_series, results_dir / TILT_SERIES_FILE)
     if save_coarse_tomogram and ts.has_unsaved_reference and ts.reference is not None:
         # float16 (MRC mode 12) is precise enough for visualization
         ts.reference.astype("float16").imsave(results_dir / COARSE_TOMOGRAM_FILE)

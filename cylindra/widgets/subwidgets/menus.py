@@ -209,6 +209,11 @@ class ImageMenu(ChildWidget):
     set_multiscale = abstractapi()
     update_scale = abstractapi()
 
+    @magicmenu(name="Preprocessing")
+    class PreprocessingMenu(ChildWidget):
+        find_beads = abstractapi()
+        erase_beads = abstractapi()
+
     @magicmenu(name="Labels")
     class LabelsMenu(ChildWidget):
         new_labels = abstractapi()

@@ -7,6 +7,7 @@ from weakref import WeakSet
 import impy as ip
 import numpy as np
 from napari.layers import Image, Layer, Points, Shapes
+from numpy.typing import NDArray
 
 from cylindra.const import (
     IS_SEGMENT,
@@ -66,23 +67,26 @@ class ReservedLayers:
         # (method, resolution) of the filter applied to the reference image
         self.ref_filter: tuple[ImageFilter, float] | None = None
 
-    def update_image(self, img: ip.ImgArray, tr: float):
-        """Update the reserved image layer"""
+    def update_image(self, img: ip.ImgArray, tr: float | NDArray[np.floating]):
+        """Update the reserved image layer.
+
+        `tr` is the position (nm) of the first voxel, common to all the axes or (z, y, x).
+        """
         self.image.data = img
         self.image.scale = list(img.scale.values())
         self.image.name = img.name
-        self.image.translate = [tr] * 3
+        self.image.translate = np.broadcast_to(tr, 3)
         self.image.contrast_limits = _calc_contrast_limits(img)
 
-    def reset_image(self, img: ip.ImgArray, tr: float):
-        """Reset the reserved image layer"""
+    def reset_image(self, img: ip.ImgArray, tr: float | NDArray[np.floating]):
+        """Reset the reserved image layer. See `update_image` for the arguments."""
         self.image = Image(
             img,
             colormap=self._default_cmap,
             rendering=self._default_3d_rendering,
             scale=list(img.scale.values()),
             name=img.name,
-            translate=[tr, tr, tr],
+            translate=np.broadcast_to(tr, 3),
             contrast_limits=_calc_contrast_limits(img),
             blending="translucent_no_depth",
             units=["nm"] * img.ndim,
@@ -165,14 +169,15 @@ class ReservedLayers:
         return self.image.scale[-1]
 
     @property
-    def translate(self) -> float:
-        """Translation (nm) of the reserved image layer.
+    def translate(self) -> NDArray[np.float64]:
+        """(z, y, x) translation (nm) of the reserved image layer.
 
         The voxel `i` of `image_data` is at `i * scale + translate` nm in the world
         coordinates, so this value must be subtracted from the world coordinates (such
-        as the positions of splines) before sampling `image_data`.
+        as the positions of splines) before sampling `image_data`. The values are
+        different between the axes if the image is the coarse tomogram of a tilt series.
         """
-        return self.image.translate[-1]
+        return np.array(self.image.translate[-3:], dtype=np.float64)
 
     def select_spline(self, i: int, default: int):
         """Set the i-th spline the current selected spline."""

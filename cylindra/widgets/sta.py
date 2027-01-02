@@ -2736,7 +2736,7 @@ class SubtomogramAveraging(ChildWidget):
             main.GeneralInfo._refer_tomogram(tomo)
             if new_ref is not None and reference is not None:
                 src.set_reference(reference)
-                self._show_coarse_tomogram(reference)
+                main._show_coarse_tomogram(reference)
             if main.SplineControl.need_resample:
                 main.sample_subtomograms()
             return removed
@@ -2921,7 +2921,7 @@ class SubtomogramAveraging(ChildWidget):
             main.GeneralInfo._refer_tomogram(tomo)
             if new_ref is not None and reference is not None:
                 src.set_reference(reference)
-                self._show_coarse_tomogram(reference)
+                main._show_coarse_tomogram(reference)
             for i, spl in spls.items():
                 tomo.splines[i] = spl
             if spls:
@@ -2947,16 +2947,6 @@ class SubtomogramAveraging(ChildWidget):
             )
 
         return _on_return
-
-    def _show_coarse_tomogram(self, img: ip.ImgArray):
-        """Show the coarse tomogram with the current filter and inversion."""
-        main = self._get_main()
-        filt = main._reserved_layers.ref_filter
-        inverted = main._reserved_layers.ref_inverted
-        main._update_reference_image(-img if inverted else img)
-        main._reserved_layers.ref_inverted = inverted
-        if filt is not None:
-            main.filter_reference_image(*filt)
 
     @set_design(text="Save last average", location=STAnalysis)
     def save_last_average(self, path: Path.Save[FileFilter.IMAGE]):
