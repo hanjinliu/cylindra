@@ -1895,7 +1895,7 @@ class CylindraMainWidget(MagicTemplate):
         splines: SplinesType = None,
         max_interval: Annotated[nm, {"label": "max interval (nm)"}] = 30,
         bin_size: BinSizeType = 1,
-        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 1.0,
+        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.8,
         degree_precision: float = 0.5,
         edge_sigma: Annotated[Optional[nm], {"text": "Do not mask image", "label": "edge σ"}] = 2.0,
         max_shift: nm = 5.0,
@@ -1943,7 +1943,7 @@ class CylindraMainWidget(MagicTemplate):
         splines: SplinesType = None,
         max_interval: Annotated[nm, {"label": "max interval (nm)"}] = 30,
         bin_size: BinSizeType = 1.0,
-        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 1.0,
+        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.8,
         max_shift: nm = 5.0,
     ):  # fmt: skip
         """Fit splines to the cylinder by centroid of sub-volumes.
@@ -2157,7 +2157,7 @@ class CylindraMainWidget(MagicTemplate):
         self,
         splines: SplinesType = None,
         max_interval: Annotated[nm, {"label": "maximum interval (nm)"}] = 30,
-        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.8,
+        err_max: Annotated[nm, {"label": "max fit error (nm)", "step": 0.1}] = 0.5,
         corr_allowed: Annotated[float, {"label": "correlation allowed", "max": 1.0, "step": 0.1}] = 0.9,
         bin_size: BinSizeType = 1,
         monomer_diameter_prior: Annotated[Optional[nm], {"text": "No prior", "options": {"value": 5.35, "step": 0.01, "min": 0.1}, "label": "monomer diameter prior (nm)"}] = None,
@@ -4442,7 +4442,7 @@ class CylindraMainWidget(MagicTemplate):
         # NOTE: `MoleculesLayerType` has a validator, with which magicclass does not run
         # the unrecorded methods in the worker.
         layer: MoleculesLayer,
-        save_path: Path.Save[FileFilter.JSON],
+        save_path: Path.Save[FileFilter.JSON] = "{}/beads_erased.json",
         diameter_erase: Annotated[nm, {"label": "diameter to erase (nm)"}] = 13.0,
     ):
         """Erase gold beads from the tilt images.
@@ -4456,7 +4456,8 @@ class CylindraMainWidget(MagicTemplate):
         layer : MoleculesLayer
             Layer of the beads, such as the one created by `find_beads`.
         save_path : Path
-            Path to the new tilt series JSON file.
+            Path to the new tilt series JSON file. The path can start with `{}` to
+            indicate the directory of the original tilt series file.
         diameter_erase : nm, default 10.0
             Diameter of the disks erased from the tilt images in nm. It should be
             slightly larger than that of the beads.
@@ -4466,6 +4467,10 @@ class CylindraMainWidget(MagicTemplate):
 
         layer = assert_layer(layer, self.parent_viewer)
         save_path = Path(save_path)
+        if save_path.as_posix().startswith("{}"):
+            save_path = Path(
+                save_path.as_posix().format(self.tomogram.source.parent.as_posix())
+            )
         ts = erase_beads(self.tomogram, layer.molecules.pos, diameter=diameter_erase)
         save_tilt_series(ts, save_path)
         src = self.tomogram.tilt_series
