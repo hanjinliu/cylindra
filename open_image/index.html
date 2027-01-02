@@ -590,6 +590,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#erase-gold-beads-from-tilt-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Erase Gold Beads from Tilt Series
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#directory-specific-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2915,6 +2926,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#erase-gold-beads-from-tilt-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Erase Gold Beads from Tilt Series
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#directory-specific-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3163,6 +3185,49 @@ of the reference image much better than the filtering methods.</p>
 <p>The processed reference image can be saved to a file. The save path will be recorded
 when the project is saved, and the reference image can directly be used when the project
 is loaded. See <a href="../project_io/">Load &amp; Save Projects</a> for more details.</p>
+<h3 id="erase-gold-beads-from-tilt-series">Erase Gold Beads from Tilt Series</h3>
+<p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.4.0</em></p>
+<p>If the tomogram is <a href="#open-your-data">opened from a tilt series</a>, gold beads can be erased
+from the tilt images.</p>
+<ol>
+<li>
+<p>Find the beads.</p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="find_beads(diameter=10.0, highpass_cutoff_size_relative=10.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.find_beads"><code>find_beads</code></a>.</p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Image &gt; Preprocessing &gt; Find beads</code></p>
+<p>The beads are found in the coarse tomogram, and added as a molecules layer. Check
+the layer and delete the false positives.</p>
+</li>
+<li>
+<p>Erase the beads.</p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="erase_beads(layer, save_path, diameter_erase=13.0)" href="../api/widgets/main/#cylindra.widgets.main.CylindraMainWidget.erase_beads"><code>erase_beads</code></a>.</p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>Image &gt; Preprocessing &gt; Erase beads</code></p>
+<p>The positions of the beads are saved in a new tilt series JSON file, and the file is
+opened instead of the original one. Splines and molecules are discarded, so erase the
+beads before starting the analysis.</p>
+</li>
+</ol>
+<p>The image files are not modified. The beads are erased every time the JSON file is opened,
+so you only have to open this file to use the same images next time. The JSON file has
+following field in addition to those of <code>acryo.projection.TiltSeries</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">"preprocessors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"task"</span><span class="p">:</span><span class="w"> </span><span class="s2">"erase-gold"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"coords"</span><span class="p">:</span><span class="w"> </span><span class="p">[[[</span><span class="mf">-120.5</span><span class="p">,</span><span class="w"> </span><span class="mf">30.2</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">88.1</span><span class="p">,</span><span class="w"> </span><span class="mf">-45.0</span><span class="p">]],</span><span class="w"> </span><span class="err">...</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"diameter_erase"</span><span class="p">:</span><span class="w"> </span><span class="mf">14.0</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"ring_width"</span><span class="p">:</span><span class="w"> </span><span class="mf">3.5</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"noise"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">]</span>
+</code></pre></div>
+<p><code>coords</code> are the (y, x) coordinates of the beads in each tilt image, in nm from the center
+of the image. They do not depend on the alignment, so the same pixels are erased after the
+tilt series is refined.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This field is only read by <code>cylindra</code>. The beads are not erased if the JSON file is
+read by <code>acryo</code> directly.</p>
+</div>
 <h3 id="directory-specific-defaults">Directory-specific defaults</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.0.3</em></p>
 <p>It takes time to set all the parameters in the open-image dialog every time you open a

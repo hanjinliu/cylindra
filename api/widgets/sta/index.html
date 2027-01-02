@@ -6210,17 +6210,7 @@
 <span class="normal">3217</span>
 <span class="normal">3218</span>
 <span class="normal">3219</span>
-<span class="normal">3220</span>
-<span class="normal">3221</span>
-<span class="normal">3222</span>
-<span class="normal">3223</span>
-<span class="normal">3224</span>
-<span class="normal">3225</span>
-<span class="normal">3226</span>
-<span class="normal">3227</span>
-<span class="normal">3228</span>
-<span class="normal">3229</span>
-<span class="normal">3230</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="normal">3220</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="nd">@_shared_doc</span><span class="o">.</span><span class="n">update_cls</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SubtomogramAveraging</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Widget for subtomogram averaging."""</span>
@@ -8298,7 +8288,7 @@
             <span class="n">main</span><span class="o">.</span><span class="n">GeneralInfo</span><span class="o">.</span><span class="n">_refer_tomogram</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">new_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">src</span><span class="o">.</span><span class="n">set_reference</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+                <span class="n">main</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">main</span><span class="o">.</span><span class="n">SplineControl</span><span class="o">.</span><span class="n">need_resample</span><span class="p">:</span>
                 <span class="n">main</span><span class="o">.</span><span class="n">sample_subtomograms</span><span class="p">()</span>
             <span class="k">return</span> <span class="n">removed</span>
@@ -8483,7 +8473,7 @@
             <span class="n">main</span><span class="o">.</span><span class="n">GeneralInfo</span><span class="o">.</span><span class="n">_refer_tomogram</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">new_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">src</span><span class="o">.</span><span class="n">set_reference</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+                <span class="n">main</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">spl</span> <span class="ow">in</span> <span class="n">spls</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">tomo</span><span class="o">.</span><span class="n">splines</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">spl</span>
             <span class="k">if</span> <span class="n">spls</span><span class="p">:</span>
@@ -8509,16 +8499,6 @@
             <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">_on_return</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_show_coarse_tomogram</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img</span><span class="p">:</span> <span class="n">ip</span><span class="o">.</span><span class="n">ImgArray</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Show the coarse tomogram with the current filter and inversion."""</span>
-        <span class="n">main</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_main</span><span class="p">()</span>
-        <span class="n">filt</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">_reserved_layers</span><span class="o">.</span><span class="n">ref_filter</span>
-        <span class="n">inverted</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">_reserved_layers</span><span class="o">.</span><span class="n">ref_inverted</span>
-        <span class="n">main</span><span class="o">.</span><span class="n">_update_reference_image</span><span class="p">(</span><span class="o">-</span><span class="n">img</span> <span class="k">if</span> <span class="n">inverted</span> <span class="k">else</span> <span class="n">img</span><span class="p">)</span>
-        <span class="n">main</span><span class="o">.</span><span class="n">_reserved_layers</span><span class="o">.</span><span class="n">ref_inverted</span> <span class="o">=</span> <span class="n">inverted</span>
-        <span class="k">if</span> <span class="n">filt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">main</span><span class="o">.</span><span class="n">filter_reference_image</span><span class="p">(</span><span class="o">*</span><span class="n">filt</span><span class="p">)</span>
 
     <span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">save_last_average</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">IMAGE</span><span class="p">]):</span>
@@ -12281,7 +12261,7 @@ the aligned tilt series.</p>
         <span class="n">main</span><span class="o">.</span><span class="n">GeneralInfo</span><span class="o">.</span><span class="n">_refer_tomogram</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">new_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">src</span><span class="o">.</span><span class="n">set_reference</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">spl</span> <span class="ow">in</span> <span class="n">spls</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">tomo</span><span class="o">.</span><span class="n">splines</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">spl</span>
         <span class="k">if</span> <span class="n">spls</span><span class="p">:</span>
@@ -16274,7 +16254,17 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3053</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3043</span>
+<span class="normal">3044</span>
+<span class="normal">3045</span>
+<span class="normal">3046</span>
+<span class="normal">3047</span>
+<span class="normal">3048</span>
+<span class="normal">3049</span>
+<span class="normal">3050</span>
+<span class="normal">3051</span>
+<span class="normal">3052</span>
+<span class="normal">3053</span>
 <span class="normal">3054</span>
 <span class="normal">3055</span>
 <span class="normal">3056</span>
@@ -16287,17 +16277,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3063</span>
 <span class="normal">3064</span>
 <span class="normal">3065</span>
-<span class="normal">3066</span>
-<span class="normal">3067</span>
-<span class="normal">3068</span>
-<span class="normal">3069</span>
-<span class="normal">3070</span>
-<span class="normal">3071</span>
-<span class="normal">3072</span>
-<span class="normal">3073</span>
-<span class="normal">3074</span>
-<span class="normal">3075</span>
-<span class="normal">3076</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3066</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_mask</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16445,7 +16425,17 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3078</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3068</span>
+<span class="normal">3069</span>
+<span class="normal">3070</span>
+<span class="normal">3071</span>
+<span class="normal">3072</span>
+<span class="normal">3073</span>
+<span class="normal">3074</span>
+<span class="normal">3075</span>
+<span class="normal">3076</span>
+<span class="normal">3077</span>
+<span class="normal">3078</span>
 <span class="normal">3079</span>
 <span class="normal">3080</span>
 <span class="normal">3081</span>
@@ -16468,17 +16458,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3098</span>
 <span class="normal">3099</span>
 <span class="normal">3100</span>
-<span class="normal">3101</span>
-<span class="normal">3102</span>
-<span class="normal">3103</span>
-<span class="normal">3104</span>
-<span class="normal">3105</span>
-<span class="normal">3106</span>
-<span class="normal">3107</span>
-<span class="normal">3108</span>
-<span class="normal">3109</span>
-<span class="normal">3110</span>
-<span class="normal">3111</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3101</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_subtomograms</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16534,16 +16514,16 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3042</span>
-<span class="normal">3043</span>
-<span class="normal">3044</span>
-<span class="normal">3045</span>
-<span class="normal">3046</span>
-<span class="normal">3047</span>
-<span class="normal">3048</span>
-<span class="normal">3049</span>
-<span class="normal">3050</span>
-<span class="normal">3051</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3032</span>
+<span class="normal">3033</span>
+<span class="normal">3034</span>
+<span class="normal">3035</span>
+<span class="normal">3036</span>
+<span class="normal">3037</span>
+<span class="normal">3038</span>
+<span class="normal">3039</span>
+<span class="normal">3040</span>
+<span class="normal">3041</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_template</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">template_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -17049,7 +17029,7 @@ the refined tilt series.</p>
         <span class="n">main</span><span class="o">.</span><span class="n">GeneralInfo</span><span class="o">.</span><span class="n">_refer_tomogram</span><span class="p">(</span><span class="n">tomo</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">new_ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">src</span><span class="o">.</span><span class="n">set_reference</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+            <span class="n">main</span><span class="o">.</span><span class="n">_show_coarse_tomogram</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">main</span><span class="o">.</span><span class="n">SplineControl</span><span class="o">.</span><span class="n">need_resample</span><span class="p">:</span>
             <span class="n">main</span><span class="o">.</span><span class="n">sample_subtomograms</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">removed</span>
@@ -17942,16 +17922,16 @@ Larger value will prefer longer distances between molecules. 0.25 - 0.5 is usual
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2961</span>
-<span class="normal">2962</span>
-<span class="normal">2963</span>
-<span class="normal">2964</span>
-<span class="normal">2965</span>
-<span class="normal">2966</span>
-<span class="normal">2967</span>
-<span class="normal">2968</span>
-<span class="normal">2969</span>
-<span class="normal">2970</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2951</span>
+<span class="normal">2952</span>
+<span class="normal">2953</span>
+<span class="normal">2954</span>
+<span class="normal">2955</span>
+<span class="normal">2956</span>
+<span class="normal">2957</span>
+<span class="normal">2958</span>
+<span class="normal">2959</span>
+<span class="normal">2960</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">save_last_average</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">IMAGE</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""Save the lastly generated average image."""</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
