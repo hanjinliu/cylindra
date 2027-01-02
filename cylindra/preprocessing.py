@@ -15,7 +15,11 @@ if TYPE_CHECKING:
     from cylindra.components.tomogram._tilt_series import TiltSeriesSource
 
 
-def find_beads(tomo: Tomogram, diameter: nm = 10.0) -> NDArray[np.float64]:
+def find_beads(
+    tomo: Tomogram,
+    diameter: nm = 10.0,
+    highpass_cutoff_size_relative: float = 10.0,
+) -> NDArray[np.float64]:
     """Find gold beads in the coarse tomogram of a tilt series.
 
     Parameters
@@ -24,6 +28,8 @@ def find_beads(tomo: Tomogram, diameter: nm = 10.0) -> NDArray[np.float64]:
         Tomogram opened from a tilt series.
     diameter : float, default 10.0
         Approximate diameter of the beads in nm.
+    highpass_cutoff_size_relative : float, default 10.0
+        Size of the highpass filter cutoff relative to the bead diameter.
 
     Returns
     -------
@@ -35,7 +41,7 @@ def find_beads(tomo: Tomogram, diameter: nm = 10.0) -> NDArray[np.float64]:
         raise ValueError("The tilt series has no coarse tomogram.")
     img = -src.reference
     scale = img.scale.x
-    freq_rel_cutoff = 1.0 / (diameter / scale) / 10
+    freq_rel_cutoff = 1.0 / (diameter / scale) / highpass_cutoff_size_relative
     overlap = [min(s, 32) for s in img.shape]
     chunks = (224, 224, 224)
     img_filt = img.tiled(chunks=chunks, overlap=overlap).highpass_filter(

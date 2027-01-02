@@ -4386,7 +4386,11 @@ class CylindraMainWidget(MagicTemplate):
 
     @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
     @thread_worker.with_progress(desc="Finding beads")
-    def find_beads(self, diameter: nm = 10.0):
+    def find_beads(
+        self,
+        diameter: Annotated[nm, {"label": "beads diameter (nm)"}] = 10.0,
+        highpass_cutoff_size_relative: Annotated[float, {"min": 2.0}] = 10.0,
+    ):
         """Find gold beads in the coarse tomogram of the tilt series.
 
         The beads are added as a molecules layer. Check the layer, and remove false
@@ -4396,10 +4400,16 @@ class CylindraMainWidget(MagicTemplate):
         ----------
         diameter : nm, default 10.0
             Approximate diameter of the beads in nm.
+        highpass_cutoff_size_relative : float, default 10.0
+            Bead diameter x this value gives the highpass filter cutoff size.
         """
         from cylindra.preprocessing import find_beads
 
-        pos = find_beads(self.tomogram, diameter=diameter)
+        pos = find_beads(
+            self.tomogram,
+            diameter=diameter,
+            highpass_cutoff_size_relative=highpass_cutoff_size_relative,
+        )
 
         @thread_worker.callback
         def _out():
@@ -4427,14 +4437,13 @@ class CylindraMainWidget(MagicTemplate):
         # the unrecorded methods in the worker.
         layer: MoleculesLayer,
         save_path: Path.Save[FileFilter.JSON],
-        diameter_erase: nm = 10.0,
+        diameter_erase: Annotated[nm, {"label": "diameter to erase (nm)"}] = 13.0,
     ):
-        """Erase gold beads from the tilt images and open the tilt series again.
+        """Erase gold beads from the tilt images.
 
         The positions of the beads in each tilt image are saved in a new tilt series
-        JSON file, together with the current alignment, and the file is opened. The
-        image files are not modified. The beads are erased from the tilt images every
-        time the JSON file is opened.
+        JSON file and the file will be reopened. The image files will not be modified.
+        The beads are erased every time the JSON file is opened.
 
         Parameters
         ----------
@@ -4451,8 +4460,6 @@ class CylindraMainWidget(MagicTemplate):
 
         layer = assert_layer(layer, self.parent_viewer)
         save_path = Path(save_path)
-        if save_path.suffix != ".json":
-            raise ValueError(f"Tilt series must be saved as a .json file: {save_path}")
         ts = erase_beads(self.tomogram, layer.molecules.pos, diameter=diameter_erase)
         save_tilt_series(ts, save_path)
         src = self.tomogram.tilt_series
