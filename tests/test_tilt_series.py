@@ -1101,7 +1101,7 @@ def test_refine_tilt_series(
     # a new coarse tomogram is shown with the same filter
     ui.filter_reference_image("Lowpass", 2.0)
     filtered = np.asarray(ui._reserved_layers.image_data)
-    ui.sta._show_coarse_tomogram(new_ref)
+    ui._show_coarse_tomogram(new_ref)
     np.testing.assert_allclose(ui._reserved_layers.image_data, filtered, atol=1e-5)
     assert ui._reserved_layers.ref_filter == ("Lowpass", 2.0)
     assert ui._reserved_layers.ref_inverted
@@ -1544,7 +1544,7 @@ def test_save_project_with_tilt_series(
     # after refining the tilt series
     new_ref = src.reconstruct_reference()
     src.set_reference(new_ref)
-    ui.sta._show_coarse_tomogram(new_ref)
+    ui._show_coarse_tomogram(new_ref)
     src.mark_unsaved(tilt_series=True, reference=False)
     expected = np.asarray(src.reference)
     with mrcfile.mmap(tilt_series_files.json.parent / "ts.mrc", mode="r") as mrc:

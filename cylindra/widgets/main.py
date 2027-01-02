@@ -4386,17 +4386,26 @@ class CylindraMainWidget(MagicTemplate):
 
     @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
     @thread_worker.with_progress(desc="Finding beads")
-    def find_beads(self, diameter: float = 10.0):
+    def find_beads(self, diameter: nm = 10.0):
+        """Find gold beads in the coarse tomogram of the tilt series.
+
+        The beads are added as a molecules layer. Check the layer, and remove false
+        positives if any, before running `erase_beads`.
+
+        Parameters
+        ----------
+        diameter : nm, default 10.0
+            Approximate diameter of the beads in nm.
+        """
         from cylindra.preprocessing import find_beads
 
-        out = find_beads(self.tomogram, diameter=diameter)
+        pos = find_beads(self.tomogram, diameter=diameter)
 
         @thread_worker.callback
         def _out():
-            _Logger.print(f"{out.height} beads found")
-            mole = Molecules.from_dataframe(out)
+            _Logger.print(f"{len(pos)} beads found")
             self.add_molecules(
-                mole,
+                Molecules(pos),
                 name="Beads",
                 face_color="#00000000",
                 size=diameter * 1.6,
@@ -4406,28 +4415,59 @@ class CylindraMainWidget(MagicTemplate):
         return _out
 
     @set_design(text=capitalize, location=_sw.ImageMenu.PreprocessingMenu)
+    @do_not_record(recursive=False)
     @thread_worker.with_progress(desc="Erasing beads")
+    @confirm(
+        text="The tilt series will be opened again. Splines and molecules will be discarded. Run anyway?",
+        condition="len(self.splines) > 0 or len(self.mole_layers) > 1",
+    )  # fmt: skip
     def erase_beads(
         self,
+        # NOTE: `MoleculesLayerType` has a validator, with which magicclass does not run
+        # the unrecorded methods in the worker.
         layer: MoleculesLayer,
-        diameter_erase: float = 10.0,
-        delete_beads_layer: bool = True,
+        save_path: Path.Save[FileFilter.JSON],
+        diameter_erase: nm = 10.0,
     ):
+        """Erase gold beads from the tilt images and open the tilt series again.
+
+        The positions of the beads in each tilt image are saved in a new tilt series
+        JSON file, together with the current alignment, and the file is opened. The
+        image files are not modified. The beads are erased from the tilt images every
+        time the JSON file is opened.
+
+        Parameters
+        ----------
+        layer : MoleculesLayer
+            Layer of the beads, such as the one created by `find_beads`.
+        save_path : Path
+            Path to the new tilt series JSON file.
+        diameter_erase : nm, default 10.0
+            Diameter of the disks erased from the tilt images in nm. It should be
+            slightly larger than that of the beads.
+        """
+        from cylindra.components.tomogram._tilt_series import save_tilt_series
         from cylindra.preprocessing import erase_beads
 
-        ref = erase_beads(
-            self.tomogram,
-            layer.molecules.to_dataframe(),
-            diameter=diameter_erase,
+        layer = assert_layer(layer, self.parent_viewer)
+        save_path = Path(save_path)
+        if save_path.suffix != ".json":
+            raise ValueError(f"Tilt series must be saved as a .json file: {save_path}")
+        ts = erase_beads(self.tomogram, layer.molecules.pos, diameter=diameter_erase)
+        save_tilt_series(ts, save_path)
+        src = self.tomogram.tilt_series
+        ref_filter = self._reserved_layers.ref_filter
+        yield from self.open_tilt_series.arun(
+            save_path,
+            scale=src.scale,
+            reference_scale=src.scale * src.reference_binsize,
+            tomo_hand=src.loader.tomo_hand,
+            tomo_height=src.shape[0] * src.scale,
+            ctf=src.ctf,
+            bin_size=src.binsizes,
+            filter=None if ref_filter is None else ref_filter[0],
+            halves=src.halves_method,
         )
-
-        @thread_worker.callback
-        def _out():
-            self._show_coarse_tomogram(ref)
-            if delete_beads_layer:
-                self.parent_viewer.layers.remove(layer)
-
-        return _out
 
     # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
     #   Non-GUI methods

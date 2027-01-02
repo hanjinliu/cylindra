@@ -213,10 +213,22 @@ class TiltSeriesSource:
         (see `set_halves`) are split again from the new tilt series. The CTF parameters
         of the new tilt series are ignored if the CTF is not corrected (see `ctf`).
         """
+        from cylindra.components.tomogram._preprocessed import preprocessors_of
+
         if not self._ctf and tilt_series.ctf is not None:
             tilt_series = tilt_series.replace(ctf=None)
+        same_processes = preprocessors_of(tilt_series) == preprocessors_of(
+            self.tilt_series
+        )
+        if not same_processes:
+            self.release_cache()  # the preprocessed tilt images cannot be reused
         with self._lock:
-            loader = self._unweighted_loader.with_tilt_series(tilt_series)
+            if same_processes:
+                loader = self._unweighted_loader.with_tilt_series(tilt_series)
+            else:
+                loader = make_loader(
+                    tilt_series, self.tomogram_center, self._loader.tomo_hand
+                )
             self._unweighted_loader = loader
             self._loader = weight_by_dose(loader)
             self._chunks.clear()
@@ -813,8 +825,13 @@ def make_loader(
     """Create the loader of a tomogram reconstructed from the tilt series."""
     from acryo import BackProjectionLoader
 
+    from cylindra.components.tomogram._preprocessed import image_preprocessor
+
     return BackProjectionLoader(
-        tilt_series, tomogram_center=tuple(tomogram_center), tomo_hand=tomo_hand
+        tilt_series,
+        tomogram_center=tuple(tomogram_center),
+        tomo_hand=tomo_hand,
+        preprocess=image_preprocessor(tilt_series),
     )
 
 
@@ -831,6 +848,8 @@ def read_tilt_series(
     path : path-like
         A JSON file of `acryo.projection.TiltSeries` (the image paths are relative to
         the file), an IMOD directive file (.edf) or a STAR file of RELION 5 tilt series.
+        The JSON file may have the "preprocessors" field, such as the gold beads to be
+        erased from the tilt images (see `PreprocessedTiltSeries`).
     scale : float, optional
         Pixel size of the tilt images in nm. If not given, the pixel size in the file
         is used. Required for IMOD, which does not store the pixel size.
@@ -842,9 +861,11 @@ def read_tilt_series(
     """
     from acryo.projection import TiltSeries
 
+    from cylindra.components.tomogram._preprocessed import tilt_series_from_json
+
     path = Path(path)
     if path.suffix == ".json":
-        ts = TiltSeries.from_json(path.read_text())
+        ts = tilt_series_from_json(path.read_text())
         if ts.image_path is not None:
             ts = ts.replace(image_path=_resolve_image_path(ts.image_path, path.parent))
         if scale is not None:
@@ -867,6 +888,20 @@ def read_tilt_series(
     if ts.scale is None:
         raise ValueError(f"Pixel size of the tilt series {path} is not set.")
     return ts
+
+
+def save_tilt_series(tilt_series: TiltSeries, path: str | Path) -> None:
+    """Save a tilt series to a JSON file, which can be read by `read_tilt_series`.
+
+    The paths of the tilt images are saved as absolute paths.
+    """
+    if (image_path := tilt_series.image_path) is not None:
+        if isinstance(image_path, tuple):
+            image_path = tuple(Path(p).resolve() for p in image_path)
+        else:
+            image_path = Path(image_path).resolve()
+        tilt_series = tilt_series.replace(image_path=image_path)
+    Path(path).write_text(tilt_series.dump_json())
 
 
 def infer_dose_per_tilt(tilt_series: TiltSeries) -> float | None:
@@ -1014,8 +1049,13 @@ def _reconstruct_coarse(
 ) -> NDArray[np.float16]:
     from acryo import BackProjectionLoader
 
+    from cylindra.components.tomogram._preprocessed import image_preprocessor
+
     loader = BackProjectionLoader(
-        tilt_series, tomo_hand=tomo_hand, padding=COARSE_PADDING
+        tilt_series,
+        tomo_hand=tomo_hand,
+        padding=COARSE_PADDING,
+        preprocess=image_preprocessor(tilt_series),
     ).binning(binsize)
     return loader.reconstruct_tomogram(
         shape,

@@ -264,6 +264,58 @@ The processed reference image can be saved to a file. The save path will be reco
 when the project is saved, and the reference image can directly be used when the project
 is loaded. See [Load & Save Projects](project_io.md) for more details.
 
+### Erase Gold Beads from Tilt Series
+
+:sparkles: *New in v1.4.0*
+
+If the tomogram is [opened from a tilt series](#open-your-data), gold beads can be erased
+from the tilt images.
+
+1. Find the beads.
+
+    :material-arrow-right-thin-circle-outline: API: [`find_beads`][cylindra.widgets.main.CylindraMainWidget.find_beads].
+
+    :material-arrow-right-thin-circle-outline: GUI: `Image > Preprocessing > Find beads`
+
+    The beads are found in the coarse tomogram, and added as a molecules layer. Check
+    the layer and delete the false positives.
+
+2. Erase the beads.
+
+    :material-arrow-right-thin-circle-outline: API: [`erase_beads`][cylindra.widgets.main.CylindraMainWidget.erase_beads].
+
+    :material-arrow-right-thin-circle-outline: GUI: `Image > Preprocessing > Erase beads`
+
+    The positions of the beads are saved in a new tilt series JSON file, and the file is
+    opened instead of the original one. Splines and molecules are discarded, so erase the
+    beads before starting the analysis.
+
+The image files are not modified. The beads are erased every time the JSON file is opened,
+so you only have to open this file to use the same images next time. The JSON file has
+following field in addition to those of `acryo.projection.TiltSeries`.
+
+```json
+"preprocessors": [
+  {
+    "task": "erase-gold",
+    "coords": [[[-120.5, 30.2], [88.1, -45.0]], ...],
+    "diameter_erase": 14.0,
+    "ring_width": 3.5,
+    "noise": false,
+    "seed": 0
+  }
+]
+```
+
+`coords` are the (y, x) coordinates of the beads in each tilt image, in nm from the center
+of the image. They do not depend on the alignment, so the same pixels are erased after the
+tilt series is refined.
+
+!!! note
+
+    This field is only read by `cylindra`. The beads are not erased if the JSON file is
+    read by `acryo` directly.
+
 ### Directory-specific defaults
 
 :sparkles: *New in v1.0.3*
