@@ -33,12 +33,12 @@ from magicclass.undo import undo_callback
 from magicclass.utils import thread_worker
 from magicclass.widgets import HistoryFileEdit, ToggleButtons
 from magicgui.types import Separator
-from scipy.spatial.transform import Rotation
 
 from cylindra import (
     _config,
     _image_gen,
     _shared_doc,
+    cylalign,
     cylmeasure,
     template_free,
     utils,
@@ -54,6 +54,7 @@ from cylindra.components.seam_search import (
     TiltScoreSeamSearcher,
     prep_seam_search_input,
 )
+from cylindra.components.spline import SplineConfig
 from cylindra.components.tomogram._tilt_series import AverageNormalizer
 from cylindra.const import (
     ALN_SUFFIX,
@@ -132,6 +133,16 @@ def _deprecate_mask_params(kwargs: dict):
             f"The 'mask_params' argument no longer has any effect (got {p!r})",
         )
     return kwargs
+
+
+def _deprecate_align_averaged_params(kwargs: dict):
+    if "rotations" in kwargs:
+        p = kwargs.pop("rotations")
+        _Logger.warning(
+            "The 'rotations' argument no longer has any effect, because the rotation "
+            f"is determined by the shift along the cylinder surface (got {p!r})",
+        )
+    return _deprecate_mask_params(kwargs)
 
 
 _PathOrNone = str | Path | None
@@ -989,13 +1000,12 @@ class SubtomogramAveraging(ChildWidget):
 
     @set_design(text="Align average to template", location=Alignment)
     @dask_worker.with_progress()
-    @set_preprocessor(_deprecate_mask_params)
+    @set_preprocessor(_deprecate_align_averaged_params)
     def align_averaged(
         self,
         layers: MoleculesLayersType,
         template_path: Annotated[_PathOrNone, {"bind": _template_param}],
-        max_shifts: Optional[_MaxShifts] = None,
-        rotations: _Rotations = ((0.0, 0.0), (15.0, 1.0), (3.0, 1.0)),
+        max_shifts: Annotated[Optional[_MaxShifts], {"label": "max shifts (r, y, θ)", "text": "Determine by the lattice parameters"}] = None,
         bin_size: BinSizeType = 1,
         method: Annotated[str, {"choices": METHOD_CHOICES}] = "zncc",
         cylindrical_mask: Annotated[bool, {"text": "Use cylindrical mask"}] = False,
@@ -1008,9 +1018,20 @@ class SubtomogramAveraging(ChildWidget):
         correct periodicity but the centers may not align well with the actual
         structure.
 
+        Both images are converted into the polar coordinates around the cylinder axis,
+        so that the molecules only move along the cylinder surface (rotation around the
+        axis and translation along the axis). The template image is weighted by the
+        Fourier shell correlation of the average image. A template of a single subunit
+        is enough.
+
         Parameters
         ----------
-        {layers}{template_path}{max_shifts}{rotations}{bin_size}{method}
+        {layers}{template_path}
+        max_shifts : (float, float, float), optional
+            Maximum shifts in nm, in the radial, axial and lateral (length of the arc)
+            directions. By default, the molecules do not move in the radial direction,
+            and the other values are determined by the distances between the molecules.
+        {bin_size}{method}
         cylindrical_mask : bool, default: False
             If True, apply a cylindrical mask to the averaged image before alignment.
             This option is useful if the averaged image contains a lot of background
@@ -1042,59 +1063,54 @@ class SubtomogramAveraging(ChildWidget):
             self.params._norm_template_param(template_path, allow_multiple=False)
         )
         temp_norm = utils.normalize_image(template)
-
-        _scale = parent.tomogram.scale * bin_size
-
         if max_shifts is None:
             max_shifts = _default_align_averaged_shifts(mole)
 
-        model = _get_alignment(method)(
-            template,
-            rotations=rotations,
-            tilt=None,  # NOTE: because input is an average
-        )
-        _spl_globs = list[
-            tuple[weakref.ReferenceType["CylSpline"], pl.DataFrame, pl.DataFrame]
-        ]()
+        model = _get_alignment(method)
+        type _RDD = tuple[weakref.ReferenceType[CylSpline], pl.DataFrame, pl.DataFrame]
+        _spl_globs: list[_RDD] = []
         for i, layer in enumerate(layers):
             mole = layer.molecules
+            if mole.count() < 2:
+                raise ValueError(f"Too few molecules in layer {layer.name!r}.")
+            spl = layer.source_spline
             loader = self._get_loader(bin_size, mole, order=1)
             yield thread_worker.description(_pdesc.align_averaged_1(i, total, layer))
-            avg = loader.average(template.shape)
+            aligner = cylalign.SurfaceAligner(
+                np.asarray(template),
+                scale=loader.scale,
+                radius=_radius_of_molecules(layer),
+                max_shifts=max_shifts,
+            )
+            _shape = aligner.average_shape
+            _cyl_mask = _image_gen.make_cylindrical_mask(
+                aligner.radius,
+                spl.config if spl else SplineConfig(),
+                _shape,
+                loader.scale,
+            )
+            halves = loader.order_optimize().average_split(output_shape=_shape)
+            avg = np.mean(halves, axis=0)
+            fsc = cylalign.fsc_of_halves(halves, loader.scale, _cyl_mask)
             yield thread_worker.description(_pdesc.align_averaged_2(i, total, layer))
-            max_shifts_px = [_s / _scale for _s in max_shifts]
 
             # apply cylindrical mask
             if cylindrical_mask:
-                if spl := layer.source_spline:
-                    _cyl_mask = _image_gen.make_cylindrical_mask(
-                        spl, mole, avg.shape, loader.scale
-                    )
-                    avg *= _cyl_mask
-                else:
-                    _Logger.print(
-                        f"Layer {layer.name} has no source spline, cannot apply "
-                        "cylindrical mask."
-                    )
+                avg = avg * _cyl_mask
 
-            _img_trans, result = model.fit(avg, max_shifts=max_shifts_px)
-
-            rotator = Rotation.from_quat(result.quat)
-            svec = result.shift * _scale
-            _mole_trans = mole.spatial_transform(svec, rotator)
+            result = aligner.fit(avg, model, fsc=fsc)
+            _img_trans = result.transform_image(avg, loader.scale, template.shape)
+            svec = result.shift
+            _mole_trans = result.transform_molecules(mole)
 
             # write offsets to spline globalprops if available
-            if spl := layer.source_spline:
+            if spl:
                 _Logger.print(
                     f"Layer {layer.name} has a source spline, update its globalprops."
                 )
                 _mole_trans = widget_utils.update_mole_pos(_mole_trans, mole, spl)
-                if spl.radius is None:
-                    _radius: nm = cylmeasure.calc_radius(mole, spl).mean()
-                else:
-                    _radius = spl.radius
                 _glob_old = spl.props.glob.clone()
-                _glob_new = _update_offset(spl, svec, _radius, mole)
+                _glob_new = _update_offset(spl, svec, result.radius, mole)
                 spl.props.glob = _glob_new
                 _spl_globs.append((weakref.ref(spl), _glob_old, _glob_new))
 
@@ -1107,10 +1123,13 @@ class SubtomogramAveraging(ChildWidget):
                 widget_utils.plot_projections(merge)
 
             # logging
-            _Logger.print_table(
-                _align_averages_table(svec, rotator.as_rotvec()),
-                header=False,
-                index=False,
+            if fsc is not None:
+                _res = fsc.get_resolution(0.143)
+                _Logger.print_html(f"Resolution at FSC=0.143 ... <b>{_res:.3f} nm</b>")
+            _Logger.print(
+                "Shift in polar coordinates:\n(dr, dy, dθ) = "
+                f"({result.radial:.2f} nm, {result.axial:.2f} nm, "
+                f"{result.radius * result.angle:.2f} nm)"
             )
 
         t0.toc()
@@ -3272,11 +3291,32 @@ def _assert_landscape_layer(layer, viewer: napari.Viewer) -> LandscapeSurface:
         raise TypeError(f"Layer {layer.name!r} is not a landscape layer.")
 
 
-def _default_align_averaged_shifts(mole: Molecules) -> "NDArray[np.floating]":
-    npf = mole.features[Mole.pf].max() + 1
-    dy = np.sqrt(np.sum((mole.pos[0] - mole.pos[1]) ** 2))  # axial shift
-    dx = np.sqrt(np.sum((mole.pos[0] - mole.pos[npf]) ** 2))  # lateral shift
-    return (dy * 0.6, dy * 0.6, dx * 0.6)
+def _default_align_averaged_shifts(mole: Molecules) -> tuple[nm, nm, nm]:
+    """Maximum shifts that cover the unit cell, without the shift in the radius."""
+    dist = np.linalg.norm(mole.pos[1:] - mole.pos[0], axis=1)
+    pf = mole.features[Mole.pf].to_numpy()
+    same_pf = pf[1:] == pf[0]
+    dy = np.min(dist[same_pf], initial=np.inf)  # axial
+    dx = np.min(dist[~same_pf], initial=np.inf)  # lateral
+    if not np.isfinite(dy):
+        raise ValueError("Cannot determine the maximum shifts from the molecules.")
+    if not np.isfinite(dx):
+        dx = dy  # only one protofilament
+    return (1.8, float(dy) * 0.6, float(dx) * 0.6)
+
+
+def _radius_of_molecules(layer: MoleculesLayer) -> nm:
+    """Distance between the molecules and the axis of the cylinder."""
+    mole = layer.molecules
+    if spl := layer.source_spline:
+        if Mole.position in mole.features.columns:
+            return float(cylmeasure.calc_radius(mole, spl).mean())
+        if spl.radius is not None:
+            return spl.radius
+    raise ValueError(
+        f"Cannot determine the radius of the cylinder from layer {layer.name!r}. "
+        "The layer must have a source spline."
+    )
 
 
 def _update_offset(
@@ -3597,15 +3637,6 @@ def _log_tilt_series_alignment(
         plt.ylabel("Mean ZNCC")
         plt.tight_layout()
         plt.show()
-
-
-def _align_averages_table(svec, rvec):
-    _fmt = "  {:.2f}  ".format
-    return [
-        ["", "X", "Y", "Z"],
-        ["Shift (nm)", _fmt(svec[2]), _fmt(svec[1]), _fmt(svec[0])],
-        ["Rot vector", _fmt(rvec[2]), _fmt(rvec[1]), _fmt(rvec[0])],
-    ]
 
 
 def _log_mean_sd_for_detect_defect(mean_s, std_s, mean_n, std_n):
