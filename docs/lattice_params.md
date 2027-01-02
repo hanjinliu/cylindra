@@ -355,70 +355,34 @@ measurement of lattice parameters.
 :sparkles: *New in v1.4.0*
 
 If the tomogram is [opened from a tilt series][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-the tilt images can be weighted before the reconstruction by the `bfactor_increment`
-argument. It is a property of the tilt series, so that it is saved in the project and
-used in all the analyses. It can be updated later from the `Analysis > B-factor` menu:
-
-- `Analysis > B-factor > Measure B-factor increment` measures the value
-  from the tilt images.
-- `Analysis > B-factor > Set B-factor increment`
-  ([`set_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.set_bfactor_increment])
-  sets the value manually.
-- `Analysis > B-factor > Measure B-factor by Thon rings`
-  ([`measure_bfactor_by_thon_rings`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings])
-  measures the B-factor of the tilt image closest to 0°, not the increment. It is common
-  to all the tilt images and does not affect the weights, but is needed for the
-  [simulation](simulate.md#estimate-the-noise-level-of-real-data).
-
-B-factor weighting uses the same model as the [B-factor of the simulator](simulate.md#b-factor).
+the tilt images are weighted before the reconstruction by the cumulative electron dose,
+as the signal at high resolution decays by the radiation damage. The weights are used in
+all the analyses, and are determined by the dose of each tilt image (`dose_per_tilt` of
+[`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series], or
+"Dose per tilt" in the dialog).
 
 !!! warning
 
-    - Do not use this option if the tilt images are already dose-weighted (such as by
-      `mtffilter` of IMOD). The images would be weighted twice.
+    - Do not use the tilt images that are already dose-weighted (such as by `mtffilter`
+      of IMOD) together with the dose. The images would be weighted twice. Set
+      `dose_per_tilt=0` not to weight the tilt images.
     - If the spline is almost perpendicular to the tilt axis, the signal of the
       protofilament number is mainly in the images at high tilt angles, which are
       weighted less. Check if the protofilament number is correct.
 
-??? info "Measuring the B-factor increment"
+??? info "Model of the radiation damage"
 
-    With `Analysis > B-factor > Measure B-factor increment` ([`measure_bfactor_increment`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_increment]), the B-factor
-    increment $\Delta B$ is measured from the raw tilt images. Each tilt image is
-    straightened along the projected spline, and the power of the layer line of the
-    pitch (~4 nm for microtubules) is measured (molecules and template images are not
-    needed).
-
-    The power in the tilt image of the order $r$ is:
+    If the specimen had received the dose of $N$ (e<sup>-</sup>/Å<sup>2</sup>) before a
+    tilt image was taken, the amplitude of the signal at the spatial frequency $k$
+    (Å<sup>-1</sup>) is supposed to decay by
 
     $$
-    P_r(k) = \mathrm{CTF}_r(k)^2 I(k) e^{-\Delta B r k^2 / 2}
+    \exp \left( -\frac{N}{2 N_e(k)} \right), \quad N_e(k) = 0.245 k^{-1.665} + 2.81
     $$
 
-    The profile of the layer line $I(k)$ is unknown but the same in all the tilt images,
-    so that $I(k)$ and $\Delta B$ are determined together. All the splines are used to
-    determine a single $\Delta B$.
-
-    1. Open the raw (not CTF-corrected, not dose-weighted) tilt series with
-        [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
-        with the CTF parameters.
-    2. Fit splines, and measure the radius and the pitch in advance. The pitch is
-       measured by [global-CFT](#global-cft).
-    3. Run this method. $\Delta B$ and the power of the layer line in each tilt image
-       are shown in the logger, and the tilt images are [weighted](#weighting-tilt-images)
-       using the measured $\Delta B$.
-
-    The simulator has a similar method, [`estimate_noise_from_tilt_series`][cylindra.widgets.subwidgets.Simulator.estimate_noise_from_tilt_series].
-    It compares the tilt images with the template images projected to the positions of
-    the molecules, using a wide range of the resolution. The results of these two
-    methods may differ, because
-
-    - the actual decay of the signal is not exactly the same as that of a B-factor, so
-      the result depends on the resolution.
-    - the power of the layer line is not affected by the shift of the tilt images, while
-      the comparison with the templates is.
-
-    Use `measure_bfactor_increment` for the analysis of the lattice parameters, and
-    `estimate_noise_from_tilt_series` for the simulation.
+    where $N_e(k)$ is the critical dose measured at 300 kV
+    ([Grant & Grigorieff, 2015](https://doi.org/10.7554/eLife.06980)). Each tilt image
+    is multiplied by this decay.
 
 ### Correcting the mirror image
 
@@ -443,11 +407,10 @@ Therefore, the measured twist has a bias toward 0&deg;.
 
     - Highly tilted filaments are more prone to erroneous spline fitting in the first
       place.
-    - The signal in the tilt images is supposed to decay by the `bfactor_increment`
-      of the tilt series, and this supposition is crucial for the theory of the mirror
-      image correction. Error in the B-factor increment directly affects the estimation
-      of the contamination parameter, and consequently the accuracy of the mirror image
-      correction.
+    - The signal in the tilt images is supposed to decay by the
+      [cumulative dose](#weighting-tilt-images) of the tilt series, and this supposition
+      is crucial for the theory of the mirror image correction. Double check the dose
+      is correctly set.
 
 ??? info "Theory of mirror image correction"
 

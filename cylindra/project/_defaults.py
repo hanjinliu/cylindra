@@ -20,8 +20,8 @@ class TiltSeriesDefaults(BaseModel):
     """Height of the coarse tomogram in nm."""
     reference_scale: float | None = None
     """Pixel size of the coarse tomogram in nm."""
-    bfactor_increment: float | None = None
-    """Increment of the B-factor (nm^2) from the first to the last tilt image."""
+    dose_per_tilt: float | None = Field(None, ge=0)
+    """Electron dose per tilt image in e/A^2."""
 
 
 class TomogramDefaults(BaseModel):

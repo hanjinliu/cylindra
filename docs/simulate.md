@@ -136,10 +136,8 @@ There are several methods to simulate images from molecules.
     3. The CTF is now applied to each molecule with the defocus at its depth, instead
        of applying the same CTF to the whole images. The CTF correction also considers
        the defocus at each position of the tilt images.
-    4. The B-factor was moved from the CTF parameters to the `bfactor` argument, and now
-       increases with the order of the acquisition by default. Set `bfactor_increment=0`
-       to use the same B-factor for all the tilt images, as in the previous versions. See
-       [B-factor](#b-factor) for the details.
+    4. The B-factor was moved from the CTF parameters to the `bfactor` argument, and the
+       radiation damage is now simulated by default.
     5. `simulate_tomogram_from_tilt_series` now reads the tilt angles and the CTF
        parameters from the files saved by `simulate_tilt_series`. The arguments
        `tilt_range` and `ctf` were removed.
@@ -160,9 +158,9 @@ This method is composed of following steps:
    is the defocus at the center of the tomogram, and the defocus of each molecule is
    determined by its depth in the tilted tomogram. If specified, the simulated CTF at
    the center of the tomogram will be plotted in the logger.
-3. **Apply B-factor** *(optional)*: The projections are blurred by the
-   [B-factor](#b-factor) of each tilt image, which is specified by `bfactor` and
-   `bfactor_increment`.
+3. **Apply decay of the signal** *(optional)*: The projections are blurred by the
+   B-factor and the radiation damage, which are specified by `bfactor` and
+   `acquisition_scheme`.
 4. **Add white Gaussian noise** *(optional)*: White Gaussian noise is added to the tilt
    series images. The [noise level](#noise-level) is specified by `noise_sd_relative`.
    You can specify multiple values for `noise_sd_relative`, as they use the same tilt
@@ -181,27 +179,6 @@ This method is composed of following steps:
 7. **Save as image files**: The simulated tomograms are saved as image files. The
    molecules used for simulation will also be saved as a [project](project_io.md).
 
-#### B-factor
-
-The B-factor $B$ is the decay of the signal at high resolution. The projections are
-multiplied by $e^{-B k^2 / 4}$ in Fourier space, where $k$ is the spatial frequency.
-Using the provided B-factor `bfactor` as $B_0$ and `bfactor_increment` as $\Delta B$, the
-B-factor of each tilt image is given by
-
-$$
-B = B_0 + \Delta B r
-$$
-
-where $r$ is the order of the acquisition, from 0 (the first image) to 1 (the last
-image). $\Delta B$ simulates the radiation damage, which is accumulated during the
-acquisition of the tilt series.
-
-The order is determined from the tilt angles in the JSON file of the
-[tilt series](#3-simulate-tilt-series), in the same way as the
-[analysis](lattice_params.md) of the tilt series. For example, the tilt angles of -6°,
--3°, 0°, 3° and 6° are the 3, 2, 0, 1 and 4-th images, and $r$ is 0.75, 0.5, 0, 0.25 and
-1. Note that the signs of the tilt angles in the JSON file are opposite to those of
-`tilt_range`.
 
 #### Noise level
 
@@ -243,8 +220,8 @@ The simulated image is saved in the cache directory and opened by
 [`open_image`][cylindra.widgets.main.CylindraMainWidget.open_image]. If
 `as_tilt_series=True`, the tilt series is saved and opened by
 [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series] instead.
-In this case, `bfactor_increment` is also used to
-[weight the tilt images](lattice_params.md) in the analysis.
+In this case, the tilt images are
+[weighted by the dose](lattice_params.md#weighting-tilt-images) in the analysis.
 
 !!! note
 
@@ -270,9 +247,12 @@ written to the JSON file and the CTF is corrected when the tilt series is opened
 [`.cylindra-defaults.toml`](open_image.md#directory-specific-defaults) file is also
 saved in the directory, so that the "Scan" button of the dialog fills in the parameters
 determined by the simulation (pixel size, `tomo_hand = -1` and the height of the
-simulated tomogram). The information of the simulation (the pixel size, the
+simulated tomogram). The cumulative dose of each tilt image is also written to the JSON
+file, so that the tilt images are
+[weighted by the dose](lattice_params.md#weighting-tilt-images) when the tilt series is
+opened. The information of the simulation (the pixel size, the
 [template 2D intensity](#template-2d-intensity) of each component, the noise level of
-each tilt series, the CTF parameters, the B-factors and so on) is saved as `simulation-info.json`.
+each tilt series, the CTF parameters, the B-factor and so on) is saved as `simulation-info.json`.
 
 Because `open_tilt_series` expects the tilt series to be light-background, as in the
 cryo-EM images, set `light_background=True` to invert the intensity of the tilt series
@@ -298,7 +278,7 @@ the image ("image-{i}.json"), so they don't have to be specified again. Keep the
 file in the same directory as the image. If the CTF was simulated with `correct="none"`,
 it is corrected by phase flipping after adding the noise, as in
 [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series]. The CTF
-and the [B-factor](#b-factor) are those specified when the tilt series was simulated.
+and the decay of the signal are those specified when the tilt series was simulated.
 
 To add noise, the [template 2D intensity](#template-2d-intensity) is needed. If
 `template_2d_intensity` is not given, it is read from `simulation-info.json` saved by
@@ -315,9 +295,8 @@ The tomogram is saved in the cache directory and opened, as in the case of
 
 :material-arrow-right-thin-circle-outline: GUI: `Simulator widget > Simulate > Estimate noise from tilt series`
 
-This method estimates `noise_sd_relative`, `bfactor` and `bfactor_increment` using a
-experimentally acquired tilt series, so that you can simulate images of similar quality
-and frequency profile.
+This method is mainly used to estimate `noise_sd_relative` for simulating tilt series
+and tomogram.
 
 1. Open the raw (not CTF-corrected) tilt series with
    [`open_tilt_series`][cylindra.widgets.main.CylindraMainWidget.open_tilt_series],
@@ -331,34 +310,26 @@ and frequency profile.
 4. Run this method. The results are shown in the logger.
 
 The templates are projected to the raw tilt images at the positions of the molecules,
-with the CTF at the defocus of each molecule. Using parameters $a_t$ and $\Delta B$,
-each tilt image $I_t$ around the molecules is then described by the projection $P_t$ in
-Fourier space as
+with the CTF at the defocus of each molecule. Each tilt image $I_t$ around the molecules
+is then described by the projection $P_t$ in Fourier space as
 
 $$
-I_t(k) = a_t \, e^{-B_t k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise})
+I_t(k) = a_t \, e^{-B_t k^2 / 4} \, \mathrm{CTF}_t(k) \, P_t(k) + (\mathrm{noise}), \quad B_t = B + r_t \Delta B
 $$
 
-within `resolution_range`.
+within `resolution_range`, where $r_t$ is the order of the acquisition from 0 (the first
+image) to 1 (the last image).
 
-The line is fitted to all the tilt images at once by the maximum likelihood, together
-with the amplitudes $a_t$ and the standard deviation of the noise $\sigma_t$. The slope
-of the line is `bfactor_increment` and the intercept is `bfactor`.
-
-The intercept also includes the difference between the templates and the actual
-structures. To measure `bfactor` without using the templates, use
-`Analysis > B-factor > Measure B-factor by Thon rings`
-([`measure_bfactor_by_thon_rings`][cylindra.widgets.main.CylindraMainWidget.measure_bfactor_by_thon_rings])
-of the main window. It fits the decay of the contrast of the Thon rings in the tilt
-image closest to 0°, and shows the B-factor and the contrast in the logger. The raw tilt
-series and its CTF parameters are needed, but splines and molecules are not.
+The line $B_t$ is fitted to all the tilt images at once by the maximum likelihood,
+together with the amplitudes $a_t$ and the standard deviation of the noise. The slope
+$\Delta B$ is shown as `bfactor_increment` and the intercept $B$ as `bfactor`. The
+intercept also includes the difference between the templates and the actual structures.
 
 The logger also shows
 
 - the noise level of each tilt with the average,
-- the B-factor determined for each tilt image from the molecules, with the fitted line,
-  and
+- the B-factor determined for each tilt image, with the fitted line, and
 - the average decay of the signal with the curve expected from the line.
 
-To simulate images of similar quality, set the estimated `noise_sd_relative`, `bfactor`
-and `bfactor_increment`.
+Note that $B$ and $\Delta B$ represent the **effective** B-factor and likely differ
+from the actual B-factor of the specimen. They capture the combined effects of the alignment error and the template mismatch.

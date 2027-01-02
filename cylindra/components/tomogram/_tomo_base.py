@@ -14,7 +14,6 @@ from numpy.typing import NDArray
 
 from cylindra._config import get_config
 from cylindra._io import lazy_imread
-from cylindra._thon_rings import ThonRingFit, fit_thon_rings
 from cylindra.components.tomogram._binned_loader import BinnedSubtomogramLoader
 from cylindra.const import nm
 from cylindra.utils import parse_tilt_model
@@ -165,61 +164,6 @@ class Tomogram:
             raise ValueError("The tomogram is not opened from a tilt series.")
         self._tilt_series.set_tilt_series(tilt_series)
         return self._clear_multiscaled()
-
-    def set_bfactor_increment(self, bfactor_increment: float) -> list[int]:
-        """Weight the tilt images by the expected decay of the signal.
-
-        The weights are used in all the methods that use the images or the subtomograms
-        reconstructed from the tilt series. The multi-scale images are removed as in
-        `update_tilt_series`.
-
-        Parameters
-        ----------
-        bfactor_increment : float
-            Increment of the B-factor (nm^2) from the first to the last tilt image. Tilt
-            images are not weighted if 0.
-
-        Returns
-        -------
-        list of int
-            Bin sizes of the removed multi-scale images.
-        """
-        if self._tilt_series is None:
-            if bfactor_increment == 0:
-                return []
-            raise ValueError(
-                "Tilt images can be weighted by the B-factor only if the tomogram is "
-                "opened from a tilt series."
-            )
-        if self._tilt_series.bfactor_increment == bfactor_increment:
-            return []
-        self._tilt_series.set_bfactor_increment(bfactor_increment)
-        return self._clear_multiscaled()
-
-    def measure_bfactor_by_thon_rings(
-        self, defocus_factor_range: tuple[float, float] = (0.8, 1.2)
-    ) -> ThonRingFit:
-        """Measure the B-factor of the first tilt image from its Thon rings.
-
-        The first image is the one closest to 0 degree. The B-factor is determined from
-        the decay of the contrast of the Thon rings. Splines and molecules are not
-        needed. This is the B-factor at the beginning of the acquisition, not the
-        increment used in `set_bfactor_increment`.
-
-        This method is only available if the tomogram is opened from a tilt series with
-        the CTF parameters.
-
-        Parameters
-        ----------
-        defocus_factor_range : (float, float), default (0.8, 1.2)
-            Range of the defocus to search, relative to that of the CTF parameters.
-        """
-        if self._tilt_series is None:
-            raise ValueError(
-                "The B-factor can be measured only if the tomogram is opened from a "
-                "tilt series."
-            )
-        return fit_thon_rings(self._tilt_series, defocus_factor_range)
 
     def _clear_multiscaled(self) -> list[int]:
         """Remove the multi-scale images and return their bin sizes."""
@@ -475,7 +419,7 @@ class Tomogram:
         shape: tuple[int, int, int] | None = None,
         tomogram_center: tuple[nm, nm, nm] | None = None,
         ctf: bool = True,
-        bfactor_increment: float = 0.0,
+        dose_per_tilt: float | None = None,
     ) -> Self:
         """Construct a Tomogram object from a tilt series and its coarse tomogram.
 
@@ -525,9 +469,10 @@ class Tomogram:
         ctf : bool, default True
             Whether to perform CTF correction. If false, the CTF parameters of the tilt
             series (file or object) are ignored.
-        bfactor_increment : float, default 0.0
-            Increment of the B-factor (nm^2) from the first to the last tilt image, used
-            to weight the tilt images (see `set_bfactor_increment`).
+        dose_per_tilt : float, optional
+            Electron dose per tilt image in e⁻/Å², used to weight the tilt images. By
+            default, the dose recorded in the tilt series is used, if any. Tilt images
+            are not weighted if 0.
 
         Returns
         -------
@@ -546,6 +491,7 @@ class Tomogram:
             ts = _ts.read_tilt_series(ts_path, scale, ctf=ctf)
         if ts.scale is None:
             raise ValueError("Pixel size of the tilt series is not set.")
+        ts = _ts.set_dose_per_tilt(ts, dose_per_tilt)
         scale = ts.scale
 
         img_ref = reference
@@ -581,7 +527,7 @@ class Tomogram:
             binsizes=binsize,
             name=ts_path.stem if ts_path is not None else img_ref.name,
             ctf=ctf,
-            bfactor_increment=bfactor_increment,
+            dose_per_tilt=dose_per_tilt,
         )
 
         self = cls()

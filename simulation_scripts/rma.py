@@ -5,7 +5,7 @@ smaller than the spacing of the lattice, and aligned by RMA with the default par
 of the GUI. The positions are compared with the true positions. "independent" is the
 best position of each molecule without the restriction. As the weights are also a
 low-pass filter, `--isotropic` adds the control in which all the tilt images are
-weighted by half of the increment, irrespective of the order of the acquisition.
+weighted by half of the maximum dose, irrespective of the order of the acquisition.
 """
 
 from __future__ import annotations
@@ -24,27 +24,28 @@ from _common import (
     save,
     summarize,
 )
-from _monitor import increment_label
+from _monitor import dose_label
 from acryo import BackProjectionLoader, pipe
 from acryo.alignment import ZNCCAlignment
 
+from cylindra._signal_decay import SignalDecay
 from cylindra.components.landscape import Landscape
-from cylindra.components.tomogram._tilt_series import _BFactorWeight
+from cylindra.components.tomogram._tilt_series import _DoseWeight
 
 NAME = "rma"
 KEYS = ["angle", "noise", "method"]
 COLUMNS = ["total", "radial", "longitudinal", "lateral"]
 
 
-def run(data: Dataset, template, increment: float, isotropic: bool, shift, trials: int):
+def run(data: Dataset, template, dose: float, isotropic: bool, shift, trials: int):
     sim, tomo, true = data.sim, data.tomo, data.molecules
-    tomo.set_bfactor_increment(0.0 if isotropic else increment)
+    data.set_dose(0.0 if isotropic else dose)
     loader = tomo.get_subtomogram_loader(true.translate_internal(shift), order=3)
     assert isinstance(loader, BackProjectionLoader)  # opened from the tilt series
     if isotropic:
-        num = len(tomo.tilt_series.tilt_series.tilt_angles)
+        num = tomo.tilt_series.tilt_series.ntilts
         loader = loader.with_reconstruction_filters(
-            _BFactorWeight((increment / 2,) * num)
+            _DoseWeight(SignalDecay((dose * (num - 1) / 2,) * num))
         )
     landscape = Landscape.from_loader(
         loader,
@@ -72,7 +73,7 @@ def run(data: Dataset, template, increment: float, isotropic: bool, shift, trial
         rms = np.sqrt(np.mean(err**2, axis=0))
         rows.append(
             {
-                **data.info, "increment": increment, "isotropic": isotropic,
+                **data.info, "dose": dose, "isotropic": isotropic,
                 "method": method, "molecules": int(inside.sum()),
                 "total": np.sqrt(np.sum(rms**2)),
                 "radial": rms[0], "longitudinal": rms[1], "lateral": rms[2],
@@ -86,23 +87,23 @@ def summarize_weighted(df: pl.DataFrame) -> pl.DataFrame:
 
 
 def summarize_isotropic(df: pl.DataFrame) -> pl.DataFrame:
-    # increment 0 is the control of both
-    sub = df.filter(df["isotropic"] | (df["increment"] == 0))
+    # dose 0 is the control of both
+    sub = df.filter(df["isotropic"] | (df["dose"] == 0))
     return summarize(sub, KEYS, COLUMNS)
 
 
 def summarize_all(df: pl.DataFrame) -> pl.DataFrame:
     """Summary of all the weights for the progress page."""
-    weighted = summarize_weighted(df).with_columns(series=increment_label())
+    weighted = summarize_weighted(df).with_columns(series=dose_label())
     if not df["isotropic"].any():
         return weighted
-    isotropic = summarize_isotropic(df).filter(pl.col("increment") != 0)
-    isotropic = isotropic.with_columns(series=increment_label(" (isotropic)"))
+    isotropic = summarize_isotropic(df).filter(pl.col("dose") != 0)
+    isotropic = isotropic.with_columns(series=dose_label(" (isotropic)"))
     return pl.concat([weighted, isotropic], how="vertical_relaxed")
 
 
 def main():
-    parser = make_parser(__doc__, seeds=6, length=200.0, noises=[5.0])
+    parser = make_parser(__doc__, seeds=6, length=200.0)
     add = parser.add_argument
     add("--isotropic", action="store_true", help="add the low-pass control")
     add(
@@ -118,9 +119,9 @@ def main():
     with monitor_progress(args, NAME, summarize_all) as monitor:
         for data in iter_datasets(args, NAME, monitor):
             shift = data.rng.uniform(-args.max_offset, args.max_offset, 3)
-            for inc in args.increments:
-                for isotropic in [False, True] if args.isotropic and inc else [False]:
-                    rows += run(data, template, inc, isotropic, shift, args.trials)
+            for dose in args.doses:
+                for isotropic in [False, True] if args.isotropic and dose else [False]:
+                    rows += run(data, template, dose, isotropic, shift, args.trials)
             df = save(rows, args, NAME)
 
     print_summary(summarize_weighted(df), args, NAME)

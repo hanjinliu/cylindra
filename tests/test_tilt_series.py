@@ -13,12 +13,13 @@ from acryo import Molecules
 from scipy import ndimage as ndi
 from skimage.registration import phase_cross_correlation
 
-from cylindra._projection import tilt_ranks
+from cylindra._signal_decay import damage_exponent
 from cylindra.components import CylTomogram
 from cylindra.components.tomogram._binned_loader import BinnedSubtomogramLoader
 from cylindra.const import SEAM_SEARCH_RESULT
 from cylindra.const import MoleculesHeader as Mole
 from cylindra.const import PropertyNames as H
+from cylindra.simulate import dose_symmetric_order
 from cylindra.widgets import CylindraMainWidget
 
 from ._const import TEST_DIR
@@ -89,6 +90,33 @@ def tilt_series_files(tmp_path_factory: pytest.TempPathFactory) -> TiltSeriesFil
     shape = np.array([ref_shape[0] * 2, vol.shape[1], 104])
     offset = (shape - 1) / 2 * SCALE - np.array(vol.shape) // 2 * SCALE
     return TiltSeriesFiles(json_path, tmpdir / "ref.mrc", offset)
+
+
+def _set_dose(tomo: CylTomogram, dose_per_tilt: float) -> list[int]:
+    """Set the dose of the tilt series of the tomogram (unknown if 0)."""
+    ts = tomo.tilt_series.tilt_series
+    if dose_per_tilt > 0:
+        order = dose_symmetric_order(ts.tilt_angles)
+        ts = ts.with_dose_per_tilt(dose_per_tilt, acquisition_order=order)
+    else:
+        ts = ts.replace(cumulative_dose=None)
+    return tomo.update_tilt_series(ts)
+
+
+def _write_relion_star(path: Path, image_names, degrees, doses) -> Path:
+    """Write the STAR file of a tilt series of RELION 5."""
+    columns = {
+        "rlnMicrographName": image_names,
+        "rlnTomoNominalStageTiltAngle": degrees,
+        "rlnTomoNominalTiltAxisAngle": [0.0] * len(degrees),
+        "rlnMicrographPreExposure": doses,
+    }
+    header = "".join(f"_{c} #{i}\n" for i, c in enumerate(columns, start=1))
+    rows = "".join(
+        " ".join(map(str, r)) + "\n" for r in zip(*columns.values(), strict=True)
+    )
+    path.write_text(f"data_TS_01\n\nloop_\n{header}{rows}\n")
+    return path
 
 
 def _corr(a, b) -> float:
@@ -293,18 +321,16 @@ def test_analysis_with_tilt_series(tilt_series_files: TiltSeriesFiles):
     tomo.tilt_series.release_cache()
 
 
-def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
+def test_dose_weighting(tilt_series_files: TiltSeriesFiles):
     tomo = CylTomogram.from_tilt_series(
         tilt_series_files.json,
         ip.imread(tilt_series_files.reference),
         tomo_hand=TOMO_HAND,
     )
     src = tomo.tilt_series
-    assert src.bfactor_increment == 0.0
+    # not weighted if the dose is unknown
+    assert src.max_dose is None
     assert src.loader.reconstruction_filters == ()
-    with pytest.raises(ValueError):
-        tomo.set_bfactor_increment(-1.0)
-    assert src.bfactor_increment == 0.0
 
     tomo.add_spline(COORDS_13PF + tilt_series_files.offset)
     spl = tomo.splines[0]
@@ -319,22 +345,21 @@ def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
     tomo.get_multiscale(2, add=True)
 
     # reconstructed images are removed, but the preprocessed tilt images are not
-    assert tomo.set_bfactor_increment(100.0) == [2]
-    assert tomo.set_bfactor_increment(100.0) == []
+    assert _set_dose(tomo, 3.0) == [2]
     assert tomo.multiscaled == []
-    assert src.bfactor_increment == 100.0
+    assert src.max_dose == 120.0
     assert src.is_cache_enabled
     assert src.loader._images.get(1)[1] is images
 
     # each tilt is multiplied by the decay of the signal
     (weight,) = src.loader.reconstruction_filters
-    ranks = tilt_ranks(src.tilt_series.tilt_angles)
+    doses = src.tilt_series.cumulative_dose
     fy = np.array([[0.0], [0.3]], dtype=np.float32)
     fx = np.array([[0.0, 0.1, 0.4]], dtype=np.float32)
-    for index in (np.argmin(ranks), np.argmax(ranks), 3):
+    for index in (np.argmin(doses), np.argmax(doses), 3):
         np.testing.assert_allclose(
             weight(fy, fx, index),
-            np.exp(-100.0 * ranks[index] * (fy**2 + fx**2) / 4),
+            np.exp(-damage_exponent(np.hypot(fy, fx), doses[index])),
             rtol=1e-5,
         )
     img1 = np.asarray(tomo._get_multiscale_or_original(1)[10:20, 90:110, 40:60])
@@ -355,19 +380,52 @@ def test_bfactor_weighting(tilt_series_files: TiltSeriesFiles):
     assert not np.allclose(pw0, pw1, rtol=1e-2)
     assert tomo.infer_polarity(i=0) == ori
 
-    # the weights are kept, but the ranks are determined by the new tilt angles
+    # the weights are kept if only the alignment is updated
     ts = src.tilt_series
     tomo.update_tilt_series(ts.replace(tilt_angles=ts.tilt_angles + 20.0))
-    (new_weight,) = src.loader.reconstruction_filters
-    assert new_weight != weight
-    tomo.update_tilt_series(ts)
     assert src.loader.reconstruction_filters == (weight,)
+    tomo.update_tilt_series(ts)
     tomo.refine(i=0)
-    tomo.set_bfactor_increment(0.0)
+    # the dose of each image is used in the halves
+    tomo.with_halves()
+    halves = [ldr.reconstruction_filters[0].decay.doses for ldr in src.half_loaders()]
+    assert sorted(itertools.chain(*halves)) == sorted(doses)
+    _set_dose(tomo, 0.0)
     assert src.loader.reconstruction_filters == ()
     img2 = np.asarray(tomo._get_multiscale_or_original(1)[10:20, 90:110, 40:60])
     np.testing.assert_allclose(img0, img2, atol=1e-6)
     src.release_cache()
+
+
+def test_set_dose_per_tilt():
+    from acryo.projection import TiltSeries
+
+    from cylindra.components.tomogram._tilt_series import (
+        infer_dose_per_tilt,
+        set_dose_per_tilt,
+    )
+
+    ts = TiltSeries(tilt_angles=[-6.0, -3.0, 0.0, 3.0, 6.0], tilt_axis_angle=0.0)
+    assert infer_dose_per_tilt(ts) is None
+    assert set_dose_per_tilt(ts, None) is ts
+    # the order is supposed to be dose-symmetric if unknown
+    with pytest.warns(UserWarning, match="dose-symmetric"):
+        out = set_dose_per_tilt(ts, 2.0)
+    np.testing.assert_allclose(out.cumulative_dose, [6, 4, 0, 2, 8])
+    out = set_dose_per_tilt(ts.replace(acquisition_order=[0, 1, 2, 3, 5]), 2.0)
+    np.testing.assert_allclose(out.cumulative_dose, [0, 2, 4, 6, 10])
+
+    # the 5th image (12 e/A^2) is excluded
+    recorded = ts.replace(cumulative_dose=[9.0, 6.0, 0.0, 3.0, 15.0])
+    assert infer_dose_per_tilt(recorded) == pytest.approx(3.0)
+    assert set_dose_per_tilt(recorded, None) is recorded
+    out = set_dose_per_tilt(recorded, 3.0)
+    np.testing.assert_allclose(out.cumulative_dose, recorded.cumulative_dose)
+    out = set_dose_per_tilt(recorded, 2.0)
+    np.testing.assert_allclose(out.cumulative_dose, [6, 4, 0, 2, 10])
+    assert set_dose_per_tilt(recorded, 0.0).cumulative_dose is None
+    with pytest.raises(ValueError, match="non-negative"):
+        set_dose_per_tilt(ts, -1.0)
 
 
 def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
@@ -379,10 +437,9 @@ def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
         tilt_series_files.json,
         ip.imread(tilt_series_files.reference),
         tomo_hand=TOMO_HAND,
-        bfactor_increment=100.0,
     )
     src = tomo.tilt_series
-    assert src.bfactor_increment == 100.0
+    _set_dose(tomo, 3.0)
     mole = Molecules.from_csv(TEST_DIR / "test_project_13pf" / "Mole-0.csv")
     mole = mole.translate(tilt_series_files.offset)
     loader = tomo.get_subtomogram_loader(mole)
@@ -396,8 +453,9 @@ def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
     assert out.shape == img.shape
     assert out.dtype == np.float32
     ratio = np.fft.fftn(out, axes=(1, 2, 3)) / np.fft.fftn(img, axes=(1, 2, 3))
-    freq2 = (3 / 13 / SCALE) ** 2 + (2 / 14 / SCALE) ** 2
-    expected = np.mean([np.exp(-b / 2 * freq2) for b in weight.bfactors]) ** -0.5
+    freq = np.hypot(3 / 13 / SCALE, 2 / 14 / SCALE)
+    doses = np.array(weight.decay.doses)
+    expected = np.mean(np.exp(-2 * damage_exponent(freq) * doses)) ** -0.5
     np.testing.assert_allclose(ratio[:, 0, 3, 2], expected, rtol=1e-3)
     np.testing.assert_allclose(ratio[:, 0, 0, 0], 1.0, rtol=1e-3)
 
@@ -412,20 +470,17 @@ def test_average_of_weighted_subtomograms(tilt_series_files: TiltSeriesFiles):
     np.testing.assert_allclose(ratio[0, 3, 2], expected, rtol=1e-3)
 
     # nothing to do if not weighted
-    tomo.set_bfactor_increment(0.0)
+    _set_dose(tomo, 0.0)
     normalizer = AverageNormalizer.from_loader(tomo.get_subtomogram_loader(mole))
     assert normalizer(img, SCALE) is img
     src.release_cache()
 
 
-def test_bfactor_weighting_needs_tilt_series():
+def test_mirror_image_correction_needs_tilt_series():
     tomo = CylTomogram.imread(TEST_DIR / "13pf_MT.tif", scale=SCALE)
     tomo.add_spline(COORDS_13PF)
     tomo.make_anchors(0, n=2)
     tomo.splines[0].radius = 10.6
-    assert tomo.set_bfactor_increment(0.0) == []
-    with pytest.raises(ValueError, match="tilt series"):
-        tomo.set_bfactor_increment(100.0)
     with pytest.raises(ValueError, match="tilt series"):
         tomo.local_cft_params(i=0, correct_mirror_image=True)
     with pytest.raises(ValueError, match="tilt series"):
@@ -555,11 +610,12 @@ def test_mirror_image_correction_in_cft(tilt_series_files: TiltSeriesFiles):
     tomo.make_anchors(0, n=2)
     spl.radius = 10.6
     # the contamination is small, as the spline is about 15 degrees from the tilt axis
-    for bfactor_increment, kwargs in [
+    for dose_per_tilt, kwargs in [
         (0.0, {}),
-        (100.0, {"radial_templates": "global"}),
+        # the effect must be larger than the resolution of the peak detection
+        (10.0, {"radial_templates": "global"}),
     ]:
-        tomo.set_bfactor_increment(bfactor_increment)
+        _set_dose(tomo, dose_per_tilt)
         df0 = tomo.local_cft_params(i=0, update=False, **kwargs)
         df1 = tomo.local_cft_params(i=0, correct_mirror_image=True, **kwargs)
         assert all(df1[H.npf] == 13)
@@ -863,13 +919,8 @@ def test_open_tilt_series(
     assert spl.props.get_glob(H.npf) == 13
 
     spacing_old = spl.props.get_glob(H.spacing)
-    ui.set_bfactor_increment(100.0)
-    assert src.bfactor_increment == 100.0
-    assert "B-factor increment" in ui.GeneralInfo.image_info.value
-    ui.macro.undo()
-    assert src.bfactor_increment == 0.0
-    ui.macro.redo()
-    assert src.bfactor_increment == 100.0
+    assert "Max dose: Unknown" in ui.GeneralInfo.image_info.native.toPlainText()
+    _set_dose(tomo, 3.0)
     ui._runner.run(
         splines=[0],
         bin_size=1,
@@ -914,7 +965,11 @@ def test_open_tilt_series(
     assert not src.is_cache_enabled
     assert len(src._chunks._data) == 0
     assert tomo.tilt_series.binsizes == [1]
-    assert tomo.tilt_series.bfactor_increment == 100.0
+    # the dose is saved, and used for the weights
+    assert tomo.tilt_series.max_dose == 120.0
+    assert len(tomo.tilt_series.loader.reconstruction_filters) == 1
+    info = ui.GeneralInfo.image_info.native.toPlainText()
+    assert "Max dose: 120.0 e⁻/Å²" in info
     assert tomo.tilt_series.loader.tomo_hand == TOMO_HAND
     assert _cached_binsizes(tomo) == set()
     np.testing.assert_allclose(tomo.tilt_series.tomogram_center, src.tomogram_center)
@@ -1559,8 +1614,8 @@ def test_batch_with_tilt_series(
     ui.add_molecules(mole.translate(tilt_series_files.offset), name="Mole-0")
     # projects of the tilt series in a directory and in a zip file
     paths = [tmp_path / "project-0", tmp_path / "project-1.zip"]
-    for path, bfactor_increment in zip(paths, [0.0, 80.0], strict=True):
-        ui.set_bfactor_increment(bfactor_increment)
+    for path, dose_per_tilt in zip(paths, [0.0, 3.0], strict=True):
+        _set_dose(ui.tomogram, dose_per_tilt)
         ui.save_project(path)
 
     ui.batch.constructor.add_projects(paths, clear=True)
@@ -1581,7 +1636,7 @@ def test_batch_with_tilt_series(
     sub_loaders = list(loader.loaders)
     assert len(sub_loaders) == 2
     assert all(isinstance(ldr, BackProjectionLoader) for ldr in sub_loaders)
-    # the tilt images are weighted by the value of each project
+    # the tilt images are weighted by the dose of each project
     assert [len(ldr.reconstruction_filters) for ldr in sub_loaders] == [0, 1]
     np.testing.assert_allclose(
         sub_loaders[0].tomogram_center, ui.tomogram.tilt_series.tomogram_center
@@ -1664,6 +1719,8 @@ def test_open_tilt_series_dialog(
 
     from acryo.projection import TiltSeries
 
+    from cylindra.project import CylindraProject
+
     # the default settings are written next to the tilt series
     shutil.copy(tilt_series_files.json.parent / "ts.mrc", tmp_path / "ts.mrc")
     json_path = shutil.copy(tilt_series_files.json, tmp_path / "ts.json")
@@ -1681,10 +1738,10 @@ def test_open_tilt_series_dialog(
         reference_scale=2.104,  # bin 2
         tomo_hand=TOMO_HAND,
         tomo_height=38.0,  # nm, 18 slices of 2.104 nm
+        dose_per_tilt=3.0,
         bin_size=[1],
         filter=None,
         save_coarse_tomogram=True,
-        bfactor_increment=50.0,
     )
     assert str(ui.macro[-1]).startswith("ui.open_tilt_series(")
     src = ui.tomogram.tilt_series
@@ -1693,19 +1750,31 @@ def test_open_tilt_series_dialog(
     ref_path = tmp_path / "ts_rec_bin2.mrc"
     assert ref_path.exists()
     assert not src.has_unsaved_reference
-    assert src.bfactor_increment == 50.0
+    assert src.max_dose == 120.0
+
+    # the dose is saved in the project, as it is not in the tilt series file
+    assert not src.has_unsaved_tilt_series
+    ui.save_project(tmp_path / "project")
+    prj = CylindraProject.from_file(tmp_path / "project")
+    assert prj.tilt_series.dose_per_tilt == 3.0
+    assert "dose_per_tilt=3.0" in prj._open_image_script()
+    loaded = prj.load_tomogram(tmp_path / "project").tilt_series
+    (weight,) = src.loader.reconstruction_filters
+    assert loaded.loader.reconstruction_filters == (weight,)
+    assert prj.load_tilt_series_loader().reconstruction_filters == (weight,)
     # the coarse tomogram is shown with inverted contrast
     np.testing.assert_allclose(
         ui._reserved_layers.image_data, -np.asarray(src.reference)
     )
 
     # the default settings are used next time
+    assert dialog.dose_per_tilt == 2.0
     dialog.scan_header_or_defaults()
+    assert dialog.dose_per_tilt == 3.0
     assert not dialog.create_reference
     assert Path(dialog.reference_path) == ref_path
     assert dialog.tomo_hand == TOMO_HAND
     assert dialog.tomo_height == pytest.approx(38.0)
-    assert dialog.bfactor_increment == 50.0
     assert dialog.reference_scale == pytest.approx(2.104)
     assert float(dialog.scale.scale_value) == pytest.approx(SCALE, abs=1e-4)
 
@@ -1804,7 +1873,7 @@ def test_open_simulated_tilt_series_frame(ui: CylindraMainWidget, tmp_path: Path
         tilt_range=(-60.0, 60.0),
         n_tilt=11,
         bfactor=0,
-        bfactor_increment=0,
+        acquisition_scheme={"dose_per_tilt": 0},
         light_background=True,
     )
     ui.open_tilt_series(
@@ -1953,6 +2022,50 @@ def test_chunk_cache():
     assert cache.get("a") is None
 
 
+def test_scan_relion_tilt_series(ui: CylindraMainWidget, tmp_path: Path):
+    """The pixel size and the dose are filled using the STAR file of RELION."""
+    # paths in the STAR file are relative to the project directory
+    image_dir = tmp_path / "MotionCorr" / "job002"
+    star_dir = tmp_path / "AlignTiltSeries" / "job005" / "tilt_series"
+    image_dir.mkdir(parents=True)
+    star_dir.mkdir(parents=True)
+    degrees = np.arange(-15.0, 16.0, 3.0)
+    rng = np.random.default_rng(0)
+    for i in range(degrees.size):
+        with mrcfile.new(image_dir / f"{i}.mrc") as f:
+            f.set_data(rng.normal(size=(40, 30)).astype(np.float32))
+            f.voxel_size = 8.0
+    # not the same as the dose-symmetric scheme assumed by default
+    order = np.array([10, 9, 8, 3, 2, 0, 1, 4, 5, 6, 7])
+    doses = order * 3.05
+    names = [f"MotionCorr/job002/{i}.mrc" for i in range(degrees.size)]
+    path = _write_relion_star(star_dir / "TS_01.star", names, degrees, doses)
+
+    dialog = ui.FileMenu.open_tilt_series_loader()
+    dialog.path = path
+    dialog.scan_header_or_defaults()
+    assert dialog.dose_per_tilt == pytest.approx(3.05)
+    assert float(dialog.scale.scale_value) == pytest.approx(0.8)
+    # not changed if the dose is not recorded
+    dialog.dose_per_tilt = 1.5
+    dialog.path = _write_relion_star(
+        star_dir / "TS_02.star", names, degrees, [0.0] * degrees.size
+    )
+    dialog.scan_header_or_defaults()
+    assert dialog.dose_per_tilt == 1.5
+
+    kwargs = {"reference_scale": 1.6, "tomo_height": 16.0, "bin_size": [1]}
+    for dose_per_tilt in [None, 3.05]:
+        ui.open_tilt_series(path, **kwargs, dose_per_tilt=dose_per_tilt)
+        ts = ui.tomogram.tilt_series.tilt_series
+        np.testing.assert_allclose(ts.cumulative_dose, doses)
+        np.testing.assert_array_equal(ts.acquisition_order, order)
+    ui.open_tilt_series(path, **kwargs, dose_per_tilt=0.0)
+    assert ui.tomogram.tilt_series.max_dose is None
+    ts = ui.tomogram.tilt_series.tilt_series
+    np.testing.assert_array_equal(ts.acquisition_order, order)
+
+
 def test_infer_tilt_series_scale(tmp_path: Path):
     from acryo.projection import TiltSeries
 
@@ -1972,11 +2085,10 @@ def test_infer_tilt_series_scale(tmp_path: Path):
     assert _infer_scale_for_tilt_series(tmp_path / "TS_01.edf") == pytest.approx(0.25)
     # RELION 5
     star_path = tmp_path / "TS_01.star"
-    star_path.write_text(
-        "data_\n\nloop_\n_rlnMicrographName #1\n_rlnTomoNominalStageTiltAngle #2\n"
-        f"{image_path.as_posix()} 3.0\n{image_path.as_posix()} -3.0\n"
-    )
+    names = [f"{i}@{image_path.as_posix()}" for i in (1, 2)]
+    _write_relion_star(star_path, names, [3.0, -3.0], [0.0, 3.0])
     assert _infer_scale_for_tilt_series(star_path) == pytest.approx(0.25)
+    assert _get_tilt_series_image_path(star_path) == image_path.as_posix()
     # acryo TiltSeries: the pixel size in the JSON file is used
     json_path = tmp_path / "tilt_series.json"
     ts = TiltSeries(

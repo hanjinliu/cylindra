@@ -126,6 +126,42 @@ class CTFParams(ValuedContainerWidget[CTFDict]):
             widget.enabled = dont
 
 
+class AcquisitionSchemeDict(TypedDict):
+    dose_per_tilt: float
+
+
+class AcquisitionSchemeParams(ValuedContainerWidget[AcquisitionSchemeDict]):
+    """Widget for the parameters of the acquisition of a simulated tilt series."""
+
+    def __init__(self, value=Undefined, **kwargs):
+        self._dose_per_tilt = FloatSpinBox(
+            value=3.0,
+            min=0.0,
+            max=1000.0,
+            step=0.1,
+            label="Dose per tilt (e⁻/Å²)",
+            tooltip="Electron dose of each tilt image. No radiation damage if 0.",
+        )
+        kwargs.setdefault("labels", True)
+        kwargs.setdefault("layout", "vertical")
+        super().__init__(widgets=[self._dose_per_tilt], **kwargs)
+
+        @self._dose_per_tilt.changed.connect
+        def _on_value_change():
+            self.changed.emit(self.get_value())
+
+        with self.changed.blocked():
+            self.set_value(value)
+
+    def get_value(self) -> AcquisitionSchemeDict:
+        return {"dose_per_tilt": self._dose_per_tilt.value}
+
+    def set_value(self, value):
+        if value is None or value == Undefined:
+            return
+        self._dose_per_tilt.value = value.get("dose_per_tilt", 0.0)
+
+
 class ProtofilamentEdit(ScrollableContainer[Container[SpinBox]]):
     """Widget for editing protofilament prepend/append numbers."""
 

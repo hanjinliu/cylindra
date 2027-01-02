@@ -321,7 +321,7 @@ class SplinesMenu(ChildWidget):
         def show_splines_as_meshes(
             self,
             color_by: str = "spacing",
-            interval: Annotated[nm, {"min": 0.1, "step": 0.1}] = 4.0,
+            interval: Annotated[nm, {"min": 0.1, "step": 0.1, "label": "interval (nm)"}] = 4.0,
             interpolation: Annotated[int, {"choices": INTERPOLATION_CHOICES}] = 0,
             contrast_limits: Annotated[Optional[tuple[float, float]], {"text": "Auto contrast"}] = None,
             colorbar: Annotated[bool, {"text": "Show colorbar"}] = True,
@@ -332,11 +332,12 @@ class SplinesMenu(ChildWidget):
             Parameters
             ----------
             color_by : str, optional
-                Name of the feature to colorize the surface.
+                Name of the feature to colorize the surface. Leave empty to not colorize.
             interval : nm, default 4.0
-                Interval of the spline to sample.
+                Interval of the spline to sample mesh vertices.
             interpolation : int, default 0
-                Interpolation order for points between the anchors.
+                Interpolation order for points between the anchors. Used for coloring
+                the mesh vertices.
             contrast_limits : tuple of (float, float), optional
                 Initial contrast limits for the value given by `color_by`. Note that
                 the contrast limits can be adjusted after the surface layer is added
@@ -843,14 +844,6 @@ class AnalysisMenu(ChildWidget):
         set_radius = abstractapi()
         measure_local_radius = abstractapi()
         measure_radius_by_molecules = abstractapi()
-
-    @magicmenu(name="B-factor")
-    class BFactor(ChildWidget):
-        """Measure or set B-factor and its increment."""
-
-        measure_bfactor_by_thon_rings = abstractapi()
-        measure_bfactor_increment = abstractapi()
-        set_bfactor_increment = abstractapi()
 
     local_cft_analysis = abstractapi()
     global_cft_analysis = abstractapi()

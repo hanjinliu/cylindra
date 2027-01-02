@@ -16,7 +16,7 @@ from scipy import fft as sfft
 from scipy import ndimage as ndi
 
 from cylindra._dask import compute, delayed
-from cylindra._projection import tilt_bfactors
+from cylindra._signal_decay import SignalDecay
 from cylindra.const import nm
 from cylindra.utils import ceilint, roundint
 
@@ -94,7 +94,7 @@ def contamination_for_vector(
     radius: nm,
     radius_range: tuple[nm, nm],
     depth: nm,
-    bfactors: NDArray[np.floating] | None = None,
+    decay: SignalDecay | None = None,
 ) -> NDArray[np.complex128]:
     """Contamination of the mirror image for a cylinder of the given orientation.
 
@@ -130,9 +130,9 @@ def contamination_for_vector(
         Radial range of the polar image.
     depth : nm
         Length of the polar image.
-    bfactors : (T,) array, optional
-        B-factors (nm^2) of the signal in the tilt images. Only the difference between
-        the images is important.
+    decay : SignalDecay, optional
+        Decay of the signal in the tilt images. Only the difference between the images
+        is important.
 
     Returns
     -------
@@ -150,7 +150,7 @@ def contamination_for_vector(
     voxel, insertion = reconstruction.get_insertion(spacing * _VOXEL_RATIO)
     size = insertion.slice_shape[0]
     profiles = _project_protofilament(
-        frame, reconstruction, ctf, bfactors, _SIGMA_RATIO * spacing, size, voxel
+        frame, reconstruction, ctf, decay, _SIGMA_RATIO * spacing, size, voxel
     )
 
     # Image of the protofilament of angle b at each (r, a) of the polar image
@@ -316,8 +316,8 @@ class MirrorImageCorrector:
         How the tomogram is reconstructed from the tilt images.
     ctf : TiltSeriesCTF, optional
         The CTF of the tilt images.
-    bfactors : (T,) array
-        B-factors (nm^2) of the signal in the tilt images.
+    decay : SignalDecay
+        Decay of the signal in the tilt images.
     vecs, centers : (N, 3) array
         Orientations and centers (voxel) of the cylinder in each segment. The polar
         image is divided evenly into N segments along the y axis.
@@ -333,7 +333,7 @@ class MirrorImageCorrector:
 
     reconstruction: ChunkReconstruction
     ctf: TiltSeriesCTF | None
-    bfactors: NDArray[np.float64]
+    decay: SignalDecay
     vecs: NDArray[np.floating]
     centers: NDArray[np.floating]
     npfs: NDArray[np.int32]
@@ -362,7 +362,7 @@ class MirrorImageCorrector:
                 radius=self.radius,
                 radius_range=self.radius_range,
                 depth=self.depth,
-                bfactors=self.bfactors,
+                decay=self.decay,
             )
             for vec, center in zip(self.vecs, self.centers, strict=True)
         ]
@@ -376,7 +376,7 @@ class MirrorImageModel:
     ----------
     source : TiltSeriesSource
         The tilt series of the tomogram. The signal in the tilt images is supposed to
-        decay by its `bfactor_increment`.
+        decay by its cumulative dose, if known.
     binsize : int
         Bin size of the tomogram.
     """
@@ -385,9 +385,7 @@ class MirrorImageModel:
         tilt_series = source.tilt_series
         self._reconstruction = ChunkReconstruction.from_source(source, binsize)
         self._ctf = tilt_series.ctf
-        self._bfactors = tilt_bfactors(
-            tilt_series.tilt_angles, 0.0, source.bfactor_increment
-        )
+        self._decay = SignalDecay.from_tilt_series(tilt_series)
 
     def local(
         self,
@@ -432,7 +430,7 @@ class MirrorImageModel:
         return MirrorImageCorrector(
             self._reconstruction,
             self._ctf,
-            self._bfactors,
+            self._decay,
             spl.map(positions, der=1),
             spl.map(positions) / self._reconstruction.scale,
             np.arange(npf_range.min, npf_range.max + 1, dtype=np.int32),
@@ -477,15 +475,13 @@ def _project_protofilament(
     frame: NDArray[np.float64],
     reconstruction: ChunkReconstruction,
     ctf: TiltSeriesCTF | None,
-    bfactors: NDArray[np.floating] | None,
+    decay: SignalDecay | None,
     sigma: nm,
     size: int,
     scale: nm,
 ) -> _ProtofilamentProjections:
     """Project a protofilament, whose cross section is a Gaussian of `sigma`."""
     rotations = reconstruction.rotations
-    if bfactors is None:
-        bfactors = np.zeros(len(rotations))
     # The profiles are sampled finely enough for the linear interpolation, in the range
     # that covers the diagonal of the images.
     nsamples, step = 16 * size, scale / 4
@@ -499,7 +495,9 @@ def _project_protofilament(
         ey, ex = directions[t] = np.array([-axis[1], axis[0]]) / length
         # The protofilament is thicker in the direction of the beam by 1 / length. This
         # is limited, as the protofilaments are not infinitely long in fact.
-        spectrum = amp * np.exp(-bfactors[t] * freq**2 / 4) / max(length, 0.1)
+        spectrum = amp / max(length, 0.1)
+        if decay is not None:
+            spectrum *= decay(freq, t)
         if ctf is not None:
             spectrum *= np.abs(_ctf_model(ctf, t).simulate(freq))
         for filt in reconstruction.filters:

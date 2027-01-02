@@ -78,9 +78,7 @@ from cylindra.widgets._annotated import (
     assert_list_of_layers,
 )
 from cylindra.widgets._callbacks import (
-    on_bfactor_increment_measured,
     on_ctf_finished,
-    on_thon_rings_measured,
 )
 from cylindra.widgets._main_utils import (
     AutoSaver,
@@ -125,9 +123,6 @@ _OffsetType = Annotated[
     tuple[nm, float] | Literal["by_phase"] | None, {"widget_type": OffsetEdit}
 ]
 
-_BFactorIncrement = Annotated[
-    float, {"label": "B-factor increment (nm²)", "min": 0.0, "max": 1000.0, "step": 1.0}
-]
 _CorrectMirrorImage = Annotated[
     bool, {"text": "Correct the mirror image by the missing wedge"}
 ]
@@ -724,7 +719,7 @@ class CylindraMainWidget(MagicTemplate):
         filter: Annotated[ImageFilter | None, {"bind": _ts_loader.filter}] = None,
         save_coarse_tomogram: Annotated[bool, {"bind": _ts_loader.save_reference}] = False,
         halves: Annotated[Literal["odd_even", "checkerboard"] | None, {"bind": _ts_loader.halves}] = None,
-        bfactor_increment: Annotated[float, {"bind": _ts_loader.bfactor_increment}] = 0.0,
+        dose_per_tilt: Annotated[float, {"bind": _ts_loader.dose_per_tilt}] = None,
     ):  # fmt: skip
         """Open a tilt series and reconstruct its coarse tomogram.
 
@@ -765,7 +760,10 @@ class CylindraMainWidget(MagicTemplate):
             If given ("odd_even"), split the tilt series into halves by this method to
             use the methods that need half tomograms, such as `detect_defects`. See
             `CylTomogram.with_halves` for details ("checkerboard" is not supported yet).
-        {bfactor_increment}
+        dose_per_tilt : float, optional
+            Electron dose per tilt image in e⁻/Å², used to weight the tilt images. By
+            default, the dose recorded in the file is used, if any. Tilt images are not
+            weighted if 0. Set 0 if the tilt images are already dose-weighted.
         """
         from cylindra.components.tomogram import _tilt_series as _ts
 
@@ -784,12 +782,17 @@ class CylindraMainWidget(MagicTemplate):
         )
         tomo = CylTomogram.from_tilt_series(
             path, ref, scale=scale, tomo_hand=tomo_hand, binsize=bin_size, shape=shape,
-            ctf=ctf, bfactor_increment=bfactor_increment,
+            ctf=ctf, dose_per_tilt=dose_per_tilt,
         )  # fmt: skip
         if halves is not None:
             tomo.with_halves(halves)
         if save_coarse_tomogram:
             # prepare cylindra-default
+            dose_line = (
+                f"dose_per_tilt = {dose_per_tilt}\n"
+                if dose_per_tilt is not None
+                else ""
+            )
             path.with_name(".cylindra-defaults.toml").write_text(
                 f"scale = {tomo.scale:.4f}\n"
                 'image_reference = "{}_rec_bin*.mrc"\n'
@@ -799,7 +802,7 @@ class CylindraMainWidget(MagicTemplate):
                 f"tomo_hand = {tomo_hand}\n"
                 f"tomo_height = {tomo_height}\n"
                 f"reference_scale = {reference_scale}\n"
-                f"bfactor_increment = {float(bfactor_increment)}\n"
+                f"{dose_line}"
             )
         self._init_macro_state()
         cb = self._send_tomogram_to_viewer.with_args(tomo, filter)
@@ -828,7 +831,7 @@ class CylindraMainWidget(MagicTemplate):
         filter: Annotated[ImageFilter | None, {"bind": _ts_loader.filter}] = None,
         invert_reference: Annotated[bool, {"bind": _ts_loader.invert_reference}] = True,
         halves: Annotated[Literal["odd_even", "checkerboard"] | None, {"bind": _ts_loader.halves}] = None,
-        bfactor_increment: Annotated[float, {"bind": _ts_loader.bfactor_increment}] = 0.0,
+        dose_per_tilt: Annotated[float | None, {"bind": _ts_loader.dose_per_tilt}] = None,
     ):  # fmt: skip
         """Open a tilt series with its coarse tomogram.
 
@@ -863,7 +866,10 @@ class CylindraMainWidget(MagicTemplate):
             If given ("odd_even"), split the tilt series into halves by this method to
             use the methods that need half tomograms, such as `detect_defects`. See
             `CylTomogram.with_halves` for details ("checkerboard" is not supported yet).
-        {bfactor_increment}
+        dose_per_tilt : float, optional
+            Electron dose per tilt image in e⁻/Å², used to weight the tilt images. By
+            default, the dose recorded in the file is used, if any. Tilt images are not
+            weighted if 0. Set 0 if the tilt images are already dose-weighted.
         """
         from cylindra.components.tomogram import _tilt_series as _ts
 
@@ -875,7 +881,7 @@ class CylindraMainWidget(MagicTemplate):
             tomo_hand=tomo_hand,
             binsize=bin_size,
             ctf=ctf,
-            bfactor_increment=bfactor_increment,
+            dose_per_tilt=dose_per_tilt,
         )
         if halves is not None:
             tomo.with_halves(halves)
@@ -2626,119 +2632,6 @@ class CylindraMainWidget(MagicTemplate):
                 return tracker.as_undo_callback()
 
         return _global_cft_analysis_on_return
-
-    @set_design(text="Measure B-factor by Thon ring", location=_sw.AnalysisMenu.BFactor)
-    @thread_worker.with_progress(desc="Measuring B-factor by Thon rings")
-    def measure_bfactor_by_thon_rings(
-        self,
-        defocus_factor_range: Annotated[tuple[float, float], {"label": "defocus factor range", "options": {"min": 0.1, "max": 10.0, "step": 0.1}}] = (0.8, 1.2),
-    ):  # fmt: skip
-        """Measure the B-factor of the tilt image closest to 0 degree by Thon rings.
-
-        The B-factor is determined from the decay of the contrast of the Thon rings.
-        This is the B-factor at the beginning of the acquisition (`bfactor` of the
-        simulator), not the increment used to weight the tilt images. Only available for
-        tomograms opened from tilt series with the CTF parameters.
-
-        Parameters
-        ----------
-        defocus_factor_range : (float, float), default (0.8, 1.2)
-            Range of the defocus to search, relative to that of the CTF parameters.
-        """
-        result = self.tomogram.measure_bfactor_by_thon_rings(defocus_factor_range)
-        return on_thon_rings_measured.with_args(result)
-
-    @set_design(text="Measure B-factor increment", location=_sw.AnalysisMenu.BFactor)
-    @thread_worker.with_progress(desc="Measuring B-factor increment")
-    def measure_bfactor_increment(
-        self,
-        splines: SplinesType = None,
-        segment_length: Annotated[nm, {"label": "segment length (nm)", "min": 20.0, "max": 1000.0, "step": 5.0}] = 100.0,
-        margin: Annotated[nm, {"label": "margin (nm)", "min": 0.0, "max": 50.0, "step": 1.0}] = 6.0,
-        soft_edge: Annotated[nm, {"label": "soft edge (nm)", "min": 1.0, "max": 50.0, "step": 1.0}] = 12.0,
-        min_significance: Annotated[float, {"min": 0.0, "max": 100.0, "step": 0.5}] = 8.0,
-        update_now: Annotated[bool, {"text": "Update the tilt series now"}] = True,
-    ):  # fmt: skip
-        """Measure the B-factor increment of the tilt series using splines.
-
-        The power of the layer line of the pitch (~4 nm for microtubules) is measured in
-        each raw tilt image along the splines. The increment of the B-factor from the
-        first to the last tilt image is determined from its decay, and is used to weight
-        the tilt images (see `set_bfactor_increment`) if `update_now` is true. All the
-        given splines are used together to determine a single value. Only available for
-        tomograms opened from tilt series. The radius and the pitch of the splines must
-        be measured in advance.
-
-        Parameters
-        ----------
-        {splines}
-        segment_length : float, default 100.0
-            Splines are divided into segments of this length (nm). Shorter segments are
-            less sensitive to the error of the splines, but the layer line is weaker.
-        margin : float, default 6.0
-            The window around the spline is flat up to the radius plus this distance
-            (nm).
-        soft_edge : float, default 12.0
-            Width (nm) of the soft edge of the window outside the flat part.
-        min_significance : float, default 8.0
-            Minimum power of the layer line divided by its error. An error is raised if
-            the significance is lower than this value.
-        update_now : bool, default True
-            If true, tilt series will be updated with the measured B-factor increment
-            immediately. Existing results may be affected, so re-analysis must be
-            performed by the user if needed.
-        """
-        splines = self._norm_splines(splines)
-        result = self.tomogram.measure_bfactor_increment(
-            splines,
-            segment_length=segment_length,
-            margin=margin,
-            soft_edge=soft_edge,
-            min_significance=min_significance,
-        )
-
-        @thread_worker.callback
-        def _on_return():
-            on_bfactor_increment_measured(result, splines)
-            if update_now:
-                return self._update_bfactor_increment(max(result.bfactor_increment, 0))
-
-        return _on_return
-
-    @set_design(text="Set B-factor increment", location=_sw.AnalysisMenu.BFactor)
-    def set_bfactor_increment(self, bfactor_increment: _BFactorIncrement = 0.0):
-        """Set the B-factor increment used to weight the tilt images.
-
-        Tilt images taken later have weaker signal at high resolution. Each tilt image
-        is multiplied by the expected decay of the signal before the reconstruction, so
-        that the results of all the methods that use the images or the subtomograms
-        reconstructed from the tilt series will be affected. The existing results, such
-        as splines and their properties, are not updated.
-
-        Parameters
-        ----------
-        {bfactor_increment}
-        """
-        return self._update_bfactor_increment(bfactor_increment)
-
-    def _update_bfactor_increment(self, value: float):
-        tomo = self.tomogram
-        ts = tomo.tilt_series
-        old = 0.0 if ts is None else ts.bfactor_increment
-
-        def _apply(val: float):
-            removed = tomo.set_bfactor_increment(val)
-            if removed:
-                _Logger.print(
-                    f"Multi-scale images of bin size {removed} are removed. They are "
-                    "reconstructed from the weighted tilt images on demand."
-                )
-            self.GeneralInfo._refer_tomogram(tomo)
-            if self.SplineControl.need_resample:
-                self.sample_subtomograms()
-
-        _apply(value)
-        return undo_callback(_apply).with_args(old).with_redo(lambda: _apply(value))
 
     @set_design(text="Local FT analysis", location=_sw.AnalysisMenu)
     @thread_worker.with_progress(desc="Local Fourier transform", total=_NSPLINES)
