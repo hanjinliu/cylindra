@@ -454,7 +454,7 @@ def _infer_dose_per_tilt(path, scale: float | None) -> float | None:
         ts = _read_relion_tilt_series(path)
     else:
         try:
-            ts = _ts.read_tilt_series(path, scale, ctf=False, local_alignment="none")
+            ts = _ts.read_tilt_series(path, scale, ctf=False)
         except (OSError, ValueError, KeyError):
             # incomplete files will raise an error when they are opened
             return None
@@ -494,38 +494,6 @@ def _ctf_info(ctf: "TiltSeriesCTF | None") -> str:
     if astigmatism > 0:
         out += f", astigmatism ≤ {astigmatism:.2f} μm"
     return out
-
-
-def _local_alignment_info(ts: "TiltSeries") -> str:
-    """Summary of the local shifts of the tilt series, in the order of application.
-
-    The affine transformation of each tilt (`AffineShifts2D`) is not included, as it
-    is a part of the global alignment, such as the change of magnification in the
-    transforms of IMOD (.xf), which is read regardless of the local alignments.
-    """
-    from acryo.projection import AffineShifts2D, LocalAlignment, LocalShifts2D
-
-    parts = list[str]()
-    model = ts.local_shifts_2d
-    while model is not None:
-        if isinstance(model, LocalAlignment):
-            # such as the local alignments of IMOD
-            gy, gx = model.grid_shape
-            parts.append(f"{gy} × {gx} local areas ({model.mode})")
-        elif isinstance(model, AffineShifts2D):
-            pass
-        elif isinstance(model, LocalShifts2D):
-            # such as the refinement by `refine_tilt_series`
-            gy, gx = model.control_points.shape[2:]
-            parts.append(f"{gy} × {gx} shift grid")
-        else:
-            parts.append(type(model).__name__)
-        model = getattr(model, "base", None)
-    if ts.local_shifts is not None:
-        parts.append("3D shifts")
-    if not parts:
-        return "None"
-    return " + ".join(reversed(parts))
 
 
 def _max_dose_info(dose: float | None) -> str:
@@ -581,7 +549,6 @@ class GeneralInfo(MagicTemplate):
                 fpath += f'<br><span style="color: gray;">Reference:</span> {Path(ref_path).as_posix()}'  # fmt: skip
             tilt_series_info = (
                 f'<br><span style="color: gray;">CTF:</span> {_ctf_info(ts.tilt_series.ctf)}'
-                f'<br><span style="color: gray;">Local alignment:</span> {_local_alignment_info(ts.tilt_series)}'
                 f'<br><span style="color: gray;">Max dose:</span> {_max_dose_info(ts.max_dose)}'
             )  # fmt: skip
             if ts.halves_method is not None:

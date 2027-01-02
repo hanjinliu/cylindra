@@ -7,7 +7,7 @@ import warnings
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable, Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, get_args
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from acryo import BackProjectionLoader
     from acryo.backend import Backend
-    from acryo.projection import TiltSeries
+    from acryo.projection import LocalShiftModel, TiltSeries
     from acryo.projection._io import TiltImageSource
 
 HalvesMethod = Literal["odd_even", "checkerboard"]
@@ -854,7 +854,10 @@ def read_tilt_series(
     path: str | Path,
     scale: nm | None = None,
     ctf: bool = True,
-    local_alignment: Literal["none", "shift", "full"] = "shift",
+    # NOTE: Enabling local alignment sometimes creates artifacts in the reconstruction.
+    # It is negligible for subtomogram averaging, but is detectable with local-CFT
+    # (oscillation of spacing, wrong npf on the border of chunks, etc).
+    local_alignment: Literal["none", "shift", "full"] = "none",
 ) -> TiltSeries:
     """Read a tilt series.
 
@@ -871,8 +874,9 @@ def read_tilt_series(
     ctf : bool, default True
         Whether to perform CTF correction. If false, the CTF parameters of the tilt
         series are not read (or removed from the JSON file).
-    local_alignment : {"none", "shift"}, default "shift"
-        Local alignment method for IMOD tilt series.
+    local_alignment : {"none", "shift", "full"}, default "none"
+        How the local alignments of IMOD are used. Those saved in the JSON file are also
+        ignored if "none".
     """
     from acryo.projection import TiltSeries
 
@@ -887,6 +891,9 @@ def read_tilt_series(
             ts = ts.replace(scale=scale)
         if not ctf and ts.ctf is not None:
             ts = ts.replace(ctf=None)
+        ts = ts.replace(
+            local_shifts_2d=_set_local_alignment(ts.local_shifts_2d, local_alignment)
+        )
     elif path.suffix == ".edf":
         if scale is None:
             raise ValueError("Pixel size ('scale') is required for IMOD tilt series.")
@@ -903,6 +910,24 @@ def read_tilt_series(
     if ts.scale is None:
         raise ValueError(f"Pixel size of the tilt series {path} is not set.")
     return ts
+
+
+def _set_local_alignment(
+    model: LocalShiftModel | None, mode: Literal["none", "shift", "full"]
+) -> LocalShiftModel | None:
+    """Set the mode of the local alignments of IMOD, or remove them if "none".
+
+    The other models, such as the change of magnification of each tilt, are kept.
+    """
+    from acryo.projection import LocalAlignment
+
+    if model is None:
+        return None
+    if (base := getattr(model, "base", None)) is not None:
+        model = replace(model, base=_set_local_alignment(base, mode))
+    if isinstance(model, LocalAlignment):
+        return model.base if mode == "none" else replace(model, mode=mode)
+    return model
 
 
 def save_tilt_series(tilt_series: TiltSeries, path: str | Path) -> None:
