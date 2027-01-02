@@ -2745,7 +2745,7 @@ method is likely to fail. You will usually need to select 3 - 5 filaments that a
 </div>
 <h3 id="template-based-tilt-series-refinement">Template-based Tilt Series Refinement</h3>
 <p><img alt="✨" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2728.svg" title=":sparkles:" /> <em>New in v1.3.0</em></p>
-<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="refine_tilt_series(layers, size=None, max_shift=2.0, rotation=(0, 0), grid_shape=(1, 1), smoothness=0.01, ctf=True, bin_size=1, update_coarse_tomogram=True)" href="../../api/widgets/sta/#cylindra.widgets.sta.SubtomogramAveraging.refine_tilt_series"><code>refine_tilt_series</code></a></p>
+<p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> API: <a class="autorefs autorefs-internal" title="refine_tilt_series(layers, size=None, max_shift=2.0, rotation=(0, 0), ctf=True, bin_size=1, update_coarse_tomogram=True)" href="../../api/widgets/sta/#cylindra.widgets.sta.SubtomogramAveraging.refine_tilt_series"><code>refine_tilt_series</code></a></p>
 <p><span aria-hidden="true" class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.03 12c0-4.41-3.62-8.03-8.03-8.03S3.97 7.59 3.97 12s3.62 8.03 8.03 8.03 8.03-3.62 8.03-8.03M22 12c0 5.54-4.46 10-10 10S2 17.54 2 12 6.46 2 12 2s10 4.46 10 10m-8.46 1v3l3.96-4-3.96-4v3H6.5v2"/></svg></span> GUI: <code>STA widget &gt; Alignment &gt; Refine tilt series</code></p>
 <p>The subtomograms of all the selected layers are averaged as the reference of all the
 molecules. The projections of the average placed at the molecules are compared with the
@@ -2759,11 +2759,6 @@ tilt images, and the shifts of each tilt image are refined.</p>
 <li>"size (nm)" is the size of the average. If not given, it tries to use the size
    of the template image.</li>
 <li>"max shift (nm)" is the maximum shift of the tilt images.</li>
-<li>"grid shape (y, x)" is the number of control points of the local shifts along y
-   and x of the tilt images. <code>(1, 1)</code> means a uniform shift of each tilt image.
-   Otherwise, the shifts are refined as a smooth field over each tilt image.</li>
-<li>"smoothness" is the weight of the smoothness prior of the local shifts. Larger
-   value is more robust against noise and fewer molecules.</li>
 <li>If "apply CTF" is checked, the CTF is applied to the projections of the
    average, with the defocus of each molecule in each tilt (changed by its depth
    in the microscope). The tilt series must have the CTF parameters.</li>
@@ -2784,23 +2779,6 @@ series.</p>
 <p>For periodic structures such as microtubules, "max shift (nm)" should be smaller
 than half of the period (about 2 nm for the 4-nm repeat of tubulin), otherwise the
 tilt images may be aligned to the neighboring repeat.</p>
-</div>
-<div class="admonition danger">
-<p class="admonition-title">Danger</p>
-<p>Do not measure lattice parameters after refining the tilt series with local
-alignment (<code>grid_shape &gt; (1, 1)</code>), as tilt series will be overfitted to the initial
-position of molecules. For example, if molecules are created using global-CFT
-parameters with the default setting of <a href="../../molecules/spline_to_molecules/#molecules-on-the-cylinder-surface"><code>map_monomers</code></a>,
-molecules are initialized with the equal spacing along the spline, so the tilt
-series refinement will be biased towards the homogeneous lattice.</p>
-<ul>
-<li>If you are to measure lattice parameters after tilt series refinement, set
-  <code>grid_shape</code> to <code>(1, 1)</code>.</li>
-<li>If you need local alignment before measuring lattice parameters, use independent
-  molecules. For example, use splines 0, 2, 3 to create molecules for local
-  alignment, and then measure the lattice parameters on spline 1.</li>
-<li>Local alignment can be combined with averaging-based methods, such as seam-search.</li>
-</ul>
 </div>
 <p>The refined tilt series alignment (and the reconstructed coarse tomogram, if checked in
 the dialog) are saved in the project directory (<code>tilt_series.json</code> and <code>coarse_tomogram.mrc</code>)

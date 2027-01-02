@@ -9959,7 +9959,14 @@
 <span class="normal">4910</span>
 <span class="normal">4911</span>
 <span class="normal">4912</span>
-<span class="normal">4913</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span>
+<span class="normal">4913</span>
+<span class="normal">4914</span>
+<span class="normal">4915</span>
+<span class="normal">4916</span>
+<span class="normal">4917</span>
+<span class="normal">4918</span>
+<span class="normal">4919</span>
+<span class="normal">4920</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span>
     <span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span>
     <span class="n">stylesheet</span><span class="o">=</span><span class="n">_STYLE</span><span class="p">,</span>
     <span class="n">name</span><span class="o">=</span><span class="s2">"cylindra"</span><span class="p">,</span>
@@ -11605,7 +11612,7 @@
         <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
         <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
         <span class="n">degree_precision</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
         <span class="n">edge_sigma</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">nm</span><span class="p">],</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Do not mask image"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"edge σ"</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
         <span class="n">max_shift</span><span class="p">:</span> <span class="n">nm</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
@@ -11653,7 +11660,7 @@
         <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
         <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
         <span class="n">max_shift</span><span class="p">:</span> <span class="n">nm</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
     <span class="p">):</span>  <span class="c1"># fmt: skip</span>
 <span class="w">        </span><span class="sd">"""Fit splines to the cylinder by centroid of sub-volumes.</span>
@@ -11867,7 +11874,7 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"maximum interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
-        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
+        <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
         <span class="n">corr_allowed</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"correlation allowed"</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.9</span><span class="p">,</span>
         <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">monomer_diameter_prior</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">nm</span><span class="p">],</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"No prior"</span><span class="p">,</span> <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"value"</span><span class="p">:</span> <span class="mf">5.35</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">},</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"monomer diameter prior (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -14128,13 +14135,15 @@
         <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">callback</span>
         <span class="k">def</span><span class="w"> </span><span class="nf">_out</span><span class="p">():</span>
             <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span><span class="si">}</span><span class="s2"> beads found"</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">add_molecules</span><span class="p">(</span>
+            <span class="n">layer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_molecules</span><span class="p">(</span>
                 <span class="n">Molecules</span><span class="p">(</span><span class="n">pos</span><span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="s2">"Beads"</span><span class="p">,</span>
                 <span class="n">face_color</span><span class="o">=</span><span class="s2">"#00000000"</span><span class="p">,</span>
                 <span class="n">size</span><span class="o">=</span><span class="n">diameter</span> <span class="o">*</span> <span class="mf">1.6</span><span class="p">,</span>
                 <span class="n">border_width</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="n">layer</span><span class="o">.</span><span class="n">view_ndim</span> <span class="o">=</span> <span class="mi">2</span>
+            <span class="n">layer</span><span class="o">.</span><span class="n">border_color</span> <span class="o">=</span> <span class="s2">"cyan"</span>
 
         <span class="k">return</span> <span class="n">_out</span>
 
@@ -14150,7 +14159,7 @@
         <span class="c1"># NOTE: `MoleculesLayerType` has a validator, with which magicclass does not run</span>
         <span class="c1"># the unrecorded methods in the worker.</span>
         <span class="n">layer</span><span class="p">:</span> <span class="n">MoleculesLayer</span><span class="p">,</span>
-        <span class="n">save_path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">JSON</span><span class="p">],</span>
+        <span class="n">save_path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">JSON</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">/beads_erased.json"</span><span class="p">,</span>
         <span class="n">diameter_erase</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"diameter to erase (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">13.0</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Erase gold beads from the tilt images.</span>
@@ -14164,7 +14173,8 @@
 <span class="sd">        layer : MoleculesLayer</span>
 <span class="sd">            Layer of the beads, such as the one created by `find_beads`.</span>
 <span class="sd">        save_path : Path</span>
-<span class="sd">            Path to the new tilt series JSON file.</span>
+<span class="sd">            Path to the new tilt series JSON file. The path can start with `{}` to</span>
+<span class="sd">            indicate the directory of the original tilt series file.</span>
 <span class="sd">        diameter_erase : nm, default 10.0</span>
 <span class="sd">            Diameter of the disks erased from the tilt images in nm. It should be</span>
 <span class="sd">            slightly larger than that of the beads.</span>
@@ -14174,6 +14184,10 @@
 
         <span class="n">layer</span> <span class="o">=</span> <span class="n">assert_layer</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent_viewer</span><span class="p">)</span>
         <span class="n">save_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">save_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">save_path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">):</span>
+            <span class="n">save_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
+                <span class="n">save_path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">as_posix</span><span class="p">())</span>
+            <span class="p">)</span>
         <span class="n">ts</span> <span class="o">=</span> <span class="n">erase_beads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="p">,</span> <span class="n">layer</span><span class="o">.</span><span class="n">molecules</span><span class="o">.</span><span class="n">pos</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="n">diameter_erase</span><span class="p">)</span>
         <span class="n">save_tilt_series</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">save_path</span><span class="p">)</span>
         <span class="n">src</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">tilt_series</span>
@@ -15140,14 +15154,7 @@ all the existing local properties.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/main.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4487</span>
-<span class="normal">4488</span>
-<span class="normal">4489</span>
-<span class="normal">4490</span>
-<span class="normal">4491</span>
-<span class="normal">4492</span>
-<span class="normal">4493</span>
-<span class="normal">4494</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4494</span>
 <span class="normal">4495</span>
 <span class="normal">4496</span>
 <span class="normal">4497</span>
@@ -15155,7 +15162,14 @@ all the existing local properties.</p>
 <span class="normal">4499</span>
 <span class="normal">4500</span>
 <span class="normal">4501</span>
-<span class="normal">4502</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">4502</span>
+<span class="normal">4503</span>
+<span class="normal">4504</span>
+<span class="normal">4505</span>
+<span class="normal">4506</span>
+<span class="normal">4507</span>
+<span class="normal">4508</span>
+<span class="normal">4509</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">add_molecules</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -19104,7 +19118,7 @@ string of comma-separated integers/slices (e.g. <code>3, N - 3</code>,
 
 
 <h3 id="cylindra.widgets.main.CylindraMainWidget.erase_beads" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">erase_beads</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">save_path</span><span class="p">,</span> <span class="n">diameter_erase</span><span class="o">=</span><span class="mf">13.0</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">erase_beads</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">save_path</span><span class="o">=</span><span class="s1">'</span><span class="si">{}</span><span class="s1">/beads_erased.json'</span><span class="p">,</span> <span class="n">diameter_erase</span><span class="o">=</span><span class="mf">13.0</span><span class="p">)</span></code>
 
 </h3>
 
@@ -19153,11 +19167,12 @@ The beads are erased every time the JSON file is opened.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path to the new tilt series JSON file.</p>
+                <p>Path to the new tilt series JSON file. The path can start with <code>{}</code> to
+indicate the directory of the original tilt series file.</p>
               </div>
             </td>
             <td>
-                <em>required</em>
+                  <code>&#39;{}/beads_erased.json&#39;</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -19183,9 +19198,7 @@ slightly larger than that of the beads.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/main.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4431</span>
-<span class="normal">4432</span>
-<span class="normal">4433</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4433</span>
 <span class="normal">4434</span>
 <span class="normal">4435</span>
 <span class="normal">4436</span>
@@ -19233,7 +19246,14 @@ slightly larger than that of the beads.</p>
 <span class="normal">4478</span>
 <span class="normal">4479</span>
 <span class="normal">4480</span>
-<span class="normal">4481</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">_sw</span><span class="o">.</span><span class="n">ImageMenu</span><span class="o">.</span><span class="n">PreprocessingMenu</span><span class="p">)</span>
+<span class="normal">4481</span>
+<span class="normal">4482</span>
+<span class="normal">4483</span>
+<span class="normal">4484</span>
+<span class="normal">4485</span>
+<span class="normal">4486</span>
+<span class="normal">4487</span>
+<span class="normal">4488</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">_sw</span><span class="o">.</span><span class="n">ImageMenu</span><span class="o">.</span><span class="n">PreprocessingMenu</span><span class="p">)</span>
 <span class="nd">@do_not_record</span><span class="p">(</span><span class="n">recursive</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Erasing beads"</span><span class="p">)</span>
 <span class="nd">@confirm</span><span class="p">(</span>
@@ -19245,7 +19265,7 @@ slightly larger than that of the beads.</p>
     <span class="c1"># NOTE: `MoleculesLayerType` has a validator, with which magicclass does not run</span>
     <span class="c1"># the unrecorded methods in the worker.</span>
     <span class="n">layer</span><span class="p">:</span> <span class="n">MoleculesLayer</span><span class="p">,</span>
-    <span class="n">save_path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">JSON</span><span class="p">],</span>
+    <span class="n">save_path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">JSON</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">/beads_erased.json"</span><span class="p">,</span>
     <span class="n">diameter_erase</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"diameter to erase (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">13.0</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Erase gold beads from the tilt images.</span>
@@ -19259,7 +19279,8 @@ slightly larger than that of the beads.</p>
 <span class="sd">    layer : MoleculesLayer</span>
 <span class="sd">        Layer of the beads, such as the one created by `find_beads`.</span>
 <span class="sd">    save_path : Path</span>
-<span class="sd">        Path to the new tilt series JSON file.</span>
+<span class="sd">        Path to the new tilt series JSON file. The path can start with `{}` to</span>
+<span class="sd">        indicate the directory of the original tilt series file.</span>
 <span class="sd">    diameter_erase : nm, default 10.0</span>
 <span class="sd">        Diameter of the disks erased from the tilt images in nm. It should be</span>
 <span class="sd">        slightly larger than that of the beads.</span>
@@ -19269,6 +19290,10 @@ slightly larger than that of the beads.</p>
 
     <span class="n">layer</span> <span class="o">=</span> <span class="n">assert_layer</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent_viewer</span><span class="p">)</span>
     <span class="n">save_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">save_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">save_path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">):</span>
+        <span class="n">save_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
+            <span class="n">save_path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">as_posix</span><span class="p">())</span>
+        <span class="p">)</span>
     <span class="n">ts</span> <span class="o">=</span> <span class="n">erase_beads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="p">,</span> <span class="n">layer</span><span class="o">.</span><span class="n">molecules</span><span class="o">.</span><span class="n">pos</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="n">diameter_erase</span><span class="p">)</span>
     <span class="n">save_tilt_series</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">save_path</span><span class="p">)</span>
     <span class="n">src</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tomogram</span><span class="o">.</span><span class="n">tilt_series</span>
@@ -20253,7 +20278,9 @@ positives if any, before running <code>erase_beads</code>.</p>
 <span class="normal">4426</span>
 <span class="normal">4427</span>
 <span class="normal">4428</span>
-<span class="normal">4429</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">_sw</span><span class="o">.</span><span class="n">ImageMenu</span><span class="o">.</span><span class="n">PreprocessingMenu</span><span class="p">)</span>
+<span class="normal">4429</span>
+<span class="normal">4430</span>
+<span class="normal">4431</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">_sw</span><span class="o">.</span><span class="n">ImageMenu</span><span class="o">.</span><span class="n">PreprocessingMenu</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Finding beads"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">find_beads</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -20283,13 +20310,15 @@ positives if any, before running <code>erase_beads</code>.</p>
     <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">callback</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_out</span><span class="p">():</span>
         <span class="n">_Logger</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span><span class="si">}</span><span class="s2"> beads found"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">add_molecules</span><span class="p">(</span>
+        <span class="n">layer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_molecules</span><span class="p">(</span>
             <span class="n">Molecules</span><span class="p">(</span><span class="n">pos</span><span class="p">),</span>
             <span class="n">name</span><span class="o">=</span><span class="s2">"Beads"</span><span class="p">,</span>
             <span class="n">face_color</span><span class="o">=</span><span class="s2">"#00000000"</span><span class="p">,</span>
             <span class="n">size</span><span class="o">=</span><span class="n">diameter</span> <span class="o">*</span> <span class="mf">1.6</span><span class="p">,</span>
             <span class="n">border_width</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">layer</span><span class="o">.</span><span class="n">view_ndim</span> <span class="o">=</span> <span class="mi">2</span>
+        <span class="n">layer</span><span class="o">.</span><span class="n">border_color</span> <span class="o">=</span> <span class="s2">"cyan"</span>
 
     <span class="k">return</span> <span class="n">_out</span>
 </code></pre></div></td></tr></table></div>
@@ -20302,7 +20331,7 @@ positives if any, before running <code>erase_beads</code>.</p>
 
 
 <h3 id="cylindra.widgets.main.CylindraMainWidget.fit_splines" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">fit_splines</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">degree_precision</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">edge_sigma</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">fit_splines</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">degree_precision</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">edge_sigma</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span></code>
 
 </h3>
 
@@ -20384,7 +20413,7 @@ positives if any, before running <code>erase_beads</code>.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                  <code>0.8</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -20495,7 +20524,7 @@ must be "almost" fitted in dense mode.</p>
     <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
     <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
-    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
     <span class="n">degree_precision</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="n">edge_sigma</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">nm</span><span class="p">],</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Do not mask image"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"edge σ"</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
     <span class="n">max_shift</span><span class="p">:</span> <span class="n">nm</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
@@ -20545,7 +20574,7 @@ must be "almost" fitted in dense mode.</p>
 
 
 <h3 id="cylindra.widgets.main.CylindraMainWidget.fit_splines_by_centroid" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">fit_splines_by_centroid</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">fit_splines_by_centroid</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span></code>
 
 </h3>
 
@@ -20627,7 +20656,7 @@ must be "almost" fitted in dense mode.</p>
               </div>
             </td>
             <td>
-                  <code>1.0</code>
+                  <code>0.8</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -20696,7 +20725,7 @@ must be "almost" fitted in dense mode.</p>
     <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
     <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
     <span class="n">max_shift</span><span class="p">:</span> <span class="n">nm</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
 <span class="p">):</span>  <span class="c1"># fmt: skip</span>
 <span class="w">    </span><span class="sd">"""Fit splines to the cylinder by centroid of sub-volumes.</span>
@@ -20796,14 +20825,7 @@ must be "almost" fitted in dense mode.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/main.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4504</span>
-<span class="normal">4505</span>
-<span class="normal">4506</span>
-<span class="normal">4507</span>
-<span class="normal">4508</span>
-<span class="normal">4509</span>
-<span class="normal">4510</span>
-<span class="normal">4511</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">4511</span>
 <span class="normal">4512</span>
 <span class="normal">4513</span>
 <span class="normal">4514</span>
@@ -20814,7 +20836,14 @@ must be "almost" fitted in dense mode.</p>
 <span class="normal">4519</span>
 <span class="normal">4520</span>
 <span class="normal">4521</span>
-<span class="normal">4522</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">4522</span>
+<span class="normal">4523</span>
+<span class="normal">4524</span>
+<span class="normal">4525</span>
+<span class="normal">4526</span>
+<span class="normal">4527</span>
+<span class="normal">4528</span>
+<span class="normal">4529</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_loader</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -27806,7 +27835,7 @@ config.</p>
 
 
 <h3 id="cylindra.widgets.main.CylindraMainWidget.refine_splines" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">refine_splines</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">corr_allowed</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">monomer_diameter_prior</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">refine_splines</span><span class="p">(</span><span class="n">splines</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_interval</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">err_max</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">corr_allowed</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">monomer_diameter_prior</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -27872,7 +27901,7 @@ config.</p>
               </div>
             </td>
             <td>
-                  <code>0.8</code>
+                  <code>0.5</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -27983,7 +28012,7 @@ top 90% will be used.</p>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">splines</span><span class="p">:</span> <span class="n">SplinesType</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_interval</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"maximum interval (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
-    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.8</span><span class="p">,</span>
+    <span class="n">err_max</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max fit error (nm)"</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="n">corr_allowed</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"correlation allowed"</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.9</span><span class="p">,</span>
     <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">monomer_diameter_prior</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">nm</span><span class="p">],</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"No prior"</span><span class="p">,</span> <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"value"</span><span class="p">:</span> <span class="mf">5.35</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">},</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"monomer diameter prior (nm)"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>

@@ -6199,18 +6199,7 @@
 <span class="normal">3206</span>
 <span class="normal">3207</span>
 <span class="normal">3208</span>
-<span class="normal">3209</span>
-<span class="normal">3210</span>
-<span class="normal">3211</span>
-<span class="normal">3212</span>
-<span class="normal">3213</span>
-<span class="normal">3214</span>
-<span class="normal">3215</span>
-<span class="normal">3216</span>
-<span class="normal">3217</span>
-<span class="normal">3218</span>
-<span class="normal">3219</span>
-<span class="normal">3220</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="normal">3209</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@magicclass</span><span class="p">(</span><span class="n">widget_type</span><span class="o">=</span><span class="s2">"scrollable"</span><span class="p">,</span> <span class="n">use_native_menubar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="nd">@_shared_doc</span><span class="o">.</span><span class="n">update_cls</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SubtomogramAveraging</span><span class="p">(</span><span class="n">ChildWidget</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Widget for subtomogram averaging."""</span>
@@ -8207,8 +8196,6 @@
         <span class="n">size</span><span class="p">:</span> <span class="n">_SubVolumeSize</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">max_shift</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max shift (nm)"</span><span class="p">,</span> <span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">50.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
         <span class="n">rotation</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"rotation max/step (deg)"</span><span class="p">}]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
-        <span class="n">grid_shape</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"grid shape (y, x)"</span><span class="p">,</span> <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mi">20</span><span class="p">}}]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="n">smoothness</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.001</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
         <span class="n">ctf</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"apply CTF"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">update_coarse_tomogram</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -8230,13 +8217,6 @@
 <span class="sd">            Maximum shift of the tilt images in nm.</span>
 <span class="sd">        rotation : (float, float)</span>
 <span class="sd">            Maximum rotation and the step of the tilt images in degrees.</span>
-<span class="sd">        grid_shape : (int, int)</span>
-<span class="sd">            Number of control points of the local shifts along y and x of the tilt</span>
-<span class="sd">            images. (1, 1) means a uniform shift of each tilt image. Otherwise, the</span>
-<span class="sd">            shifts are refined as a smooth field over each tilt image.</span>
-<span class="sd">        smoothness : float</span>
-<span class="sd">            Weight of the smoothness prior of the local shifts. Larger value is more</span>
-<span class="sd">            robust against noise and fewer molecules.</span>
 <span class="sd">        ctf : bool, default True</span>
 <span class="sd">            If true, the CTF is applied to the projections of the average, with the</span>
 <span class="sd">            defocus of each molecule in each tilt, considering its depth. The tilt</span>
@@ -8268,8 +8248,6 @@
         <span class="n">new</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">refine_tilt_series</span><span class="p">(</span>
             <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">avg</span><span class="p">)],</span>
             <span class="n">max_shift</span><span class="o">=</span><span class="n">max_shift</span><span class="p">,</span>
-            <span class="n">grid_shape</span><span class="o">=</span><span class="n">grid_shape</span><span class="p">,</span>
-            <span class="n">smoothness</span><span class="o">=</span><span class="n">smoothness</span><span class="p">,</span>
             <span class="n">rotation</span><span class="o">=</span><span class="n">rotation</span><span class="p">,</span>
             <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
             <span class="n">freq_weight</span><span class="o">=</span><span class="n">fsc</span><span class="p">,</span>
@@ -11912,7 +11890,18 @@ the aligned tilt series.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2762</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2751</span>
+<span class="normal">2752</span>
+<span class="normal">2753</span>
+<span class="normal">2754</span>
+<span class="normal">2755</span>
+<span class="normal">2756</span>
+<span class="normal">2757</span>
+<span class="normal">2758</span>
+<span class="normal">2759</span>
+<span class="normal">2760</span>
+<span class="normal">2761</span>
+<span class="normal">2762</span>
 <span class="normal">2763</span>
 <span class="normal">2764</span>
 <span class="normal">2765</span>
@@ -12088,18 +12077,7 @@ the aligned tilt series.</p>
 <span class="normal">2935</span>
 <span class="normal">2936</span>
 <span class="normal">2937</span>
-<span class="normal">2938</span>
-<span class="normal">2939</span>
-<span class="normal">2940</span>
-<span class="normal">2941</span>
-<span class="normal">2942</span>
-<span class="normal">2943</span>
-<span class="normal">2944</span>
-<span class="normal">2945</span>
-<span class="normal">2946</span>
-<span class="normal">2947</span>
-<span class="normal">2948</span>
-<span class="normal">2949</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
+<span class="normal">2938</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
 <span class="nd">@thread_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Aligning the tilt series"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">align_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16254,7 +16232,18 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3043</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3032</span>
+<span class="normal">3033</span>
+<span class="normal">3034</span>
+<span class="normal">3035</span>
+<span class="normal">3036</span>
+<span class="normal">3037</span>
+<span class="normal">3038</span>
+<span class="normal">3039</span>
+<span class="normal">3040</span>
+<span class="normal">3041</span>
+<span class="normal">3042</span>
+<span class="normal">3043</span>
 <span class="normal">3044</span>
 <span class="normal">3045</span>
 <span class="normal">3046</span>
@@ -16266,18 +16255,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3052</span>
 <span class="normal">3053</span>
 <span class="normal">3054</span>
-<span class="normal">3055</span>
-<span class="normal">3056</span>
-<span class="normal">3057</span>
-<span class="normal">3058</span>
-<span class="normal">3059</span>
-<span class="normal">3060</span>
-<span class="normal">3061</span>
-<span class="normal">3062</span>
-<span class="normal">3063</span>
-<span class="normal">3064</span>
-<span class="normal">3065</span>
-<span class="normal">3066</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3055</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_mask</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16425,7 +16403,18 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3068</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3057</span>
+<span class="normal">3058</span>
+<span class="normal">3059</span>
+<span class="normal">3060</span>
+<span class="normal">3061</span>
+<span class="normal">3062</span>
+<span class="normal">3063</span>
+<span class="normal">3064</span>
+<span class="normal">3065</span>
+<span class="normal">3066</span>
+<span class="normal">3067</span>
+<span class="normal">3068</span>
 <span class="normal">3069</span>
 <span class="normal">3070</span>
 <span class="normal">3071</span>
@@ -16447,18 +16436,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 <span class="normal">3087</span>
 <span class="normal">3088</span>
 <span class="normal">3089</span>
-<span class="normal">3090</span>
-<span class="normal">3091</span>
-<span class="normal">3092</span>
-<span class="normal">3093</span>
-<span class="normal">3094</span>
-<span class="normal">3095</span>
-<span class="normal">3096</span>
-<span class="normal">3097</span>
-<span class="normal">3098</span>
-<span class="normal">3099</span>
-<span class="normal">3100</span>
-<span class="normal">3101</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+<span class="normal">3090</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_subtomograms</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16514,16 +16492,16 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3032</span>
-<span class="normal">3033</span>
-<span class="normal">3034</span>
-<span class="normal">3035</span>
-<span class="normal">3036</span>
-<span class="normal">3037</span>
-<span class="normal">3038</span>
-<span class="normal">3039</span>
-<span class="normal">3040</span>
-<span class="normal">3041</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">3021</span>
+<span class="normal">3022</span>
+<span class="normal">3023</span>
+<span class="normal">3024</span>
+<span class="normal">3025</span>
+<span class="normal">3026</span>
+<span class="normal">3027</span>
+<span class="normal">3028</span>
+<span class="normal">3029</span>
+<span class="normal">3030</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@nogui</span>
 <span class="nd">@do_not_record</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_template</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span> <span class="n">template_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -16647,7 +16625,7 @@ Calculation will take much longer for larger <code>upsample_factor</code>.</p>
 
 
 <h3 id="cylindra.widgets.sta.SubtomogramAveraging.refine_tilt_series" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">refine_tilt_series</span><span class="p">(</span><span class="n">layers</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">rotation</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">grid_shape</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">smoothness</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">update_coarse_tomogram</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">refine_tilt_series</span><span class="p">(</span><span class="n">layers</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_shift</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">rotation</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">ctf</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">bin_size</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">update_coarse_tomogram</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h3>
 
@@ -16736,41 +16714,6 @@ projections.</p>
             </td>
             <td>
                   <code>(0, 0)</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>grid_shape</code>
-            </td>
-            <td>
-                  <code>(<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>, <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a>)</code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Number of control points of the local shifts along y and x of the tilt
-images. (1, 1) means a uniform shift of each tilt image. Otherwise, the
-shifts are refined as a smooth field over each tilt image.</p>
-              </div>
-            </td>
-            <td>
-                  <code>(1, 1)</code>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>smoothness</code>
-            </td>
-            <td>
-                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Weight of the smoothness prior of the local shifts. Larger value is more
-robust against noise and fewer molecules.</p>
-              </div>
-            </td>
-            <td>
-                  <code>0.01</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -16929,18 +16872,7 @@ the refined tilt series.</p>
 <span class="normal">2746</span>
 <span class="normal">2747</span>
 <span class="normal">2748</span>
-<span class="normal">2749</span>
-<span class="normal">2750</span>
-<span class="normal">2751</span>
-<span class="normal">2752</span>
-<span class="normal">2753</span>
-<span class="normal">2754</span>
-<span class="normal">2755</span>
-<span class="normal">2756</span>
-<span class="normal">2757</span>
-<span class="normal">2758</span>
-<span class="normal">2759</span>
-<span class="normal">2760</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
+<span class="normal">2749</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">capitalize</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">Alignment</span><span class="p">)</span>
 <span class="nd">@dask_worker</span><span class="o">.</span><span class="n">with_progress</span><span class="p">(</span><span class="n">desc</span><span class="o">=</span><span class="s2">"Refining the tilt series"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">refine_tilt_series</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
@@ -16948,8 +16880,6 @@ the refined tilt series.</p>
     <span class="n">size</span><span class="p">:</span> <span class="n">_SubVolumeSize</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_shift</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">nm</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"max shift (nm)"</span><span class="p">,</span> <span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">50.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
     <span class="n">rotation</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"rotation max/step (deg)"</span><span class="p">}]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
-    <span class="n">grid_shape</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"grid shape (y, x)"</span><span class="p">,</span> <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mi">20</span><span class="p">}}]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-    <span class="n">smoothness</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mf">0.001</span><span class="p">}]</span> <span class="o">=</span> <span class="mf">0.01</span><span class="p">,</span>
     <span class="n">ctf</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"apply CTF"</span><span class="p">}]</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">bin_size</span><span class="p">:</span> <span class="n">BinSizeType</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">update_coarse_tomogram</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -16971,13 +16901,6 @@ the refined tilt series.</p>
 <span class="sd">        Maximum shift of the tilt images in nm.</span>
 <span class="sd">    rotation : (float, float)</span>
 <span class="sd">        Maximum rotation and the step of the tilt images in degrees.</span>
-<span class="sd">    grid_shape : (int, int)</span>
-<span class="sd">        Number of control points of the local shifts along y and x of the tilt</span>
-<span class="sd">        images. (1, 1) means a uniform shift of each tilt image. Otherwise, the</span>
-<span class="sd">        shifts are refined as a smooth field over each tilt image.</span>
-<span class="sd">    smoothness : float</span>
-<span class="sd">        Weight of the smoothness prior of the local shifts. Larger value is more</span>
-<span class="sd">        robust against noise and fewer molecules.</span>
 <span class="sd">    ctf : bool, default True</span>
 <span class="sd">        If true, the CTF is applied to the projections of the average, with the</span>
 <span class="sd">        defocus of each molecule in each tilt, considering its depth. The tilt</span>
@@ -17009,8 +16932,6 @@ the refined tilt series.</p>
     <span class="n">new</span> <span class="o">=</span> <span class="n">loader</span><span class="o">.</span><span class="n">refine_tilt_series</span><span class="p">(</span>
         <span class="p">[(</span><span class="n">mole</span><span class="p">,</span> <span class="n">avg</span><span class="p">)],</span>
         <span class="n">max_shift</span><span class="o">=</span><span class="n">max_shift</span><span class="p">,</span>
-        <span class="n">grid_shape</span><span class="o">=</span><span class="n">grid_shape</span><span class="p">,</span>
-        <span class="n">smoothness</span><span class="o">=</span><span class="n">smoothness</span><span class="p">,</span>
         <span class="n">rotation</span><span class="o">=</span><span class="n">rotation</span><span class="p">,</span>
         <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
         <span class="n">freq_weight</span><span class="o">=</span><span class="n">fsc</span><span class="p">,</span>
@@ -17922,16 +17843,16 @@ Larger value will prefer longer distances between molecules. 0.25 - 0.5 is usual
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>cylindra/widgets/sta.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2951</span>
-<span class="normal">2952</span>
-<span class="normal">2953</span>
-<span class="normal">2954</span>
-<span class="normal">2955</span>
-<span class="normal">2956</span>
-<span class="normal">2957</span>
-<span class="normal">2958</span>
-<span class="normal">2959</span>
-<span class="normal">2960</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">2940</span>
+<span class="normal">2941</span>
+<span class="normal">2942</span>
+<span class="normal">2943</span>
+<span class="normal">2944</span>
+<span class="normal">2945</span>
+<span class="normal">2946</span>
+<span class="normal">2947</span>
+<span class="normal">2948</span>
+<span class="normal">2949</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@set_design</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"Save last average"</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="n">STAnalysis</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">save_last_average</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="o">.</span><span class="n">Save</span><span class="p">[</span><span class="n">FileFilter</span><span class="o">.</span><span class="n">IMAGE</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""Save the lastly generated average image."""</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
