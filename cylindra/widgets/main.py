@@ -4418,13 +4418,15 @@ class CylindraMainWidget(MagicTemplate):
         @thread_worker.callback
         def _out():
             _Logger.print(f"{len(pos)} beads found")
-            self.add_molecules(
+            layer = self.add_molecules(
                 Molecules(pos),
                 name="Beads",
                 face_color="#00000000",
                 size=diameter * 1.6,
                 border_width=0.2,
             )
+            layer.view_ndim = 2
+            layer.border_color = "cyan"
 
         return _out
 

@@ -47,12 +47,31 @@ def find_beads(
     img_filt = img.tiled(chunks=chunks, overlap=overlap).highpass_filter(
         freq_rel_cutoff
     )
-    is_gold = img_filt.threshold("yen").opening(1).label()
+    counts, edges = np.histogram(np.asarray(img_filt, dtype=np.float32), bins=256)
+    thr = _threshold_yen(counts, (edges[:-1] + edges[1:]) / 2)
+    is_gold = img_filt.threshold(thr).opening(1).label()
     props = skimage.measure.regionprops_table(
         is_gold.value, img.value, properties=["centroid"]
     )
     centroids = np.stack([props[f"centroid-{i}"] for i in range(3)], axis=1)
     return centroids * scale + src.reference_translation
+
+
+def _threshold_yen(counts: NDArray[np.integer], centers: NDArray[np.floating]) -> float:
+    """Threshold of the histogram by Yen's method.
+
+    `skimage.filters.threshold_yen` calculates in float32. The fraction of the voxels
+    brighter than the threshold is then not accurate in large images, and a threshold
+    close to the maximum intensity may be returned.
+    """
+    prob = counts.astype(np.float64) / counts.sum()
+    lower = np.cumsum(prob)[:-1]
+    upper = np.cumsum(prob[::-1])[::-1][1:]  # more accurate than 1 - lower
+    lower_sq = np.cumsum(prob**2)[:-1]
+    upper_sq = np.cumsum(prob[::-1] ** 2)[::-1][1:]
+    # the first and the last bins are not empty, so the sums are always positive
+    crit = 2 * np.log(lower * upper) - np.log(lower_sq * upper_sq)
+    return float(centers[np.argmax(crit)])
 
 
 def erase_beads(

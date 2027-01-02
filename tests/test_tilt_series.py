@@ -1045,7 +1045,6 @@ def test_refine_tilt_series(
     # no CTF.
     info = ui.GeneralInfo.image_info.value
     assert "CTF: Not corrected" in info
-    assert "Local alignment: None" in info
     ui.sta.refine_tilt_series(
         layers=["Mole-0-ALN1"],
         size=12.0,
@@ -1122,17 +1121,6 @@ def test_refine_tilt_series(
     # the coarse tomogram is saved in float16 (MRC mode 12)
     with mrcfile.open(tmp_path / "project" / "coarse_tomogram.mrc") as mrc:
         assert mrc.header.mode == 12
-
-    # the information is updated with the local shifts of the refinement
-    ui.sta.refine_tilt_series(
-        layers=["Mole-0-ALN1"],
-        size=12.0,
-        grid_shape=(2, 2),
-        bin_size=1,
-        ctf=False,
-        update_coarse_tomogram=False,
-    )
-    assert "Local alignment: 2 × 2 shift grid" in ui.GeneralInfo.image_info.value
     ui.tomogram.tilt_series.release_cache()
 
 
@@ -1182,16 +1170,9 @@ def test_refine_tilt_series_of_layers(
 
 def test_general_info_of_tilt_series():
     from acryo.ctf import TiltSeriesCTF
-    from acryo.projection import (
-        AffineShifts2D,
-        LocalAlignment,
-        LocalShifts2D,
-        TiltSeries,
-    )
 
-    from cylindra.widgets.subwidgets.misc import _ctf_info, _local_alignment_info
+    from cylindra.widgets.subwidgets.misc import _ctf_info
 
-    ntilts = 3
     assert _ctf_info(None) == "Not corrected"
     ctf = TiltSeriesCTF(
         defocus_u=[-3.8, -4.0, -4.1], defocus_v=[-3.8, -3.9, -4.1], voltage=200,
@@ -1202,22 +1183,43 @@ def test_general_info_of_tilt_series():
     assert "200 kV, Cs = 2.00 mm" in info
     assert "underfocus = 3.80 — 4.10 μm" in info
     assert "astigmatism ≤ 0.10 μm" in info
-    ts = TiltSeries(tilt_angles=np.zeros(ntilts), tilt_axis_angle=0.0)
-    assert _local_alignment_info(ts) == "None"
+
+
+def test_ignore_local_alignment_in_json(tmp_path: Path):
+    from acryo.projection import AffineShifts2D, LocalAlignment, TiltSeries
+
+    from cylindra.components.tomogram import _tilt_series as _ts
+
+    ntilts = 3
     local = LocalAlignment(
-        origin=[0.0, 0.0], spacing=[10.0, 10.0], tilt_angles=np.zeros((2, 3, ntilts)),
-        mode="full",
+        origin=[0.0, 0.0], spacing=[10.0, 10.0], tilt_angles=np.ones((2, 3, ntilts))
     )  # fmt: skip
-    # the change of magnification of each tilt is a part of the global alignment
-    mag = AffineShifts2D(np.tile(np.eye(2) * 1.001, (ntilts, 1, 1)))
-    assert _local_alignment_info(ts.replace(local_shifts_2d=mag)) == "None"
-    affine = AffineShifts2D(np.tile(np.eye(2) * 1.001, (ntilts, 1, 1)), base=local)
-    refined = LocalShifts2D(np.zeros((ntilts, 2, 4, 5)), [1.0, 1.0], base=affine)
-    # in the order of application
-    assert (
-        _local_alignment_info(ts.replace(local_shifts_2d=refined))
-        == "2 × 3 local areas (full) + 4 × 5 shift grid"
+    mag = AffineShifts2D(np.tile(np.eye(2) * 1.01, (ntilts, 1, 1)), base=local)
+    ts = TiltSeries(
+        tilt_angles=[-30, 0, 30], tilt_axis_angle=0.0, scale=1.0, local_shifts_2d=mag
     )
+    path = tmp_path / "tilt_series.json"
+    _ts.save_tilt_series(ts, path)
+    points = np.array([[5.0, 3.0, 4.0]])
+
+    # only the local alignment is removed
+    read = _ts.read_tilt_series(path)
+    expected = ts.replace(local_shifts_2d=AffineShifts2D(mag.matrices))
+    assert isinstance(read.local_shifts_2d, AffineShifts2D)
+    assert read.local_shifts_2d.base is None
+    np.testing.assert_allclose(
+        read.project_points(points), expected.project_points(points)
+    )
+    # it is still available if specified
+    for mode in ["shift", "full"]:
+        read = _ts.read_tilt_series(path, local_alignment=mode)
+        assert read.local_shifts_2d.base.mode == mode
+        np.testing.assert_allclose(
+            read.project_points(points), ts.project_points(points)
+        )
+    # the tilt series that only has the local alignment
+    _ts.save_tilt_series(ts.replace(local_shifts_2d=local), path)
+    assert _ts.read_tilt_series(path).local_shifts_2d is None
 
 
 def _project_files(path: Path) -> set[str]:

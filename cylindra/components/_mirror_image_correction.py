@@ -267,10 +267,7 @@ class ChunkReconstruction:
 
     @classmethod
     def from_source(cls, source: TiltSeriesSource, binsize: int) -> Self:
-        """From the tilt series and the bin size of the tomogram.
-
-        Local alignments of the tilt images are ignored.
-        """
+        """From the tilt series and the bin size of the tomogram."""
         loader = source.loader
         rotations = loader.tilt_series.detector2tomo.copy()
         # the tomogram may be mirrored along the z axis

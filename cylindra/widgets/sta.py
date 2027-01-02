@@ -2655,8 +2655,6 @@ class SubtomogramAveraging(ChildWidget):
         size: _SubVolumeSize = None,
         max_shift: Annotated[nm, {"label": "max shift (nm)", "min": 0.1, "max": 50.0, "step": 0.1}] = 2.0,
         rotation: Annotated[tuple[float, float], {"label": "rotation max/step (deg)"}] = (0, 0),
-        grid_shape: Annotated[tuple[int, int], {"label": "grid shape (y, x)", "options": {"min": 1, "max": 20}}] = (1, 1),
-        smoothness: Annotated[float, {"min": 0.0, "max": 100.0, "step": 0.001}] = 0.01,
         ctf: Annotated[bool, {"label": "apply CTF"}] = True,
         bin_size: BinSizeType = 1,
         update_coarse_tomogram: bool = True,
@@ -2678,13 +2676,6 @@ class SubtomogramAveraging(ChildWidget):
             Maximum shift of the tilt images in nm.
         rotation : (float, float)
             Maximum rotation and the step of the tilt images in degrees.
-        grid_shape : (int, int)
-            Number of control points of the local shifts along y and x of the tilt
-            images. (1, 1) means a uniform shift of each tilt image. Otherwise, the
-            shifts are refined as a smooth field over each tilt image.
-        smoothness : float
-            Weight of the smoothness prior of the local shifts. Larger value is more
-            robust against noise and fewer molecules.
         ctf : bool, default True
             If true, the CTF is applied to the projections of the average, with the
             defocus of each molecule in each tilt, considering its depth. The tilt
@@ -2716,8 +2707,6 @@ class SubtomogramAveraging(ChildWidget):
         new = loader.refine_tilt_series(
             [(mole, avg)],
             max_shift=max_shift,
-            grid_shape=grid_shape,
-            smoothness=smoothness,
             rotation=rotation,
             ctf=ctf,
             freq_weight=fsc,

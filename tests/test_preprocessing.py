@@ -11,7 +11,7 @@ from magicclass.utils import thread_worker
 from cylindra.components import CylTomogram
 from cylindra.components.tomogram import _tilt_series as _ts
 from cylindra.components.tomogram._preprocessed import preprocessors_of
-from cylindra.preprocessing import erase_beads, find_beads
+from cylindra.preprocessing import _threshold_yen, erase_beads, find_beads
 from cylindra.widgets import CylindraMainWidget
 
 SCALE = 1.0
@@ -115,6 +115,18 @@ def test_find_and_erase_beads(ts_path: Path, tomo_hand: int):
     assert tomo.tilt_series.loader.preprocessor.real_space_processes == (eraser,)
     tomo.tilt_series.release_cache()
     tomo_erased.tilt_series.release_cache()
+
+
+def test_bead_threshold_of_large_image():
+    # histogram of a tomogram of 140 M voxels, in which 0.04% of them are the beads
+    centers = np.linspace(-0.8, 0.9, 256)
+    background = np.exp(-((centers / 0.03) ** 2) / 2)
+    beads = np.exp(-(((centers - 0.45) / 0.12) ** 2) / 2)
+    counts = np.rint(
+        1.4e8 * background / background.sum() + 6e4 * beads / beads.sum()
+    ).astype(np.int64)
+    counts[[0, -1]] = 1
+    assert 0.1 < _threshold_yen(counts, centers) < 0.3
 
 
 def test_preprocessors_json(ts_path: Path):
